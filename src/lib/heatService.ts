@@ -1,4 +1,9 @@
 import { supabase } from './supabaseClient'
+import {
+  mergeCachedBatchPlans,
+  rowToBatchPlan,
+  setCachedBatchPlans,
+} from './batchPlanOfflineStore'
 import { maybeFlagCycleStageOvertime } from './cycleTimeService'
 import { insertIdempotent } from './offlineQueueSync'
 import {
@@ -57,7 +62,6 @@ import type {
 import { isActiveHeat } from '../types/heat'
 import type { BatchPlan } from '../types/batchPlan'
 import type { FurnaceOption, MaterialOption } from '../types/batchPlan'
-import { parseExpectedComposition, parsePlannedLines } from '../types/batchPlan'
 import {
   deriveHeatStatus,
   heatStatusForCycleStage,
@@ -696,26 +700,14 @@ export async function fetchBatchPlansForHeat(): Promise<BatchPlan[]> {
     .from('batch_plans')
     .select('*')
     .order('plan_date', { ascending: false })
+    .order('created_at', { ascending: false })
 
   if (error) throw error
 
-  return (data ?? []).map((row) => ({
-    id: String(row.id),
-    furnace_code: row.furnace_code != null ? String(row.furnace_code) : null,
-    grade_code: String(row.grade_code),
-    plan_date: String(row.plan_date),
-    planned_lines: parsePlannedLines(row.planned_lines),
-    expected_composition: parseExpectedComposition(row.expected_composition),
-    status: String(row.status),
-    owner_reviewed: Boolean(row.owner_reviewed),
-    owner_reviewed_by: row.owner_reviewed_by ? String(row.owner_reviewed_by) : null,
-    owner_reviewed_at: row.owner_reviewed_at ? String(row.owner_reviewed_at) : null,
-    owner_review_note: row.owner_review_note ? String(row.owner_review_note) : null,
-    created_by: String(row.created_by),
-    created_at: String(row.created_at),
-    updated_by: row.updated_by ? String(row.updated_by) : null,
-    updated_at: row.updated_at ? String(row.updated_at) : null,
-  }))
+  const serverPlans = (data ?? []).map((row) => rowToBatchPlan(row as Record<string, unknown>))
+  const merged = mergeCachedBatchPlans(serverPlans)
+  setCachedBatchPlans(merged)
+  return merged
 }
 
 export function computePlanVariance(

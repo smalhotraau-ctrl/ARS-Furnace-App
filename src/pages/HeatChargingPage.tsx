@@ -14,6 +14,7 @@ import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { BilingualText } from '../components/ui/BilingualText'
 import { useLanguage } from '../context/LanguageContext'
 import { fetchGradeCodes } from '../lib/batchPlanService'
+import { getCachedBatchPlans } from '../lib/batchPlanOfflineStore'
 import {
   addChargeLine,
   addTempReading,
@@ -114,7 +115,7 @@ export function HeatChargingPage() {
         fetchMainFurnacesForHeat().catch(() => []),
         fetchActiveMaterials().catch(() => []),
         fetchGradeCodes().catch(() => []),
-        fetchBatchPlansForHeat().catch(() => []),
+        fetchBatchPlansForHeat().catch(() => getCachedBatchPlans()),
       ])
       setHeats(nextHeats)
       setFurnaces(nextFurnaces)

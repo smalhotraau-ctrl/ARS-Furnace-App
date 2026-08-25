@@ -34,11 +34,12 @@ export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes,
   const [submitting, setSubmitting] = useState(false)
 
   const filteredPlans = batchPlans.filter((p) => {
+    if (!gradeCode) return false
     if (linkedPlanIds.has(p.id)) return false
-    if (gradeCode && p.grade_code !== gradeCode) return false
-    return true
+    return p.grade_code === gradeCode
   })
   const selectedPlan = batchPlans.find((p) => p.id === batchPlanId)
+  const batchPlanDisabled = disabled || !gradeCode
 
   function handlePlanChange(planId: string) {
     setBatchPlanId(planId)
@@ -115,21 +116,6 @@ export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes,
       </label>
 
       <label className="block space-y-2">
-        <BilingualText as="span" en="Batch plan (optional)" hi="बैच योजना (वैकल्पिक)" className="font-semibold" />
-        <select
-          value={batchPlanId}
-          disabled={disabled}
-          onChange={(e) => handlePlanChange(e.target.value)}
-          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
-        >
-          <option value="">{t('No plan', 'कोई योजना नहीं')}</option>
-          {filteredPlans.map((p) => (
-            <option key={p.id} value={p.id}>{p.grade_code} · {p.plan_date}</option>
-          ))}
-        </select>
-      </label>
-
-      <label className="block space-y-2">
         <BilingualText as="span" en="Grade *" hi="ग्रेड" className="font-semibold" />
         <select
           value={gradeCode}
@@ -147,6 +133,42 @@ export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes,
             <option value={gradeCode}>{gradeCode}</option>
           )}
         </select>
+      </label>
+
+      <label className="block space-y-2">
+        <BilingualText as="span" en="Batch plan (optional)" hi="बैच योजना (वैकल्पिक)" className="font-semibold" />
+        <select
+          value={batchPlanId}
+          disabled={batchPlanDisabled}
+          onChange={(e) => handlePlanChange(e.target.value)}
+          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {!gradeCode ? (
+            <option value="">{t('Select a grade first', 'पहले ग्रेड चुनें')}</option>
+          ) : (
+            <>
+              <option value="">{t('No plan', 'कोई योजना नहीं')}</option>
+              {filteredPlans.map((p) => (
+                <option key={p.id} value={p.id}>{p.grade_code} · {p.plan_date}</option>
+              ))}
+            </>
+          )}
+        </select>
+        {!gradeCode ? (
+          <BilingualText
+            as="p"
+            en="Choose a grade above to see matching batch plans."
+            hi="मेल खाती बैच योजनाएँ देखने के लिए ऊपर ग्रेड चुनें।"
+            className="text-sm text-slate-500"
+          />
+        ) : filteredPlans.length === 0 ? (
+          <BilingualText
+            as="p"
+            en="No unlinked batch plans for this grade."
+            hi="इस ग्रेड के लिए कोई अनलिंक्ड बैच योजना नहीं।"
+            className="text-sm text-slate-500"
+          />
+        ) : null}
       </label>
 
       <label className="block space-y-2">
