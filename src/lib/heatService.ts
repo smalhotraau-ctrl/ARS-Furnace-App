@@ -404,10 +404,6 @@ export async function startHeat(
     return { heat: active, error: 'An active heat already exists on this furnace.' }
   }
 
-  if (params.batch_plan_id && heats.some((h) => h.batch_plan_id === params.batch_plan_id)) {
-    return { heat: {} as Heat, error: 'That batch plan is already linked to a heat.' }
-  }
-
   const localId = crypto.randomUUID()
   const now = new Date().toISOString()
   let heatNo: string

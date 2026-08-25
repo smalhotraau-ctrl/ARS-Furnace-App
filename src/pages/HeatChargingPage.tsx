@@ -94,10 +94,6 @@ export function HeatChargingPage() {
     () => batchPlans.find((p) => p.id === selectedHeat?.batch_plan_id) ?? null,
     [batchPlans, selectedHeat],
   )
-  const linkedPlanIds = useMemo(
-    () => new Set(heats.map((h) => h.batch_plan_id).filter((id): id is string => Boolean(id))),
-    [heats],
-  )
 
   const variance = useMemo(
     () => computePlanVariance(linkedPlan, chargeLines),
@@ -299,7 +295,6 @@ export function HeatChargingPage() {
         <StartHeatForm
           furnaces={furnaces}
           batchPlans={batchPlans}
-          linkedPlanIds={linkedPlanIds}
           gradeCodes={gradeCodes}
           onStart={async (values) => {
             const result = await startHeat(user!, values, heats)

@@ -8,7 +8,6 @@ import { NumericField, parseNumericField } from '../ui/NumericField'
 interface StartHeatFormProps {
   furnaces: FurnaceOption[]
   batchPlans: BatchPlan[]
-  linkedPlanIds: Set<string>
   gradeCodes: string[]
   disabled?: boolean
   onStart: (values: {
@@ -21,7 +20,7 @@ interface StartHeatFormProps {
   }) => Promise<{ error?: string }>
 }
 
-export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes, disabled = false, onStart }: StartHeatFormProps) {
+export function StartHeatForm({ furnaces, batchPlans, gradeCodes, disabled = false, onStart }: StartHeatFormProps) {
   const { t } = useLanguage()
   const [furnaceCode, setFurnaceCode] = useState('')
   const [batchPlanId, setBatchPlanId] = useState('')
@@ -33,11 +32,7 @@ export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes,
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const filteredPlans = batchPlans.filter((p) => {
-    if (!gradeCode) return false
-    if (linkedPlanIds.has(p.id)) return false
-    return p.grade_code === gradeCode
-  })
+  const filteredPlans = batchPlans.filter((p) => gradeCode && p.grade_code === gradeCode)
   const selectedPlan = batchPlans.find((p) => p.id === batchPlanId)
   const batchPlanDisabled = disabled || !gradeCode
 
@@ -164,8 +159,8 @@ export function StartHeatForm({ furnaces, batchPlans, linkedPlanIds, gradeCodes,
         ) : filteredPlans.length === 0 ? (
           <BilingualText
             as="p"
-            en="No unlinked batch plans for this grade."
-            hi="इस ग्रेड के लिए कोई अनलिंक्ड बैच योजना नहीं।"
+            en="No batch plans for this grade."
+            hi="इस ग्रेड के लिए कोई बैच योजना नहीं।"
             className="text-sm text-slate-500"
           />
         ) : null}
