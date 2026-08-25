@@ -105,13 +105,11 @@ export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps
         <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
             <div className="flex min-h-11 shrink-0 items-center gap-3.5 sm:min-h-12 sm:gap-4">
-              <span className="ars-nav-logo-wrap" aria-hidden="true">
+              <span className="ars-nav-logo-wrap inline-flex shrink-0 items-center">
                 <img
                   src={arsLogo}
                   alt="Auto Recycling Systems"
-                  className="ars-nav-logo-img"
-                  width={44}
-                  height={44}
+                  className="h-9 w-auto object-contain sm:h-11"
                 />
               </span>
               <BilingualText
