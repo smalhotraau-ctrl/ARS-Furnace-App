@@ -13,6 +13,7 @@ import { LoginScreen } from './pages/LoginScreen'
 import { MasterAdminPage } from './pages/MasterAdminPage'
 import { OutputPage } from './pages/OutputPage'
 import { PitFurnacePage } from './pages/PitFurnacePage'
+import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
 
 function AppShell() {
@@ -40,6 +41,8 @@ function AppShell() {
         return <DispatchPage />
       case 'pit':
         return <PitFurnacePage />
+      case 'reports':
+        return <ReportsPage />
       case 'master_admin':
         return <MasterAdminPage />
       case 'costing':
