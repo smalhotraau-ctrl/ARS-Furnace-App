@@ -20,10 +20,15 @@ export function UnsentUploadsDialog({
               ⚠️ {t(`${count} entries not uploaded yet`, `${count} एंट्री अभी अपलोड नहीं हुईं`)}
             </p>
             <p className="text-sm text-slate-200">
-              {t(
-                'They are saved only on this device. Connect to the internet and stay logged in until they upload. If you sign out now, they may be lost.',
-                'ये केवल इसी डिवाइस पर सेव हैं। इंटरनेट से जोड़ें और अपलोड होने तक लॉग इन रहें। अभी साइन आउट करने पर ये खो सकती हैं।',
-              )}
+              {navigator.onLine
+                ? t(
+                    'They are saved only on this device and the server refused them. Ask the developer before signing out, or they may be lost.',
+                    'ये केवल इसी डिवाइस पर सेव हैं और सर्वर ने इन्हें अस्वीकार किया। साइन आउट से पहले डेवलपर से पूछें, वरना ये खो सकती हैं।',
+                  )
+                : t(
+                    'They are saved only on this device. Connect to the internet and stay logged in until they upload. If you sign out now, they may be lost.',
+                    'ये केवल इसी डिवाइस पर सेव हैं। इंटरनेट से जोड़ें और अपलोड होने तक लॉग इन रहें। अभी साइन आउट करने पर ये खो सकती हैं।',
+                  )}
             </p>
             <button
               type="button"

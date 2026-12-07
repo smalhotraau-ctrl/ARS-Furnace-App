@@ -37,6 +37,20 @@ async function resolveExistingById(
   return null
 }
 
+async function findExistingByKeys(
+  furnace: FurnaceAccessor,
+  table: string,
+  payload: Record<string, unknown>,
+  keys: string[] | undefined,
+): Promise<{ row: Record<string, unknown>; error: null } | null> {
+  if (!keys || keys.length === 0 || keys.some((k) => payload[k] == null)) return null
+  let query = furnace().from(table).select('*')
+  for (const k of keys) query = query.eq(k, payload[k])
+  const { data, error } = await query.maybeSingle()
+  if (error || !data) return null
+  return { row: data as Record<string, unknown>, error: null }
+}
+
 async function resolveExistingByKeys(
   furnace: FurnaceAccessor,
   table: string,
@@ -80,6 +94,13 @@ export async function insertIdempotent(
 
   const byId = await resolveExistingById(furnace, table, id)
   if (byId) return byId
+
+  // One-row-per-<key> tables: if the server already holds the record, it is already saved —
+  // check BEFORE inserting. A permission refusal (e.g. the entry was queued as Supervisor and the
+  // login is now Owner) is raised before the duplicate check, so checking only after a failed
+  // insert left such an entry stuck in the queue forever.
+  const existingFirst = await findExistingByKeys(furnace, table, rest, options.sameRecordKeys)
+  if (existingFirst) return existingFirst
 
   const { data, error } = await furnace()
     .from(table)
