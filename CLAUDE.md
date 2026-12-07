@@ -1,0 +1,32 @@
+# ARS Furnace App — project rules
+
+React + TypeScript + Tailwind PWA, Supabase backend (Postgres, Auth, RLS, Edge Functions),
+deployed to Render from `main`. The owner is a factory owner, not a developer: explain changes
+in plain language and keep each change small and clear.
+
+## Specs
+
+Product specs live in the repo root: `03_APP_Furnace_PRD_v2.md` (master index) and the module
+files `03a`–`03l`. Read the relevant module file before changing a screen.
+
+## Rules
+
+1. **`cycle_log` rows are immutable.** Never add edit, amend, or delete for them, in the UI or
+   the database. (Finishing an open stage is the only write after insert.)
+2. **Offline-first.** All inserts go through the shared idempotent helpers in
+   `src/lib/offlineQueueSync.ts`. Never send an explicit `id` on insert; dedup runs on
+   `idempotency_key`.
+3. **Layout by role.** Supervisor and QA screens are mobile-only, phone-width. Plant Head and
+   Owner screens are desktop-friendly (see `src/lib/pageLayout.ts`).
+4. **Light and dark mode.** Text must be readable in both. Check both before finishing.
+5. **Database changes need a migration.** Any change that touches the database gets a new
+   numbered SQL file in `database/` (next number after the highest existing one, e.g.
+   `33_...sql`). The owner runs migrations by hand in the Supabase SQL editor, so say clearly
+   when one needs running.
+6. **Readable errors.** Show errors as readable messages, never `[object Object]`.
+7. **Flags never block the floor.** Flags and exceptions only show to Plant Head or Owner.
+   The only hard block in the app is one active heat per furnace.
+8. **Build before done.** Run `npm run build` and make sure it passes before reporting a task
+   as done.
+9. Bilingual (English + Hindi) on every user-facing string, using `t(en, hi)` from
+   `LanguageContext`.
