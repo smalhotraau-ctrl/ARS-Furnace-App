@@ -206,6 +206,20 @@ export function MasterAdminPage() {
     })
   }
 
+  // Bulk version of submitChange (e.g. grades uploaded from Excel): same Owner-direct /
+  // Plant-Head-proposes rule per item, but one refresh and one error message for the whole batch.
+  function submitBulkChange(targetTable: MasterAdminTargetTable, payloads: MasterAdminPayload[]) {
+    return guarded(async () => {
+      for (const payload of payloads) {
+        if (role === 'admin_owner') {
+          await applyDirectChange(user!, targetTable, 'create', payload, null)
+        } else {
+          await proposeChange(user!, targetTable, 'create', payload, null, autoApproved)
+        }
+      }
+    })
+  }
+
   if (!user) return null
 
   if (!hasAccess) {
@@ -296,6 +310,7 @@ export function MasterAdminPage() {
           canPropose={canPropose}
           autoApproved={autoApproved}
           onCreate={(payload: GradeSpecCreatePayload) => submitChange('grade_specs', 'create', payload, null)}
+          onBulkCreate={(payloads: GradeSpecCreatePayload[]) => submitBulkChange('grade_specs', payloads)}
         />
       )}
 

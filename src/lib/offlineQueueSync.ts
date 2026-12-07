@@ -37,6 +37,24 @@ async function resolveExistingById(
   return null
 }
 
+async function resolveExistingByKeys(
+  furnace: FurnaceAccessor,
+  table: string,
+  payload: Record<string, unknown>,
+  error: unknown,
+  keys: string[] | undefined,
+): Promise<{ row: Record<string, unknown>; error: null } | null> {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined
+  if (code !== '23505' || !keys || keys.length === 0) return null
+  if (keys.some((k) => payload[k] == null)) return null
+
+  let query = furnace().from(table).select('*')
+  for (const k of keys) query = query.eq(k, payload[k])
+  const { data, error: fetchError } = await query.maybeSingle()
+  if (fetchError || !data) return null
+  return { row: data as Record<string, unknown>, error: null }
+}
+
 // INSERT keyed by a client-generated `idempotency_key`, so a retried queue action (a flush that
 // reports ambiguous failure and gets correctly retried, two tabs/devices open at once, a
 // concurrent flush that slips past the in-flight lock, etc.) can never create a second row.
@@ -46,10 +64,17 @@ async function resolveExistingById(
 // attempt), not a failure, so the existing row is fetched back by its idempotency key so local
 // cache/state can still be reconciled. Callers must only remove the action from their local
 // queue when `error` is falsy AND `row` is present — never on an ambiguous/ real failure.
+//
+// `sameRecordKeys`: for tables that allow only one row per something (e.g. heat_output and
+// fg_stock: one per heat_id). If the insert is refused as a duplicate on that rule (23505), the
+// server already holds this record — saved earlier under a different idempotency key — so the
+// existing row is returned as "already saved" and the caller removes the action. Without this the
+// action was retried on every sync, forever, and kept "entries pending upload" stuck above zero.
 export async function insertIdempotent(
   furnace: FurnaceAccessor,
   table: string,
   payload: Record<string, unknown>,
+  options: { sameRecordKeys?: string[] } = {},
 ): Promise<{ row: Record<string, unknown> | null; error: unknown }> {
   const { id, ...rest } = payload
 
@@ -61,7 +86,10 @@ export async function insertIdempotent(
     .upsert(rest, { onConflict: 'idempotency_key', ignoreDuplicates: true })
     .select('*')
 
-  if (error) return { row: null, error }
+  if (error) {
+    const existing = await resolveExistingByKeys(furnace, table, rest, error, options.sameRecordKeys)
+    return existing ?? { row: null, error }
+  }
   if (data && data.length > 0) return { row: data[0] as Record<string, unknown>, error: null }
 
   const { data: existing, error: fetchError } = await furnace()

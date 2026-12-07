@@ -23,6 +23,11 @@ export function DesktopTable({ columns, children }: { columns: ReactNode[]; chil
   )
 }
 
+// Default text colour only when the caller didn't pass one — otherwise both classes land on the
+// cell and the default wins, so status colours (green Approved, red Rejected…) never showed.
+const TEXT_COLOR_CLASS = /(^|\s)text-(?:[a-z]+-\d{2,3}|white|black|on-accent)(\/\d+)?(\s|$)/
+
 export function DeskTd({ className = '', ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={`px-4 py-2.5 align-middle text-slate-200 ${className}`} {...props} />
+  const color = TEXT_COLOR_CLASS.test(className) ? '' : 'text-slate-200 '
+  return <td className={`px-4 py-2.5 align-middle ${color}${className}`} {...props} />
 }

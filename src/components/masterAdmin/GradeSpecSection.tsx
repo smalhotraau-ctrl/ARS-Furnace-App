@@ -4,17 +4,20 @@ import { BilingualText } from '../ui/BilingualText'
 import { DeskTd, DesktopTable } from '../ui/DesktopTable'
 import { useLanguage } from '../../context/LanguageContext'
 import { NumericField, parseNumericField } from '../ui/NumericField'
+import { GradeImportPanel } from './GradeImportPanel'
 
 interface GradeSpecSectionProps {
   gradeSpecs: GradeSpecRow[]
   canPropose: boolean
   autoApproved: boolean
   onCreate: (payload: GradeSpecCreatePayload) => Promise<void>
+  onBulkCreate: (payloads: GradeSpecCreatePayload[]) => Promise<void>
 }
 
-export function GradeSpecSection({ gradeSpecs, canPropose, autoApproved, onCreate }: GradeSpecSectionProps) {
+export function GradeSpecSection({ gradeSpecs, canPropose, autoApproved, onCreate, onBulkCreate }: GradeSpecSectionProps) {
   const { t } = useLanguage()
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [gradeCode, setGradeCode] = useState('')
   const [supersedes, setSupersedes] = useState('')
   const [elements, setElements] = useState<GradeSpecElementInput[]>([])
@@ -81,14 +84,23 @@ export function GradeSpecSection({ gradeSpecs, canPropose, autoApproved, onCreat
     <section className="space-y-4">
       <div className="flex items-center justify-between">
         <BilingualText as="h2" en="Grade Specs" hi="ग्रेड स्पेक" className="text-lg font-semibold text-slate-100" />
-        {canPropose && !adding && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="min-h-10 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-300"
-          >
-            {t('New grade / re-spec', 'नया ग्रेड / री-स्पेक')}
-          </button>
+        {canPropose && !adding && !importing && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setImporting(true)}
+              className="min-h-10 rounded-xl bg-sky-500 px-4 text-sm font-semibold text-on-accent"
+            >
+              📄 {t('Upload from Excel', 'Excel से अपलोड')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="min-h-10 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-300"
+            >
+              {t('New grade / re-spec', 'नया ग्रेड / री-स्पेक')}
+            </button>
+          </div>
         )}
       </div>
 
@@ -106,6 +118,15 @@ export function GradeSpecSection({ gradeSpecs, canPropose, autoApproved, onCreat
             'बदलावों को लागू होने से पहले मालिक की स्वीकृति आवश्यक है।',
           )}
         </p>
+      )}
+
+      {importing && (
+        <GradeImportPanel
+          existingActiveGrades={new Set(activeGradeCodes)}
+          autoApproved={autoApproved}
+          onImport={onBulkCreate}
+          onClose={() => setImporting(false)}
+        />
       )}
 
       {adding && (

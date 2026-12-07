@@ -276,7 +276,7 @@ async function runOutputQueueSync(): Promise<number> {
 
   for (const action of queue) {
     if (action.kind === 'output_insert') {
-      const { row, error } = await insertIdempotent(furnace, 'heat_output', action.payload)
+      const { row, error } = await insertIdempotent(furnace, 'heat_output', action.payload, { sameRecordKeys: ['heat_id'] })
       if (error || !row) continue
       const synced = rowToHeatOutput(row)
       updateLocalHeatOutput(action.localId, { ...synced, _localId: undefined, _pending: false })
@@ -307,7 +307,7 @@ async function runOutputQueueSync(): Promise<number> {
     }
 
     if (action.kind === 'fg_stock_insert') {
-      const { row, error } = await insertIdempotent(furnace, 'fg_stock', action.payload)
+      const { row, error } = await insertIdempotent(furnace, 'fg_stock', action.payload, { sameRecordKeys: ['heat_id'] })
       if (error || !row) continue
       const synced = rowToFgStock(row)
       setCachedFgStock(

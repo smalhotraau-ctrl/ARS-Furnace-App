@@ -6,7 +6,6 @@ import { uploadAllPending } from '../lib/pendingUploads'
 import { useLanguage } from '../context/LanguageContext'
 import arsLogo from '../assets/ars-logo.png'
 import { BilingualText } from './ui/BilingualText'
-import { DevRoleSwitcher } from './ui/DevRoleSwitcher'
 import { UnsentUploadsDialog } from './ui/UnsentUploadsDialog'
 import { LanguageToggle } from './ui/LanguageToggle'
 import { ThemeToggle } from './ui/ThemeToggle'
@@ -32,7 +31,6 @@ interface NavItem {
 }
 
 interface RoleNavProps {
-  userId: string
   role: UserRole
   activeScreen: AppScreen
   onNavigate: (screen: AppScreen) => void
@@ -103,7 +101,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
 }
 
-export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps) {
+export function RoleNav({ role, activeScreen, onNavigate }: RoleNavProps) {
   const { t } = useLanguage()
   const { signOut, user } = useAuth()
   const [signingOut, setSigningOut] = useState(false)
@@ -153,7 +151,6 @@ export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps
               <p className="text-sm font-medium text-slate-200">{ROLE_LABELS[role].en}</p>
               <p className="text-xs text-slate-400">{ROLE_LABELS[role].hi}</p>
             </div>
-            <DevRoleSwitcher userId={userId} currentRole={role} />
             <button
               type="button"
               onClick={() => void handleSignOut()}
