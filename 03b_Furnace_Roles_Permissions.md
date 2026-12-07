@@ -37,6 +37,7 @@
 | Rate override | No access | No access | Maker | Checker; sets auto-approve rules |
 | Master Admin (rate master, grade specs, furnace master, material std comp, yield standards) | No access | No access | Maker (proposes) | Full edit; checker |
 | Approval settings | No access | No access | No access | Owner-only |
+| User management (add/revoke logins) | No access | No access | Maker (propose create/revoke) | Checker (approve triggers actual creation/revocation) |
 | Yield Exceptions panel | Not shown | Not shown | Shown; can acknowledge | Shown; can acknowledge |
 | Reports | Export own/assigned scope | Export spectro + pit QA scope | Export all | Export all |
 
@@ -45,7 +46,9 @@
 Two distinct patterns are used across this app — do not conflate them:
 
 **Pattern A — fixed, permanent, never configurable.**
-Applies to: heat cancellation, heat-number correction.
+Applies to: heat cancellation, heat-number correction, user management (adding or revoking a
+login). Access to the system itself is the one category that never gets a configurable
+shortcut, even though everything else Plant Head does is eligible for one.
 Plant Head submits a request with a reason. The underlying record (`heats.status` or
 `heats.heat_no`) does not change until Owner approves. Rejected requests leave the record
 untouched. This cannot be toggled to auto-approve under any `approval_settings` configuration.

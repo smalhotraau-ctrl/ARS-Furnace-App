@@ -24,13 +24,6 @@ furnace.grade_specs(id, grade_code, element, min_pct, max_pct, active, supersede
    -- superseded_by: self-reference to the grade_code that replaced this one, for UI display
    --    ("this grade was replaced by X"). NULL while still current.
 
-furnace.materials(id, code, name, active, created_by, created_at, updated_by, updated_at)
-   -- reference list of raw material codes, used to drive the Material dropdown on Charging's
-   -- Add Charge Line form (previously free text — see database/10_add_materials_master.sql).
-   -- Master Admin data: Plant Head proposes (maker) via master_admin_change_requests,
-   -- Owner approves (checker). Same pattern as furnaces/grade_specs/material_std_composition/
-   -- material_yield_standards.
-
 furnace.material_std_composition(id, material_code, element, std_pct)
    -- standard composition per RM material category, used for expected-composition calc at
    -- batch-planning time. Unchanged from v1.
@@ -40,6 +33,8 @@ furnace.material_yield_standards(id, material_code, metric, min_pct, max_pct, ac
    -- metric: ingot_pct | dross_pct | rejection_pct | iron_pct | burn_loss_pct
    -- one row per material_code per metric. This is the "crucial feature" standards table —
    -- see 03f for how it's used to flag out-of-range heat output.
+   -- iron_pct added alongside dross_pct/rejection_pct: Ingot, Dross, Rejection, and Iron are
+   -- all regular, required, equally-weighted output fields (not one core + extras).
    -- Master Admin data: Plant Head proposes (maker) via master_admin_change_requests,
    -- Owner approves (checker).
 ```
@@ -157,23 +152,25 @@ furnace.heat_output(id, heat_id, ingot_kg, dross_kg, rejection_kg, iron_kg,
    ingot_pct, dross_pct, rejection_pct, iron_pct, burn_loss_pct,
    verified_by NULL, verified_at NULL,
    recorded_by, recorded_at)
-   -- iron_kg: material removed during the iron_removal cycle stage. A fourth core output
-   --    field, equally weighted with ingot/dross/rejection — required, never folded into dross.
-   -- burn_loss_kg = charged net kg − (ingot_kg + dross_kg + rejection_kg + iron_kg + exceptional_kg)
+   -- Ingot, Dross, Rejection, and Iron are all regular, required output fields — equally
+   --    weighted, none of them optional or secondary. Iron corresponds to the iron_removal
+   --    cycle stage and must be captured, not folded into Dross.
+   -- burn_loss_kg = charged net kg − (ingot_kg + dross_kg + rejection_kg + iron_kg +
+   --    exceptional_kg)
    -- ingot_pct = ingot_kg / charged net kg
    -- dross_pct = dross_kg / charged net kg
    -- rejection_pct = rejection_kg / charged net kg
    -- iron_pct = iron_kg / charged net kg
    -- burn_loss_pct = burn_loss_kg / charged net kg (the balancing figure)
-   -- exceptional_kg is a kg-only "extra" line — not part of the core % split.
+   -- exceptional_kg is still a kg-only "extra" line — not part of the core % split.
    -- entered by Supervisor. Does NOT close the heat or post fg_stock on its own — see
    --    verified_by/verified_at: heat only closes and fg_stock only posts once QA or
    --    Plant Head verifies (either role, not both).
 
 furnace.heat_output_flags(id, heat_id, metric, actual_pct, expected_min_pct, expected_max_pct,
    acknowledged_by NULL, acknowledged_at NULL, acknowledgement_note NULL, created_at)
-   -- one row per metric (ingot_pct/dross_pct/rejection_pct/iron_pct/burn_loss_pct) that falls
-   --    outside its expected band at verification time.
+   -- one row per metric (ingot_pct/dross_pct/rejection_pct/iron_pct/burn_loss_pct) that falls outside
+   --    its expected band at verification time.
    -- expected_min_pct / expected_max_pct = kg-WEIGHTED BLEND of material_yield_standards
    --    across every charge_lines row for that heat, weighted by net_kg. A heat that charges
    --    3 materials gets an expected band blended from all 3 materials' standards in
@@ -255,7 +252,7 @@ furnace.approval_settings(id, action_type, requires_owner_approval boolean defau
 furnace.master_admin_change_requests(id, target_table, target_id NULL, action, payload jsonb,
    requested_by, requested_at, status, decided_by NULL, decided_at NULL, decision_note NULL)
    -- generic request wrapper for Plant-Head-proposed changes to rate_master, grade_specs,
-   --    furnaces, materials, material_std_composition, and material_yield_standards.
+   --    furnaces, material_std_composition, and material_yield_standards.
    -- action: create | update
    -- if approval_settings.requires_owner_approval = false for 'master_admin_change', the
    --    change applies immediately and this row is auto-marked approved, purely for audit.
@@ -277,6 +274,39 @@ furnace.heat_costing(id, heat_id,
    --    approval_settings for 'rate_override'.
    -- Visible only to Plant Head and Owner. Supervisor and QA have NO access to this table —
    --    enforced via RLS at the database level, not just hidden in the UI (see 03b).
+```
+
+## 12. User management
+
+```
+common.users(id, username, role, active, created_at)
+   -- lives in the shared common schema, not furnace — but the Furnace app is the one
+   -- building the management UI for it in v1, since it goes live first.
+   -- id must match the corresponding Supabase Auth user's UUID exactly (auth.users.id).
+   -- revoke = active set to false. Never hard-deleted, preserving history.
+
+common.user_change_requests(id, action, target_user_id NULL,
+   proposed_username NULL, proposed_role NULL,
+   requested_by, requested_at, reason NULL,
+   status, decided_by NULL, decided_at NULL, decision_note NULL)
+   -- action: create | revoke
+   -- create: target_user_id is NULL, proposed_username/proposed_role are set.
+   -- revoke: target_user_id is set (the existing user being revoked), proposed_* are NULL.
+   -- maker: plant_head. checker: admin_owner.
+   -- FIXED rule — same category as heat_cancel_requests and heat_no_corrections. Not
+   --    covered by approval_settings, never auto-approvable, no matter how Owner configures
+   --    other maker-checker items. Access to the system is the one thing that never skips
+   --    review.
+   -- on approval of a 'create' request: the system generates a random 6-digit PIN, creates
+   --    the Supabase Auth user and the matching common.users row (same UUID) in one step,
+   --    and displays the PIN once on Owner's screen to relay to the new employee. The PIN is
+   --    never stored in this table, in plaintext or otherwise — it's shown once and gone.
+   -- on approval of a 'revoke' request: common.users.active is set to false. No change to
+   --    the underlying Supabase Auth account is needed — the app already rejects login for
+   --    any inactive profile (see AuthContext.loadUserProfile), so this alone fully blocks
+   --    access.
+   -- creating a user requires elevated privileges (Supabase Auth's admin API), which cannot
+   --    run from the browser — see 03i for the Edge Function this needs.
 ```
 
 ---

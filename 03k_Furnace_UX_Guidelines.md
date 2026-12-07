@@ -18,6 +18,12 @@ The 9-stage cycle log especially — preheating through cleaning — needs to re
 large, distinct icons with bilingual labels underneath, not a text list. A user should be able
 to tell which stage they're tapping without reading the word.
 
+**Icon-first applies to identifying a stage, not to status.** A stage's status icon
+(done-checkmark, running-indicator) is a secondary badge, not the dominant visual element of
+the card — the data a Supervisor actually needs to read at a glance (elapsed/running time,
+start–finish timestamps) must be the largest, boldest thing on the card. If the status
+checkmark is bigger than the time next to it, that's backwards.
+
 ## 2. Numeric entry only where numbers are expected
 
 Weight entry (gross/tare/net), temperature, and spectro composition are all manual numeric
@@ -67,3 +73,13 @@ there, not just the field label above it.
 Given the literacy and device constraints, prefer one clear action per screen/step over dense
 multi-field forms. Charging, output entry, and dispatch especially should read as a short
 sequence rather than a form to fill out top to bottom.
+
+## 8. Floor screens stay phone-width for Supervisor/QA, widen for Plant Head/Owner
+
+Heat Charging & Cycle Log, Spectro, Output & Close, Bundling, Dispatch, and Pit Furnace are
+built phone-first, single-column, for Supervisor/QA — that layout must never change for those
+two roles. But Plant Head and Owner also view these same screens, read-only, mostly from a
+desktop browser (see `03i` for their desktop-first Master Admin/Costing/Approvals/Users
+screens). For those two roles only, these floor screens use a wider container on large screens
+so the page isn't cramped into a narrow column on a wide monitor — same content, same fields,
+just not squeezed. Supervisor and QA's experience of these screens is untouched either way.

@@ -1,14 +1,14 @@
 # Module — Heat Charging & Cycle Log
-### Screen 3 (combined) · Tables: `furnace.heats`, `furnace.charge_lines`, `furnace.cycle_log`,
-### `furnace.heat_cancel_requests`, `furnace.heat_no_corrections`
+### One combined screen (not two separate tabs) · Tables: `furnace.heats`, `furnace.charge_lines`,
+### `furnace.cycle_log`, `furnace.heat_cancel_requests`, `furnace.heat_no_corrections`
 
-> **Updated:** Charging and Cycle Log are one combined screen, not two separate tabs. If
-> there's no active heat on the selected furnace, show the "Start New Heat" form. Once a heat
-> is active, show one combined view with the 9-stage cycle-tap grid and the charge-line entry
-> form together — charge lines can be entered at any point during the active heat, not locked
-> to a specific cycle stage. Plan-vs-actual variance stays visible in this combined view. Access
-> rules are unchanged by this merge: Supervisor enters both; QA has view-only access to
-> charging and no access to cycle/temps; Plant Head/Owner view both.
+> **UI note:** Charging and Cycle Log are one continuous flow for Supervisor, not two screens
+> to navigate between. Before a heat is active, show the "Start New Heat" form. Once a heat
+> is active, show the 9-stage cycle tap grid and the charge-line entry form together on one
+> screen for that heat — charge lines can be added at any point while the heat is active, not
+> gated to a specific stage, since mid-heat additions can happen during melting, alloying,
+> etc. QA's Spectro screen (03e) stays fully separate — this only merges Supervisor's own two
+> screens into one.
 
 > Build from this file + `03a_Furnace_DataModel.md` + `03b_Furnace_Roles_Permissions.md`.
 > This is the most control-heavy module in the app — read it fully before writing any code
@@ -66,6 +66,15 @@ This is the only hard block in the entire app. Everything else described below i
 `Planned -> Charging -> Melting -> Casting -> Output Entered -> Closed`, or `Cancelled` at any
 point before Closed.
 
+**Status must advance from either trigger that proves progress, not just one.** A charge line
+being saved advances status (`Planned` → `Charging`), but so does starting a cycle stage — a
+Supervisor can legitimately start Preheating/Charging before the first charge line is saved, or
+vice versa. Status is derived from whichever signal is furthest along (charge lines *or*
+cycle_log stage taps), never left stuck on `Planned` while either shows real activity. On every
+fetch of the heats list, reconcile status against actual cycle_log/charge_lines state for any
+active heat and backfill if it's behind — this must be self-healing, not something that requires
+a manual fix each time it drifts.
+
 There is no "abandoned heat" state by policy — cancellation is the only exit path for a heat
 that can't reach a normal close. Cancellation is a **fixed maker-checker flow**, never
 configurable to auto-approve:
@@ -74,20 +83,36 @@ configurable to auto-approve:
   status is untouched while pending.
 - Only Owner can approve or reject. Approval flips `heats.status` to `Cancelled`.
 - Rejected requests leave the heat exactly as it was — the floor keeps working on it.
+- The "Request Heat Cancellation" and "Request Heat Number Correction" forms are **hidden by
+  default** on the Charging screen — a small button/link opens each one on demand. These are
+  rare actions; the screen a Supervisor sees dozens of times a shift should not carry two
+  permanently-expanded forms for things that happen once in a while.
+
+### Heats list — active by default, history separate
+
+The main Heats list on this screen shows **active heats only** (anything not `Closed` or
+`Cancelled`). Closed and cancelled heats move to a separate "View history" toggle/link, not the
+default view — a Supervisor scanning this list mid-shift needs to see what's running, not scroll
+past weeks of finished heats to find it.
 
 ## 4. Charging
 
-`furnace.charge_lines` — Supervisor enters material + a single net weight (`net_kg`) per
-pickup, including mid-heat additions (`is_mid_heat_addition = true`) on the same table,
-timestamped via `added_at`. Numeric-only entry, see `03k_Furnace_UX_Guidelines.md`.
+`furnace.charge_lines` — Supervisor enters material and a single net weight (kg) per pickup,
+including mid-heat additions (`is_mid_heat_addition = true`) on the same table, timestamped
+via `added_at`. Numeric-only entry, see `03k_Furnace_UX_Guidelines.md`.
 
-- Material and `net_kg` are the only required fields — this matches real floor usage, which is
-  one net weight per material, not a gross/tare weigh-in for every pickup.
-- `bin_bay`, `gross_kg`, and `tare_kg` are optional. If both gross and tare are entered, net is
-  auto-computed from them (`gross_kg − tare_kg`); otherwise net is entered directly.
-
+- **Simplified from the original gross/tare/bin design** (floor feedback): bin/bay and
+  gross/tare are optional detail, never required to save a line. The one mandatory number is
+  `net_kg` — whatever the scale shows for that material. `bin_bay`/`gross_kg`/`tare_kg` stay in
+  the schema for anyone who wants to log the full breakdown later, but the UI must never block
+  a save on them being empty.
 - Plan-vs-actual variance (against `batch_plans.planned_lines`, if a plan is linked) is shown
-  live as a [FLAG], never blocking a save.
+  live as a [FLAG], never blocking a save. **Tolerance band: ±5% of planned quantity is green
+  (in spec), not a strict exact-match.** Only a material genuinely outside ±5% flags red — and
+  a genuine out-of-tolerance variance also surfaces as an active flag on the Plant Head/Owner
+  dashboard (see `03j`, Plan vs Actual Exceptions), not just as passive color on this screen.
+  A material charged with no corresponding planned line at all is always out-of-spec/flagged,
+  regardless of quantity.
 - QA has view-only access to this screen (they don't enter charges, but can see what was
   charged).
 - No RM stock-availability check in v1 — this app doesn't read the `material` schema (see
@@ -111,6 +136,27 @@ Cursor implementation note: do not build an edit button, an "amend" flow, or an
 `edited_by`/`edited_at` field for this table under any circumstance without an explicit,
 separate sign-off.
 
+### Designated stage time — a nudge, not a gate
+
+`furnace.cycle_stage_time_standards(stage, target_minutes)` — one row per cycle stage,
+maintained in Master Admin (`03i`), Plant-Head-maker/Owner-checker like every other Master Admin
+entry. While a stage is running, its card shows the designated target duration alongside the
+live elapsed time (e.g. "Target: 45 min" next to "Running: 52:14") — purely a visual reminder
+for the Supervisor to keep pace, never a block on tapping Finish whenever the stage actually
+finishes.
+
+**Deviation flag:** when a stage is finished, if its actual duration exceeded
+`target_minutes` for that stage, write a row to `furnace.cycle_stage_time_flags` (heat_id,
+stage, actual_minutes, target_minutes, flagged at finish time). Finishing at or under target
+raises no flag — this is about catching stages that ran long, not penalizing efficiency.
+
+- **[FLAG] only — never blocks the Finish tap or anything downstream.**
+- Visible exclusively on the Plant Head/Owner dashboard, in a **Cycle Time Exceptions** panel
+  (`03j`) alongside Yield Exceptions and Plan vs Actual Exceptions — never on Supervisor/QA
+  screens, enforced via RLS.
+- Stays open until Plant Head or Owner acknowledges it (optional note), same pattern as Yield
+  Exceptions — review expected, not a hard approval gate on the heat itself.
+
 ## Acceptance criteria
 
 - [ ] Heat numbers are system-generated in the `AH26-10` format, never manually typed.
@@ -121,3 +167,12 @@ separate sign-off.
 - [ ] Heat-number correction is Plant-Head-maker / Owner-checker, original code preserved.
 - [ ] Cycle log timestamps are auto-captured on tap and cannot be edited by any role, ever.
 - [ ] Charge-line entry is Supervisor-only; QA has view access; no live RM stock check.
+- [ ] Heat status reflects real progress from either charge lines or cycle_log activity —
+      never stuck on `Planned` while either shows the heat is underway; self-heals on refresh.
+- [ ] Heats list defaults to active heats only; Closed/Cancelled live behind a history toggle.
+- [ ] Plan-vs-actual variance uses a ±5% tolerance band; genuine breaches also flag to the
+      Plant Head/Owner dashboard, not just this screen.
+- [ ] Cancellation and heat-number-correction forms are collapsed by default, opened on demand.
+- [ ] Running stage cards show the designated target duration as a nudge, never blocking Finish.
+- [ ] A stage finished over its target duration flags to Plant Head/Owner dashboard only,
+      open until acknowledged, never blocking the heat.
