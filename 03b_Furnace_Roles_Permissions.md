@@ -24,7 +24,7 @@
 | Dashboard | View assigned furnace(s), full ops | View composition flags, pit QA status | View all furnaces, full | View all + Yield Exceptions + approval queue |
 | Batch Plan | View only (receives for prep) | View only (receives for prep) | Create/edit (sole author) | Reviews for costing — **non-blocking**, batch runs regardless |
 | Heat — Charging | Enter (bin/bay/material/gross/tare/net + mid-heat additions) | View | View | View |
-| Heat — Cycle & Temps | Enter live taps + temps (auto-timestamped, permanently locked, no correction path for anyone) | No access | View | View |
+| Heat — Cycle & Temps | Enter live taps + temps (auto-timestamped, permanently locked, no correction path for anyone) | View (read-only, owner decision Dec 2026) | View | View |
 | Heat — Spectro | View | Enter process/final reports, correction suggestion | View | View |
 | Heat — Output & Close | Enter output figures only (does not close) | Verify & close (either QA or Plant Head) | Verify & close (either QA or Plant Head) | View |
 | Heat — Cancel | No access | No access | Maker (request only) | Checker |

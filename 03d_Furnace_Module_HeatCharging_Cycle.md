@@ -132,6 +132,9 @@ This is a deliberate, explicit product decision, not an oversight: flag it back 
 owner if a future request asks for any kind of cycle-log editing, since it directly
 contradicts this rule.
 
+QA can view the cycle log and temperature readings read-only (owner decision, Dec 2026 —
+migration 33). Only Supervisor taps Start/Finish or records temperatures.
+
 Cursor implementation note: do not build an edit button, an "amend" flow, or an
 `edited_by`/`edited_at` field for this table under any circumstance without an explicit,
 separate sign-off.

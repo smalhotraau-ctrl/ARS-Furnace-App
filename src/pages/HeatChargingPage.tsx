@@ -84,7 +84,9 @@ export function HeatChargingPage() {
 
   const canStartAndCharge = role === 'supervisor'
   const canViewCharging = role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'admin_owner'
-  const canViewCycle = role === 'supervisor' || role === 'plant_head' || role === 'admin_owner'
+  // QA views the cycle log read-only (owner decision, migration 33); only Supervisor taps.
+  const canViewCycle =
+    role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'admin_owner'
   const canRequestCancel = role === 'plant_head'
   const canRequestCorrection = role === 'plant_head'
   const canDecide = role === 'admin_owner'

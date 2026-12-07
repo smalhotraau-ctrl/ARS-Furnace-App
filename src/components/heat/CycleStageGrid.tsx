@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CycleLogEntry, CycleStage } from '../../types/heat'
 import { CYCLE_STAGES } from '../../types/heat'
 import { CYCLE_STAGE_META } from '../../lib/heatLabels'
-import { formatTargetMinutes, stageElapsedExceedsTarget } from '../../lib/cycleTimeService'
+import {
+  formatTargetMinutes,
+  stageDurationExceedsTarget,
+  stageElapsedExceedsTarget,
+} from '../../lib/cycleTimeService'
 import type { CycleStageTimeStandardRow } from '../../types/cycleTime'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
@@ -51,6 +55,34 @@ function entriesLinked(a: CycleLogEntry, b: CycleLogEntry): boolean {
     a._localId === b.id ||
     b._localId === a.id ||
     (a._localId != null && a._localId === b._localId)
+  )
+}
+
+// Small "Target: 45 min" label shown on every stage card that has a designated target.
+// Turns red when the stage is (or finished) over target. Never affects Start/Finish.
+function TargetLabel({ minutes, over }: { minutes: number; over: boolean }) {
+  const { t } = useLanguage()
+  return (
+    <span
+      className={`whitespace-nowrap text-xs font-semibold ${over ? 'text-red-300' : 'text-slate-400'}`}
+    >
+      {t('Target', 'लक्ष्य')}: {formatTargetMinutes(minutes)}
+    </span>
+  )
+}
+
+function OverTargetMarker() {
+  const { t } = useLanguage()
+  const label = t('Over target', 'लक्ष्य से अधिक')
+  return (
+    <span
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold leading-none text-white"
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      ▲
+    </span>
   )
 }
 
@@ -138,6 +170,10 @@ export function CycleStageGrid({
             isRunning && latest
               ? stageElapsedExceedsTarget(latest.start_ts, now, targetMinutes)
               : false
+          const finishedOverTarget =
+            isDone && latest?.finish_ts
+              ? stageDurationExceedsTarget(latest.start_ts, latest.finish_ts, targetMinutes)
+              : false
 
           const cardTone = isDone
             ? 'border-emerald-500/40 bg-emerald-950/30'
@@ -164,31 +200,36 @@ export function CycleStageGrid({
 
               {isDone && latest && recordedDurationMs != null ? (
                 <div className="mt-3 w-full">
-                  <p className="text-2xl font-bold tabular-nums leading-tight text-emerald-200">
-                    {formatDuration(recordedDurationMs)}
-                  </p>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <p className="text-2xl font-bold tabular-nums leading-tight text-emerald-200">
+                      {formatDuration(recordedDurationMs)}
+                    </p>
+                    {targetMinutes != null && (
+                      <span className="inline-flex items-center gap-1">
+                        <TargetLabel minutes={targetMinutes} over={finishedOverTarget} />
+                        {finishedOverTarget && <OverTargetMarker />}
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-1 text-sm font-medium text-slate-300">
                     {formatTimeRange(latest.start_ts, latest.finish_ts)}
                   </p>
                 </div>
               ) : isRunning && latest ? (
                 <div className="mt-3 w-full">
-                  <p
-                    className={`text-2xl font-bold tabular-nums leading-tight ${
-                      overTarget ? 'text-red-300' : 'text-amber-200'
-                    }`}
-                    aria-live="polite"
-                  >
-                    {formatDuration(now - new Date(latest.start_ts).getTime())}
-                  </p>
-                  <p className={`mt-1 text-sm font-medium ${overTarget ? 'text-red-200/90' : 'text-slate-300'}`}>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <p
+                      className={`text-2xl font-bold tabular-nums leading-tight ${
+                        overTarget ? 'text-red-300' : 'text-amber-200'
+                      }`}
+                      aria-live="polite"
+                    >
+                      {formatDuration(now - new Date(latest.start_ts).getTime())}
+                    </p>
+                    {targetMinutes != null && <TargetLabel minutes={targetMinutes} over={overTarget} />}
+                  </div>
+                  <p className={`mt-1 text-sm font-medium ${overTarget ? 'text-red-200' : 'text-slate-300'}`}>
                     {t('Running', 'चल रहा')}: {formatTimeRange(latest.start_ts, null)}
-                    {targetMinutes != null && (
-                      <>
-                        {' · '}
-                        {t('Target', 'लक्ष्य')}: {formatTargetMinutes(targetMinutes)}
-                      </>
-                    )}
                   </p>
                   <button
                     type="button"
@@ -200,14 +241,21 @@ export function CycleStageGrid({
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => void onStart(stage)}
-                  className="mt-3 min-h-11 w-full rounded-xl bg-emerald-500 text-sm font-semibold text-on-accent disabled:opacity-50"
-                >
-                  {t('Start', 'शुरू')}
-                </button>
+                <>
+                  {targetMinutes != null && (
+                    <div className="mt-1">
+                      <TargetLabel minutes={targetMinutes} over={false} />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => void onStart(stage)}
+                    className="mt-3 min-h-11 w-full rounded-xl bg-emerald-500 text-sm font-semibold text-on-accent disabled:opacity-50"
+                  >
+                    {t('Start', 'शुरू')}
+                  </button>
+                </>
               )}
             </div>
           )
