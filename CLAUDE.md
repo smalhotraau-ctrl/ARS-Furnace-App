@@ -16,6 +16,8 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
 2. **Offline-first.** All inserts go through the shared idempotent helpers in
    `src/lib/offlineQueueSync.ts`. Never send an explicit `id` on insert; dedup runs on
    `idempotency_key`.
+   Every offline queue must also be listed in `src/lib/pendingUploads.ts`, so Sign out uploads
+   it first and warns if anything is still unsent (queues are per device, not per user).
 3. **Layout by role.** Supervisor and QA screens are mobile-only, phone-width. Plant Head and
    Owner screens are desktop-friendly (see `src/lib/pageLayout.ts`).
 4. **Light and dark mode.** Text must be readable in both. Check both before finishing.
@@ -30,3 +32,8 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
    as done.
 9. Bilingual (English + Hindi) on every user-facing string, using `t(en, hi)` from
    `LanguageContext`.
+10. **Every count badge must lead to its items.** If a tab or button shows a number (e.g.
+    "Approvals 8"), opening it must show exactly those items at the top, under a clear heading.
+    If the viewer can't act on them, say who can (e.g. "Waiting for Owner approval").
+11. **No raw data on screen.** Never show JSON, ids or code-like text to users; describe
+    records in plain words (e.g. "Furnace B — Active: Yes", not `{"active":true}`).

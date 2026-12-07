@@ -1,0 +1,53 @@
+// Every offline queue in the app, in one place: how many saves are still only on this device,
+// and a way to try uploading all of them now.
+//
+// Queues live on the device (localStorage), not against the person who made the entry. If one
+// user signs out with saves still waiting and someone else signs in, those saves would be sent
+// under the wrong login, refused by the database, and silently never uploaded. Sign out therefore
+// flushes first and warns if anything is still waiting (see RoleNav).
+import type { AppUser } from '../types/auth'
+import { getBatchPendingCount } from './batchPlanOfflineStore'
+import { syncBatchPendingActions } from './batchPlanService'
+import { getCycleTimePendingCount } from './cycleTimeOfflineStore'
+import { syncCycleTimeQueue } from './cycleTimeService'
+import { getDispatchPendingCount } from './dispatchOfflineStore'
+import { syncDispatchQueue } from './dispatchService'
+import { getHeatPendingCount } from './heatOfflineStore'
+import { syncHeatQueue } from './heatService'
+import { getPendingCount as getPitPendingCount } from './offlineStore'
+import { getOutputPendingCount } from './outputOfflineStore'
+import { syncOutputQueue } from './outputService'
+import { syncPendingActions as syncPitQueue } from './pitFurnaceService'
+import { getSpectroPendingCount } from './spectroOfflineStore'
+import { syncSpectroQueue } from './spectroService'
+
+export function totalPendingUploads(): number {
+  return (
+    getHeatPendingCount() +
+    getCycleTimePendingCount() +
+    getOutputPendingCount() +
+    getSpectroPendingCount() +
+    getDispatchPendingCount() +
+    getBatchPendingCount() +
+    getPitPendingCount()
+  )
+}
+
+// Heat first: other modules' saves can refer to a heat that is itself still waiting to upload.
+export async function uploadAllPending(user: AppUser): Promise<number> {
+  if (navigator.onLine) {
+    const steps: Array<() => Promise<unknown>> = [
+      () => syncHeatQueue(),
+      () => syncCycleTimeQueue(),
+      () => syncOutputQueue(),
+      () => syncSpectroQueue(),
+      () => syncDispatchQueue(),
+      () => syncBatchPendingActions(),
+      () => syncPitQueue(user),
+    ]
+    for (const step of steps) {
+      await step().catch(() => undefined)
+    }
+  }
+  return totalPendingUploads()
+}

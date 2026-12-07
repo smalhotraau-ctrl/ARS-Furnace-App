@@ -170,15 +170,4 @@ export function stageElapsedExceedsTarget(
   return elapsedMinutes > targetMinutes
 }
 
-// Same rule as maybeFlagCycleStageOvertime: strictly over target counts, at-or-under does not.
-export function stageDurationExceedsTarget(
-  startTs: string,
-  finishTs: string,
-  targetMinutes: number | null,
-): boolean {
-  if (targetMinutes == null) return false
-  const actualMinutes = (new Date(finishTs).getTime() - new Date(startTs).getTime()) / 60_000
-  return actualMinutes > targetMinutes
-}
-
 export type { CycleStage }

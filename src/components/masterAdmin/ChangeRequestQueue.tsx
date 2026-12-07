@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { MasterAdminChangeRequest } from '../../types/masterAdmin'
+import type { Furnace, MasterAdminChangeRequest } from '../../types/masterAdmin'
 import { MASTER_ADMIN_TABLE_LABELS } from '../../types/masterAdmin'
 import { BilingualText } from '../ui/BilingualText'
 import { DeskTd, DesktopTable } from '../ui/DesktopTable'
@@ -8,34 +8,50 @@ import { useLanguage } from '../../context/LanguageContext'
 interface ChangeRequestQueueProps {
   requests: MasterAdminChangeRequest[]
   canDecide: boolean
+  // Used to name the record an "Update" request changes (e.g. which furnace), instead of raw data.
+  furnaces?: Furnace[]
   onDecide: (request: MasterAdminChangeRequest, approve: boolean, note: string | null) => Promise<void>
 }
 
-function summarizePayload(request: MasterAdminChangeRequest): string {
+// Plain-language "Active: Yes, Name: Furnace B" instead of raw JSON for update requests.
+function describeFields(p: Record<string, unknown>): string {
+  return Object.entries(p)
+    .map(([key, value]) => {
+      const label = key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+      const shown = typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value == null ? '—' : String(value)
+      return `${label}: ${shown}`
+    })
+    .join(', ')
+}
+
+function summarizePayload(request: MasterAdminChangeRequest, furnaces: Furnace[] = []): string {
   const p = request.payload
   switch (request.target_table) {
     case 'furnaces':
       return request.action === 'create'
         ? `${p.code ?? ''} — ${p.name ?? ''} (${p.type ?? ''}${p.heat_code_letter ? `, letter ${p.heat_code_letter}` : ''})`
-        : JSON.stringify(p)
+        : (() => {
+            const f = furnaces.find((x) => x.id === request.target_id)
+            return `${f ? `${f.code} — ${f.name}: ` : ''}${describeFields(p)}`
+          })()
     case 'grade_specs': {
       const elements = Array.isArray(p.elements) ? (p.elements as Array<{ element: string }>).length : 0
       return `${p.grade_code ?? ''} (${elements} elements)${p.supersedes_grade_code ? ` — replaces ${p.supersedes_grade_code}` : ''}`
     }
     case 'materials':
-      return request.action === 'create' ? `${p.code ?? ''} — ${p.name ?? ''}` : JSON.stringify(p)
+      return request.action === 'create' ? `${p.code ?? ''} — ${p.name ?? ''}` : describeFields(p)
     case 'material_std_composition': {
       const elements = Array.isArray(p.elements) ? (p.elements as Array<{ element: string }>).length : 0
-      return request.action === 'create' ? `${p.material_code ?? ''} (${elements} elements)` : JSON.stringify(p)
+      return request.action === 'create' ? `${p.material_code ?? ''} (${elements} elements)` : describeFields(p)
     }
     case 'material_yield_standards':
       return request.action === 'create'
         ? `${p.material_code ?? ''} — ${p.metric ?? ''}: ${p.min_pct ?? ''}–${p.max_pct ?? ''}%`
-        : JSON.stringify(p)
+        : describeFields(p)
     case 'rate_master':
       return request.action === 'create'
         ? `${p.item ?? ''} — ₹${p.rate_per_kg ?? ''}/kg from ${p.effective_from ?? ''}`
-        : JSON.stringify(p)
+        : describeFields(p)
     case 'heat_costing':
       return `Override material cost to ₹${p.material_cost_final ?? ''} — ${p.material_cost_override_reason ?? ''}`
     case 'process_cost_standards':
@@ -45,28 +61,45 @@ function summarizePayload(request: MasterAdminChangeRequest): string {
         ? `${p.stage ?? ''}: ${p.target_minutes ?? ''} min target`
         : `${p.target_minutes ?? ''} min target`
     default:
-      return JSON.stringify(p)
+      return describeFields(p)
   }
 }
 
-export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequestQueueProps) {
+export function ChangeRequestQueue({ requests, canDecide, furnaces = [], onDecide }: ChangeRequestQueueProps) {
   const { t } = useLanguage()
   const [noteByRequest, setNoteByRequest] = useState<Record<string, string>>({})
 
   const pending = requests.filter((r) => r.status === 'pending')
   const decided = requests.filter((r) => r.status !== 'pending')
-  const historyRows = [...pending.filter(() => !canDecide), ...decided]
+  // Pending requests always show in their own section at the top (the tab badge counts them),
+  // for Owner with Approve/Reject and for Plant Head as "waiting for Owner". History = decided only.
+  const historyRows = decided
+  const summarize = (r: MasterAdminChangeRequest) => summarizePayload(r, furnaces)
 
   return (
     <section className="space-y-6">
-      {canDecide && (
+      {(canDecide || pending.length > 0) && (
         <div className="space-y-3">
-          <BilingualText
-            as="h2"
-            en="Pending Master Admin Approvals"
-            hi="लंबित मास्टर एडमिन स्वीकृतियाँ"
-            className="text-lg font-semibold text-slate-100"
-          />
+          {canDecide ? (
+            <BilingualText
+              as="h2"
+              en="Pending Master Admin Approvals"
+              hi="लंबित मास्टर एडमिन स्वीकृतियाँ"
+              className="text-lg font-semibold text-slate-100"
+            />
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold text-slate-100">
+                {t('Waiting for Owner approval', 'मालिक की स्वीकृति का इंतज़ार')} ({pending.length})
+              </h2>
+              <p className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-2 text-sm text-amber-100">
+                {t(
+                  'You proposed these changes. Only the Owner can approve or reject them. They take effect once approved.',
+                  'ये बदलाव आपने प्रस्तावित किए हैं। केवल मालिक इन्हें स्वीकृत या अस्वीकृत कर सकते हैं। स्वीकृति के बाद ही लागू होंगे।',
+                )}
+              </p>
+            </>
+          )}
           {pending.length === 0 && (
             <p className="text-sm text-slate-400">{t('Nothing pending', 'कुछ भी लंबित नहीं')}</p>
           )}
@@ -77,8 +110,10 @@ export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequ
                 {t(MASTER_ADMIN_TABLE_LABELS[req.target_table].en, MASTER_ADMIN_TABLE_LABELS[req.target_table].hi)} ·{' '}
                 {req.action === 'create' ? t('New', 'नया') : t('Update', 'अपडेट')}
               </p>
-              <p className="text-sm text-slate-300">{summarizePayload(req)}</p>
+              <p className="text-sm text-slate-300">{summarize(req)}</p>
               <p className="text-xs text-slate-500">{new Date(req.requested_at).toLocaleString()}</p>
+              {canDecide && (
+              <>
               <textarea
                 value={noteByRequest[req.id] ?? ''}
                 onChange={(e) => setNoteByRequest((prev) => ({ ...prev, [req.id]: e.target.value }))}
@@ -102,6 +137,8 @@ export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequ
                   {t('Reject', 'अस्वीकृत करें')}
                 </button>
               </div>
+              </>
+              )}
             </div>
             ))}
           </div>
@@ -115,8 +152,8 @@ export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequ
           hi="बदलाव अनुरोध इतिहास"
           className="text-lg font-semibold text-slate-100"
         />
-        {historyRows.length === 0 && !canDecide && pending.length === 0 && (
-          <p className="text-sm text-slate-400">{t('No change requests yet', 'अभी कोई बदलाव अनुरोध नहीं')}</p>
+        {historyRows.length === 0 && (
+          <p className="text-sm text-slate-400">{t('No decided requests yet', 'अभी कोई निर्णीत अनुरोध नहीं')}</p>
         )}
 
         <div className="space-y-3 lg:hidden">
@@ -143,7 +180,7 @@ export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequ
                       : t('Pending', 'लंबित')}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-slate-300">{summarizePayload(req)}</p>
+              <p className="mt-1 text-sm text-slate-300">{summarize(req)}</p>
               <p className="mt-1 text-xs text-slate-500">
                 {t('Requested', 'अनुरोधित')} {new Date(req.requested_at).toLocaleString()}
                 {req.decided_at && ` · ${t('Decided', 'निर्णय')} ${new Date(req.decided_at).toLocaleString()}`}
@@ -170,7 +207,7 @@ export function ChangeRequestQueue({ requests, canDecide, onDecide }: ChangeRequ
                   {t(MASTER_ADMIN_TABLE_LABELS[req.target_table].en, MASTER_ADMIN_TABLE_LABELS[req.target_table].hi)}
                 </DeskTd>
                 <DeskTd>{req.action === 'create' ? t('New', 'नया') : t('Update', 'अपडेट')}</DeskTd>
-                <DeskTd className="max-w-md whitespace-normal">{summarizePayload(req)}</DeskTd>
+                <DeskTd className="max-w-md whitespace-normal">{summarize(req)}</DeskTd>
                 <DeskTd
                   className={
                     req.status === 'approved'
