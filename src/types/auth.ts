@@ -4,6 +4,8 @@ export interface AppUser {
   id: string
   username: string
   role: UserRole
+  // Only the owner's own login: may switch role for testing (database-enforced, migration 36).
+  canSwitchRole?: boolean
 }
 
 export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = {
