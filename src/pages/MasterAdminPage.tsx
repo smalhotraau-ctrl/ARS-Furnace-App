@@ -398,6 +398,7 @@ export function MasterAdminPage() {
         <ChangeRequestQueue
           requests={changeRequests}
           canDecide={canDecide}
+          furnaces={furnaces}
           onDecide={(request, approve, note) =>
             guarded(async () => {
               await decideChangeRequest(user, request, approve, note)
