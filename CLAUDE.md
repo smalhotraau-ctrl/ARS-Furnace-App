@@ -16,6 +16,8 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
 2. **Offline-first.** All inserts go through the shared idempotent helpers in
    `src/lib/offlineQueueSync.ts`. Never send an explicit `id` on insert; dedup runs on
    `idempotency_key`.
+   Every offline queue must also be listed in `src/lib/pendingUploads.ts`, so Sign out uploads
+   it first and warns if anything is still unsent (queues are per device, not per user).
 3. **Layout by role.** Supervisor and QA screens are mobile-only, phone-width. Plant Head and
    Owner screens are desktop-friendly (see `src/lib/pageLayout.ts`).
 4. **Light and dark mode.** Text must be readable in both. Check both before finishing.

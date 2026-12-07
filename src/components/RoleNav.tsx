@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import type { UserRole } from '../types/auth'
 import { ROLE_LABELS } from '../types/auth'
 import { useAuth } from '../context/AuthContext'
+import { uploadAllPending } from '../lib/pendingUploads'
 import { useLanguage } from '../context/LanguageContext'
 import arsLogo from '../assets/ars-logo.png'
 import { BilingualText } from './ui/BilingualText'
 import { DevRoleSwitcher } from './ui/DevRoleSwitcher'
+import { UnsentUploadsDialog } from './ui/UnsentUploadsDialog'
 import { LanguageToggle } from './ui/LanguageToggle'
 import { ThemeToggle } from './ui/ThemeToggle'
 
@@ -102,7 +105,23 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
 
 export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps) {
   const { t } = useLanguage()
-  const { signOut } = useAuth()
+  const { signOut, user } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
+  const [unsentCount, setUnsentCount] = useState<number | null>(null)
+
+  // Never let unsent entries be left behind silently: try to upload them, and if some still
+  // can't go (no connection), warn before signing out. See src/lib/pendingUploads.ts.
+  async function handleSignOut() {
+    if (!user) return void signOut()
+    setSigningOut(true)
+    const remaining = await uploadAllPending(user)
+    setSigningOut(false)
+    if (remaining > 0) {
+      setUnsentCount(remaining)
+      return
+    }
+    await signOut()
+  }
   const items = NAV_BY_ROLE[role]
 
   return (
@@ -137,10 +156,11 @@ export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps
             <DevRoleSwitcher userId={userId} currentRole={role} />
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
               className="inline-flex min-h-10 items-center rounded-lg border border-slate-600/80 px-3 text-sm font-medium text-slate-300 hover:bg-slate-800/80"
             >
-              {t('Sign out', 'साइन आउट')}
+              {signingOut ? t('Uploading…', 'अपलोड हो रहा है…') : t('Sign out', 'साइन आउट')}
             </button>
           </div>
         </div>
@@ -177,6 +197,16 @@ export function RoleNav({ userId, role, activeScreen, onNavigate }: RoleNavProps
           </ul>
         </div>
       </div>
+      {unsentCount != null && (
+        <UnsentUploadsDialog
+          count={unsentCount}
+          onStay={() => setUnsentCount(null)}
+          onSignOutAnyway={() => {
+            setUnsentCount(null)
+            void signOut()
+          }}
+        />
+      )}
     </nav>
   )
 }
