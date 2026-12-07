@@ -20,14 +20,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-// Transition-only bootstrap credentials for the original Sarthak / admin_owner
-// account. Do not auto-sign-in with these on mount anymore — the real login
-// screen is wired — but keep both so that account can still get in if the
-// typed PIN fails (e.g. PIN was never rotated off the original value).
-// Remove together with DevRoleSwitcher once User Management login is confirmed.
-const BOOTSTRAP_EMAIL = 'sarthak@furnace.local'
-const BOOTSTRAP_PASSWORD = '000333'
-
 export const INACTIVE_LOGIN_MESSAGE = 'User profile not found or inactive.'
 export const INVALID_LOGIN_MESSAGE = 'Wrong username or PIN.'
 
@@ -109,18 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (username: string, password: string) => {
     const email = toAuthEmail(username)
 
-    let { data, error } = await supabase.auth.signInWithPassword({ email, password })
-
-    // Transition fallback for the original Sarthak/admin_owner account only:
-    // if the typed PIN is rejected, retry once with the hardcoded bootstrap
-    // password. New User Management logins never take this path. Remove with
-    // BOOTSTRAP_* and DevRoleSwitcher once real login is confirmed.
-    if (error && email === BOOTSTRAP_EMAIL && password !== BOOTSTRAP_PASSWORD) {
-      ;({ data, error } = await supabase.auth.signInWithPassword({
-        email: BOOTSTRAP_EMAIL,
-        password: BOOTSTRAP_PASSWORD,
-      }))
-    }
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
     if (error) return INVALID_LOGIN_MESSAGE
 
