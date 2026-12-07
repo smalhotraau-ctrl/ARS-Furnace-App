@@ -1,3 +1,4 @@
+import { readableError } from '../lib/errorMessage'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -76,7 +77,7 @@ export function CostingPage() {
       }
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(readableError(err, t))
     } finally {
       setLoading(false)
     }
@@ -106,7 +107,7 @@ export function CostingPage() {
       showSavedToast()
       await refreshData()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(readableError(err, t))
     }
   }
 

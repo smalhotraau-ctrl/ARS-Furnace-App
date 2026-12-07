@@ -1,3 +1,4 @@
+import { readableError } from '../lib/errorMessage'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -37,7 +38,7 @@ export function ReportsPage() {
       const data = await fetchReportDataset(recordType, role, user.id, dateFrom, dateTo)
       setDataset(data)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load report data.')
+      setError(readableError(e, t))
       setDataset(null)
     } finally {
       setLoading(false)

@@ -1,3 +1,4 @@
+import { readableError } from '../lib/errorMessage'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -136,7 +137,7 @@ export function DashboardPage() {
       setUserChangeRequests(nextUserChanges)
       setPlanVarianceFlags(collectPlanVarianceFlags(nextHeats, nextBatchPlans, nextChargeLines))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(readableError(err, t))
     } finally {
       setLoading(false)
     }
