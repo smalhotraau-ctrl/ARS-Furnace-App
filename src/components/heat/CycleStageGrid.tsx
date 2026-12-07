@@ -4,7 +4,6 @@ import { CYCLE_STAGES } from '../../types/heat'
 import { CYCLE_STAGE_META } from '../../lib/heatLabels'
 import {
   formatTargetMinutes,
-  stageDurationExceedsTarget,
   stageElapsedExceedsTarget,
 } from '../../lib/cycleTimeService'
 import type { CycleStageTimeStandardRow } from '../../types/cycleTime'
@@ -58,31 +57,65 @@ function entriesLinked(a: CycleLogEntry, b: CycleLogEntry): boolean {
   )
 }
 
-// Small "Target: 45 min" label shown on every stage card that has a designated target.
-// Turns red when the stage is (or finished) over target. Never affects Start/Finish.
+// "🎯 45 min" target shown on every stage card that has a designated target. Big and bold so
+// the operator feels the clock, but always smaller than the timer itself. Never affects
+// Start/Finish.
 function TargetLabel({ minutes, over }: { minutes: number; over: boolean }) {
   const { t } = useLanguage()
   return (
-    <span
-      className={`whitespace-nowrap text-xs font-semibold ${over ? 'text-red-300' : 'text-slate-400'}`}
-    >
-      {t('Target', 'लक्ष्य')}: {formatTargetMinutes(minutes)}
-    </span>
+    <div className={`leading-tight ${over ? 'text-red-300' : 'text-sky-300'}`}>
+      <p className="text-xs font-bold uppercase tracking-wide">🎯 {t('Target', 'लक्ष्य')}</p>
+      <p className="whitespace-nowrap text-lg font-extrabold">{formatTargetMinutes(minutes)}</p>
+    </div>
   )
 }
 
-function OverTargetMarker() {
+// While running: a bar that fills toward the target and a big "12 min left" / "7 min over".
+// Green with time to spare, amber in the last 20%, red (pulsing) once over.
+function RunningTargetMeter({ elapsedMs, targetMinutes }: { elapsedMs: number; targetMinutes: number }) {
   const { t } = useLanguage()
-  const label = t('Over target', 'लक्ष्य से अधिक')
+  const targetMs = targetMinutes * 60_000
+  const ratio = elapsedMs / targetMs
+  const over = elapsedMs > targetMs
+  const minutesLeft = Math.ceil((targetMs - elapsedMs) / 60_000)
+  const minutesOver = Math.ceil((elapsedMs - targetMs) / 60_000)
+  const barColor = over ? 'bg-red-500 animate-pulse' : ratio >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500'
+
   return (
-    <span
-      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold leading-none text-white"
-      role="img"
-      aria-label={label}
-      title={label}
-    >
-      ▲
-    </span>
+    <div className="mt-2">
+      <TargetLabel minutes={targetMinutes} over={over} />
+      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-700">
+        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(ratio, 1) * 100}%` }} />
+      </div>
+      <p
+        className={`mt-1 text-base font-extrabold leading-tight ${
+          over ? 'text-red-300' : ratio >= 0.8 ? 'text-amber-200' : 'text-emerald-200'
+        }`}
+      >
+        {over
+          ? `▲ ${minutesOver} ${t('min over', 'मिनट ज़्यादा')}`
+          : `⏳ ${minutesLeft} ${t('min left', 'मिनट बाकी')}`}
+      </p>
+    </div>
+  )
+}
+
+// After finish: big target plus a clear result — green "✓ On time" or red "▲ 7 min over".
+function FinishedTargetResult({ durationMs, targetMinutes }: { durationMs: number; targetMinutes: number }) {
+  const { t } = useLanguage()
+  const over = durationMs > targetMinutes * 60_000
+  const minutesOver = Math.ceil((durationMs - targetMinutes * 60_000) / 60_000)
+  return (
+    <div className="mt-2">
+      <TargetLabel minutes={targetMinutes} over={over} />
+      <p
+        className={`mt-1 inline-block rounded-lg px-2 py-0.5 text-sm font-extrabold ${
+          over ? 'bg-red-500 text-white' : 'bg-emerald-500 text-on-accent'
+        }`}
+      >
+        {over ? `▲ ${minutesOver} ${t('min over', 'मिनट ज़्यादा')}` : `✓ ${t('On time', 'समय पर')}`}
+      </p>
+    </div>
   )
 }
 
@@ -170,10 +203,6 @@ export function CycleStageGrid({
             isRunning && latest
               ? stageElapsedExceedsTarget(latest.start_ts, now, targetMinutes)
               : false
-          const finishedOverTarget =
-            isDone && latest?.finish_ts
-              ? stageDurationExceedsTarget(latest.start_ts, latest.finish_ts, targetMinutes)
-              : false
 
           const cardTone = isDone
             ? 'border-emerald-500/40 bg-emerald-950/30'
@@ -200,34 +229,32 @@ export function CycleStageGrid({
 
               {isDone && latest && recordedDurationMs != null ? (
                 <div className="mt-3 w-full">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <p className="text-2xl font-bold tabular-nums leading-tight text-emerald-200">
-                      {formatDuration(recordedDurationMs)}
-                    </p>
-                    {targetMinutes != null && (
-                      <span className="inline-flex items-center gap-1">
-                        <TargetLabel minutes={targetMinutes} over={finishedOverTarget} />
-                        {finishedOverTarget && <OverTargetMarker />}
-                      </span>
-                    )}
-                  </div>
+                  <p className="text-2xl font-bold tabular-nums leading-tight text-emerald-200">
+                    {formatDuration(recordedDurationMs)}
+                  </p>
+                  {targetMinutes != null && (
+                    <FinishedTargetResult durationMs={recordedDurationMs} targetMinutes={targetMinutes} />
+                  )}
                   <p className="mt-1 text-sm font-medium text-slate-300">
                     {formatTimeRange(latest.start_ts, latest.finish_ts)}
                   </p>
                 </div>
               ) : isRunning && latest ? (
                 <div className="mt-3 w-full">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <p
-                      className={`text-2xl font-bold tabular-nums leading-tight ${
-                        overTarget ? 'text-red-300' : 'text-amber-200'
-                      }`}
-                      aria-live="polite"
-                    >
-                      {formatDuration(now - new Date(latest.start_ts).getTime())}
-                    </p>
-                    {targetMinutes != null && <TargetLabel minutes={targetMinutes} over={overTarget} />}
-                  </div>
+                  <p
+                    className={`text-2xl font-bold tabular-nums leading-tight ${
+                      overTarget ? 'text-red-300' : 'text-amber-200'
+                    }`}
+                    aria-live="polite"
+                  >
+                    {formatDuration(now - new Date(latest.start_ts).getTime())}
+                  </p>
+                  {targetMinutes != null && (
+                    <RunningTargetMeter
+                      elapsedMs={now - new Date(latest.start_ts).getTime()}
+                      targetMinutes={targetMinutes}
+                    />
+                  )}
                   <p className={`mt-1 text-sm font-medium ${overTarget ? 'text-red-200' : 'text-slate-300'}`}>
                     {t('Running', 'चल रहा')}: {formatTimeRange(latest.start_ts, null)}
                   </p>
@@ -243,7 +270,7 @@ export function CycleStageGrid({
               ) : (
                 <>
                   {targetMinutes != null && (
-                    <div className="mt-1">
+                    <div className="mt-2">
                       <TargetLabel minutes={targetMinutes} over={false} />
                     </div>
                   )}
