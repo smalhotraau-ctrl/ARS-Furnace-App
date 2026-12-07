@@ -27,14 +27,24 @@ export function DevRoleSwitcher({ user }: { user: AppUser }) {
     setUpdating(true)
     const remaining = await uploadAllPending(user)
     if (remaining > 0) {
-      window.alert(
-        t(
-          `${remaining} entries are not uploaded yet. Connect to the internet and try again, so they are not lost.`,
-          `${remaining} एंट्री अभी अपलोड नहीं हुईं। इंटरनेट से जोड़कर फिर कोशिश करें, ताकि वे खोएं नहीं।`,
-        ),
-      )
-      setUpdating(false)
-      return
+      const proceed = navigator.onLine
+        ? window.confirm(
+            t(
+              `${remaining} saved entries on this device could not be uploaded: the server refused them (for example, an entry made in another role). Switch anyway?`,
+              `इस डिवाइस की ${remaining} एंट्री अपलोड नहीं हो सकीं: सर्वर ने उन्हें अस्वीकार किया (जैसे किसी अन्य भूमिका में बनी एंट्री)। फिर भी बदलें?`,
+            ),
+          )
+        : (window.alert(
+            t(
+              `${remaining} entries are not uploaded yet because there is no internet. Connect and try again, so they are not lost.`,
+              `इंटरनेट न होने से ${remaining} एंट्री अभी अपलोड नहीं हुईं। जोड़कर फिर कोशिश करें, ताकि वे खोएं नहीं।`,
+            ),
+          ),
+          false)
+      if (!proceed) {
+        setUpdating(false)
+        return
+      }
     }
 
     const { error } = await supabase.schema('common').rpc('switch_my_role', { new_role: nextRole })
