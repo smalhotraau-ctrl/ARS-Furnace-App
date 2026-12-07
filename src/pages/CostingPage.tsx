@@ -4,27 +4,42 @@ import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { BilingualText } from '../components/ui/BilingualText'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
-import { RateMasterSection } from '../components/costing/RateMasterSection'
-import { HeatCostingSection } from '../components/costing/HeatCostingSection'
 import { ApprovalSettingsSection } from '../components/costing/ApprovalSettingsSection'
-import { ChangeRequestQueue } from '../components/masterAdmin/ChangeRequestQueue'
+import { BatchCostingList } from '../components/costing/BatchCostingList'
+import { BatchCostingSheet } from '../components/costing/BatchCostingSheet'
+import { MaterialStandardsSection } from '../components/costing/MaterialStandardsSection'
+import { CostingStandardsSection } from '../components/costing/CostingStandardsSection'
+import { fetchAllApprovalSettings, fetchAllGradeSpecs, updateApprovalSetting } from '../lib/masterAdminService'
+import { fetchChargeLines, fetchHeats } from '../lib/heatService'
+import { fetchHeatOutput } from '../lib/outputService'
 import {
-  applyDirectChange,
-  decideChangeRequest,
-  fetchAllApprovalSettings,
-  fetchAllMaterials,
-  fetchChangeRequests,
-  fetchRequiresOwnerApprovalFor,
-  proposeChange,
-  updateApprovalSetting,
-} from '../lib/masterAdminService'
-import { fetchHeats } from '../lib/heatService'
-import { computeAndSaveHeatCosting, fetchRateMaster, updateHeatCostingBaseInputs } from '../lib/costingService'
-import type { Material, MasterAdminChangeRequest } from '../types/masterAdmin'
-import type { Heat } from '../types/heat'
-import type { ApprovalSetting, HeatCostingBaseInputsPayload, HeatCostingRow, RateMasterCreatePayload, RateMasterRow } from '../types/costing'
+  computeForHeat,
+  fetchCostingSheet,
+  fetchCostingSheets,
+  fetchCostingStandards,
+  fetchMaterialStandards,
+  mergeLinesWithCharges,
+  newCostingSheet,
+  saveCostingSheet,
+  saveMaterialStandards,
+  updateCostingStandards,
+  type CostingSheetRecord,
+  type CostingStandards,
+  type MaterialStandard,
+} from '../lib/costingSheetService'
+import type { ChargeLine, Heat } from '../types/heat'
+import type { HeatOutput } from '../types/output'
+import type { GradeSpecRow } from '../types/masterAdmin'
+import type { ApprovalSetting } from '../types/costing'
 
-type Tab = 'rate_master' | 'heat_costing' | 'approval_settings'
+type Tab = 'batch_costing' | 'material_standards' | 'costing_standards' | 'approval_settings'
+
+interface OpenSheet {
+  heat: Heat
+  charges: ChargeLine[]
+  output: HeatOutput | null
+  sheet: CostingSheetRecord
+}
 
 export function CostingPage() {
   const { t } = useLanguage()
@@ -34,23 +49,18 @@ export function CostingPage() {
   // 03i §1: Supervisor and QA have zero access to costing — RLS-enforced on every table this
   // page touches; this is only the matching UI-level guard.
   const hasAccess = role === 'plant_head' || role === 'admin_owner'
-  const canPropose = hasAccess
-  const canDecide = role === 'admin_owner'
 
-  const [tab, setTab] = useState<Tab>('rate_master')
+  const [tab, setTab] = useState<Tab>('batch_costing')
   const [heats, setHeats] = useState<Heat[]>([])
-  const [materials, setMaterials] = useState<Material[]>([])
-  const [rateMaster, setRateMaster] = useState<RateMasterRow[]>([])
-  const [changeRequests, setChangeRequests] = useState<MasterAdminChangeRequest[]>([])
+  const [sheets, setSheets] = useState<CostingSheetRecord[]>([])
+  const [costingStandards, setCostingStandards] = useState<CostingStandards | null>(null)
+  const [materialStandards, setMaterialStandards] = useState<MaterialStandard[]>([])
+  const [gradeSpecs, setGradeSpecs] = useState<GradeSpecRow[]>([])
   const [approvalSettings, setApprovalSettings] = useState<ApprovalSetting[]>([])
-  const [rateOverrideGated, setRateOverrideGated] = useState(true)
-  const [masterAdminGated, setMasterAdminGated] = useState(true)
+  const [open, setOpen] = useState<OpenSheet | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savedVisible, setSavedVisible] = useState(false)
-
-  const rateMasterAutoApproved = role === 'admin_owner' || !masterAdminGated
-  const overrideAutoApproved = role === 'admin_owner' || !rateOverrideGated
 
   const refreshData = useCallback(async () => {
     if (!hasAccess) {
@@ -58,41 +68,30 @@ export function CostingPage() {
       return
     }
     try {
-      const [nextHeats, nextMaterials, nextRateMaster, nextRequests, nextMasterAdminGate, nextRateOverrideGate] = await Promise.all([
+      const [nextHeats, nextSheets, nextStandards, nextMaterials, nextSpecs] = await Promise.all([
         fetchHeats(),
-        fetchAllMaterials(),
-        fetchRateMaster(),
-        fetchChangeRequests(),
-        fetchRequiresOwnerApprovalFor('master_admin_change'),
-        fetchRequiresOwnerApprovalFor('rate_override'),
+        fetchCostingSheets(),
+        fetchCostingStandards(),
+        fetchMaterialStandards(),
+        fetchAllGradeSpecs(),
       ])
       setHeats(nextHeats)
-      setMaterials(nextMaterials)
-      setRateMaster(nextRateMaster)
-      setChangeRequests(nextRequests)
-      setMasterAdminGated(nextMasterAdminGate)
-      setRateOverrideGated(nextRateOverrideGate)
-      if (role === 'admin_owner') {
-        setApprovalSettings(await fetchAllApprovalSettings())
-      }
+      setSheets(nextSheets)
+      setCostingStandards(nextStandards)
+      setMaterialStandards(nextMaterials)
+      setGradeSpecs(nextSpecs)
+      if (role === 'admin_owner') setApprovalSettings(await fetchAllApprovalSettings())
       setError(null)
     } catch (err) {
       setError(readableError(err, t))
     } finally {
       setLoading(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasAccess, role])
 
   useEffect(() => {
     void refreshData()
-  }, [refreshData])
-
-  useEffect(() => {
-    function handleOnline() {
-      void refreshData()
-    }
-    window.addEventListener('online', handleOnline)
-    return () => window.removeEventListener('online', handleOnline)
   }, [refreshData])
 
   function showSavedToast() {
@@ -106,6 +105,23 @@ export function CostingPage() {
       await action()
       showSavedToast()
       await refreshData()
+    } catch (err) {
+      setError(readableError(err, t))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  async function openHeat(heat: Heat) {
+    if (!costingStandards) return
+    setError(null)
+    try {
+      const [charges, output, existing] = await Promise.all([
+        fetchChargeLines(heat.id),
+        fetchHeatOutput(heat.id),
+        fetchCostingSheet(heat.id),
+      ])
+      setOpen({ heat, charges, output, sheet: existing ?? newCostingSheet(heat.id, costingStandards) })
+      window.scrollTo({ top: 0 })
     } catch (err) {
       setError(readableError(err, t))
     }
@@ -123,112 +139,103 @@ export function CostingPage() {
     )
   }
 
-  const closedHeats = heats.filter((h) => h.status === 'Closed')
-  const pendingApprovalCount = changeRequests.filter(
-    (r) => r.status === 'pending' && (r.target_table === 'rate_master' || r.target_table === 'heat_costing'),
-  ).length
-
   const TABS: Array<{ id: Tab; en: string; hi: string }> = [
-    { id: 'rate_master', en: 'Rate Master', hi: 'रेट मास्टर' },
-    { id: 'heat_costing', en: 'Heat Costing', hi: 'हीट कॉस्टिंग' },
+    { id: 'batch_costing', en: 'Batch Costing', hi: 'बैच कॉस्टिंग' },
+    { id: 'material_standards', en: 'Material Standards', hi: 'सामग्री मानक' },
+    { id: 'costing_standards', en: 'Costing Standards', hi: 'कॉस्टिंग मानक' },
     { id: 'approval_settings', en: 'Approval Settings', hi: 'स्वीकृति सेटिंग्स' },
   ]
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 lg:max-w-6xl">
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 lg:max-w-7xl">
       <header className="space-y-2">
         <BilingualText as="h1" en="Costing" hi="कॉस्टिंग" className="text-3xl font-bold text-slate-100" />
         <p className="text-sm text-slate-400">
-          {t('Rate master, heat material cost, and full heat costing.', 'रेट मास्टर, हीट मैटेरियल लागत, व पूर्ण हीट कॉस्टिंग।')}
+          {t('Heat-wise batch costing sheet, material standards and costing standards.', 'हीट वार बैच कॉस्टिंग शीट, सामग्री मानक व कॉस्टिंग मानक।')}
         </p>
       </header>
 
       {error && <p className="rounded-xl border border-red-500/40 bg-red-950/30 px-4 py-2 text-sm text-red-200">{error}</p>}
-
       {loading && <p className="text-center text-slate-400">{t('Loading…', 'लोड हो रहा है…')}</p>}
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
-        {TABS.map((item) => {
-          if (item.id === 'approval_settings' && role !== 'admin_owner') return null
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`min-h-10 rounded-xl px-3 text-sm font-semibold transition ${
-                tab === item.id
-                  ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-500/40'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              {t(item.en, item.hi)}
-            </button>
-          )
-        })}
-      </div>
-
-      {!loading && tab === 'rate_master' && (
-        <>
-          <RateMasterSection
-            rows={rateMaster}
-            materials={materials.filter((m) => m.active)}
-            canPropose={canPropose}
-            autoApproved={rateMasterAutoApproved}
-            onCreate={(payload: RateMasterCreatePayload) =>
-              guarded(async () => {
-                if (role === 'admin_owner') {
-                  await applyDirectChange(user, 'rate_master', 'create', payload, null)
-                } else {
-                  await proposeChange(user, 'rate_master', 'create', payload, null, rateMasterAutoApproved)
-                }
-              })
-            }
-          />
-          {canDecide && pendingApprovalCount > 0 && (
-            <ChangeRequestQueue
-              requests={changeRequests.filter((r) => r.target_table === 'rate_master' || r.target_table === 'heat_costing')}
-              canDecide={canDecide}
-              onDecide={(request, approve, note) =>
-                guarded(async () => {
-                  await decideChangeRequest(user, request, approve, note)
-                })
-              }
-            />
-          )}
-        </>
+      {!open && (
+        <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+          {TABS.map((item) => {
+            if (item.id === 'approval_settings' && role !== 'admin_owner') return null
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`min-h-10 rounded-xl px-3 text-sm font-semibold transition ${
+                  tab === item.id
+                    ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-500/40'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {t(item.en, item.hi)}
+              </button>
+            )
+          })}
+        </div>
       )}
 
-      {!loading && tab === 'heat_costing' && (
-        <HeatCostingSection
-          closedHeats={closedHeats}
-          rateMaster={rateMaster}
-          canManage={canPropose}
-          canOverrideDirect={role === 'admin_owner'}
-          overrideAutoApproved={overrideAutoApproved}
-          onCompute={(heat, chargeLines) =>
-            guarded(async () => {
-              await computeAndSaveHeatCosting(user, heat, chargeLines)
+      {!loading && open && (
+        <BatchCostingSheet
+          key={open.heat.id}
+          heat={open.heat}
+          charges={open.charges}
+          output={open.output}
+          standards={materialStandards}
+          gradeSpecs={gradeSpecs}
+          initial={open.sheet}
+          onClose={() => setOpen(null)}
+          onSave={async (sheet, lines, complete) => {
+            let saved: CostingSheetRecord | null = null
+            await guarded(async () => {
+              const merged = mergeLinesWithCharges(lines, open.charges, materialStandards)
+              const result = computeForHeat({ ...sheet, lines }, merged, open.output, open.heat, gradeSpecs)
+              saved = await saveCostingSheet(user, { ...sheet, lines }, lines, result, complete)
             })
-          }
-          onUpdateBaseInputs={(costing: HeatCostingRow, inputs: HeatCostingBaseInputsPayload, ingotKg: number) =>
+            if (saved && complete) setOpen(null)
+            return saved
+          }}
+        />
+      )}
+
+      {!loading && !open && tab === 'batch_costing' && costingStandards && (
+        <BatchCostingList heats={heats} sheets={sheets} standards={costingStandards} onOpen={(h) => void openHeat(h)} />
+      )}
+
+      {!loading && !open && tab === 'material_standards' && (
+        <MaterialStandardsSection
+          standards={materialStandards}
+          onSave={(rows) =>
             guarded(async () => {
-              await updateHeatCostingBaseInputs(costing, inputs, ingotKg)
-            })
-          }
-          onProposeOverride={(costing: HeatCostingRow, newFinal: number, reason: string) =>
-            guarded(async () => {
-              const payload = { material_cost_final: newFinal, material_cost_override_reason: reason }
-              if (role === 'admin_owner') {
-                await applyDirectChange(user, 'heat_costing', 'update', payload, costing.id)
-              } else {
-                await proposeChange(user, 'heat_costing', 'update', payload, costing.id, overrideAutoApproved)
-              }
+              await saveMaterialStandards(user, rows)
             })
           }
         />
       )}
 
-      {!loading && tab === 'approval_settings' && role === 'admin_owner' && (
+      {!loading && !open && tab === 'costing_standards' && costingStandards && (
+        <CostingStandardsSection
+          standards={costingStandards}
+          onSave={(next) =>
+            guarded(async () => {
+              const clean = { ...next }
+              for (const [k, v] of Object.entries(clean)) {
+                if (v == null && k !== 'lshs_rate_per_litre' && k !== 'png_rate_per_scm' && k !== 'updated_at') {
+                  ;(clean as unknown as Record<string, number>)[k] = 0
+                }
+              }
+              await updateCostingStandards(user, clean)
+            })
+          }
+        />
+      )}
+
+      {!loading && !open && tab === 'approval_settings' && role === 'admin_owner' && (
         <ApprovalSettingsSection
           settings={approvalSettings}
           onToggle={(actionType, requiresOwnerApproval) =>
