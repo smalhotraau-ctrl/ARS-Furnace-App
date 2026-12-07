@@ -21,8 +21,8 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
 4. **Light and dark mode.** Text must be readable in both. Check both before finishing.
 5. **Database changes need a migration.** Any change that touches the database gets a new
    numbered SQL file in `database/` (next number after the highest existing one, e.g.
-   `33_...sql`). The owner runs migrations by hand in the Supabase SQL editor, so say clearly
-   when one needs running.
+   `34_...sql`). Claude runs migrations on Supabase, but **only after the owner says yes**:
+   before running one, explain in plain language what it changes and wait for approval.
 6. **Readable errors.** Show errors as readable messages, never `[object Object]`.
 7. **Flags never block the floor.** Flags and exceptions only show to Plant Head or Owner.
    The only hard block in the app is one active heat per furnace.
