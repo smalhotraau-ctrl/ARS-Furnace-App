@@ -37,3 +37,6 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
     If the viewer can't act on them, say who can (e.g. "Waiting for Owner approval").
 11. **No raw data on screen.** Never show JSON, ids or code-like text to users; describe
     records in plain words (e.g. "Furnace B — Active: Yes", not `{"active":true}`).
+12. **Never report a number you have not calculated.** Any figure given to the owner (totals,
+    differences, percentages, "more/less than") must come from an actual calculation or query,
+    not from reading or estimating — and say which way a difference goes only after computing it.
