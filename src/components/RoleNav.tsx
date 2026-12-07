@@ -7,6 +7,7 @@ import { useLanguage } from '../context/LanguageContext'
 import arsLogo from '../assets/ars-logo.png'
 import { BilingualText } from './ui/BilingualText'
 import { UnsentUploadsDialog } from './ui/UnsentUploadsDialog'
+import { DevRoleSwitcher } from './ui/DevRoleSwitcher'
 import { LanguageToggle } from './ui/LanguageToggle'
 import { ThemeToggle } from './ui/ThemeToggle'
 
@@ -151,6 +152,7 @@ export function RoleNav({ role, activeScreen, onNavigate }: RoleNavProps) {
               <p className="text-sm font-medium text-slate-200">{ROLE_LABELS[role].en}</p>
               <p className="text-xs text-slate-400">{ROLE_LABELS[role].hi}</p>
             </div>
+            {user && <DevRoleSwitcher user={user} />}
             <button
               type="button"
               onClick={() => void handleSignOut()}

@@ -39,7 +39,7 @@ async function loadUserProfile(userId: string): Promise<AppUser | null> {
   const { data, error } = await supabase
     .schema('common')
     .from('users')
-    .select('id, username, role, active')
+    .select('*')
     .eq('id', userId)
     .maybeSingle()
 
@@ -52,6 +52,7 @@ async function loadUserProfile(userId: string): Promise<AppUser | null> {
     id: data.id,
     username: data.username,
     role: data.role,
+    canSwitchRole: data.can_switch_role === true,
   }
 }
 
