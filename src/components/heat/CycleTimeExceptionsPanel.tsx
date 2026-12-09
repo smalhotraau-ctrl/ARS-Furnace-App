@@ -4,14 +4,16 @@ import type { Heat } from '../../types/heat'
 import { CYCLE_STAGE_META } from '../../lib/heatLabels'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
+import { OpenHint } from '../ui/OpenHint'
 
 interface CycleTimeExceptionsPanelProps {
   flags: CycleStageTimeFlag[]
   heats: Heat[]
   onAcknowledge: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
+  onOpen?: (flag: CycleStageTimeFlag) => void
 }
 
-export function CycleTimeExceptionsPanel({ flags, heats, onAcknowledge }: CycleTimeExceptionsPanelProps) {
+export function CycleTimeExceptionsPanel({ flags, heats, onAcknowledge, onOpen }: CycleTimeExceptionsPanelProps) {
   const { t } = useLanguage()
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -50,13 +52,21 @@ export function CycleTimeExceptionsPanel({ flags, heats, onAcknowledge }: CycleT
           const meta = CYCLE_STAGE_META[flag.stage]
           return (
             <li key={flag.id} className="rounded-xl border border-rose-500/50 bg-rose-950/50 p-4">
-              <div>
-                <p className="font-bold text-rose-100">{heatNoFor(flag.heat_id)}</p>
-                <p className="text-sm text-rose-200">
-                  {t(meta.en, meta.hi)}: {flag.actual_minutes.toFixed(1)} {t('min', 'मिन')} ({t('target', 'लक्ष्य')}{' '}
-                  {flag.target_minutes} {t('min', 'मिन')})
-                </p>
-              </div>
+              <button
+                type="button"
+                disabled={!onOpen}
+                onClick={() => onOpen?.(flag)}
+                className="group flex w-full items-start justify-between gap-3 text-left text-rose-200 disabled:cursor-default"
+              >
+                <div>
+                  <p className="font-bold text-rose-100">{heatNoFor(flag.heat_id)}</p>
+                  <p className="text-sm text-rose-200">
+                    {t(meta.en, meta.hi)}: {flag.actual_minutes.toFixed(1)} {t('min', 'मिन')} ({t('target', 'लक्ष्य')}{' '}
+                    {flag.target_minutes} {t('min', 'मिन')})
+                  </p>
+                </div>
+                {onOpen && <OpenHint />}
+              </button>
 
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <input

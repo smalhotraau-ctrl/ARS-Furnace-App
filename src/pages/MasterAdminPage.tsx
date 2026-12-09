@@ -2,6 +2,7 @@ import { readableError } from '../lib/errorMessage'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { useNavigation } from '../context/NavigationContext'
 import { BilingualText } from '../components/ui/BilingualText'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { FurnaceSection } from '../components/masterAdmin/FurnaceSection'
@@ -77,6 +78,7 @@ type Tab =
 
 export function MasterAdminPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -103,6 +105,13 @@ export function MasterAdminPage() {
   const [revealedPin, setRevealedPin] = useState<{ username: string; pin: string } | null>(null)
   const [requiresOwnerApproval, setRequiresOwnerApproval] = useState(true)
   const [loading, setLoading] = useState(true)
+
+  // Opened from a dashboard item: show the right tab.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    if (navTarget.adminTab) setTab(navTarget.adminTab)
+    clearNavTarget()
+  }, [loading, navTarget, clearNavTarget])
   const [error, setError] = useState<string | null>(null)
   const [savedVisible, setSavedVisible] = useState(false)
 

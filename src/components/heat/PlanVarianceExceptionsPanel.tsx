@@ -1,12 +1,15 @@
 import type { PlanVarianceFlag } from '../../lib/heatService'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
+import { OpenHint } from '../ui/OpenHint'
 
 interface PlanVarianceExceptionsPanelProps {
   flags: PlanVarianceFlag[]
+  materialNames?: Map<string, string>
+  onOpen?: (flag: PlanVarianceFlag) => void
 }
 
-export function PlanVarianceExceptionsPanel({ flags }: PlanVarianceExceptionsPanelProps) {
+export function PlanVarianceExceptionsPanel({ flags, materialNames, onOpen }: PlanVarianceExceptionsPanelProps) {
   const { t } = useLanguage()
 
   if (flags.length === 0) return null
@@ -26,13 +29,23 @@ export function PlanVarianceExceptionsPanel({ flags }: PlanVarianceExceptionsPan
       </div>
       <ul className="space-y-2">
         {flags.slice(0, 12).map((flag) => (
-          <li key={`${flag.heat_id}-${flag.material_code}`} className="rounded-xl border border-orange-500/50 bg-orange-950/40 px-4 py-3">
-            <p className="font-bold text-orange-100">
-              {flag.heat_no} · {flag.material_code}
-            </p>
-            <p className="text-sm text-orange-200/90">
-              {t('Plan', 'योजना')} {flag.planned_kg} kg · {t('Actual', 'वास्तविक')} {flag.actual_kg.toFixed(1)} kg
-            </p>
+          <li key={`${flag.heat_id}-${flag.material_code}`}>
+            <button
+              type="button"
+              disabled={!onOpen}
+              onClick={() => onOpen?.(flag)}
+              className="group flex w-full items-start justify-between gap-3 rounded-xl border border-orange-500/50 bg-orange-950/40 px-4 py-3 text-left text-orange-200 hover:bg-orange-950/60 disabled:cursor-default"
+            >
+              <div>
+                <p className="font-bold text-orange-100">
+                  {flag.heat_no} · {materialNames?.get(flag.material_code) ?? flag.material_code}
+                </p>
+                <p className="text-sm text-orange-200/90">
+                  {t('Plan', 'योजना')} {flag.planned_kg} kg · {t('Actual', 'वास्तविक')} {flag.actual_kg.toFixed(1)} kg
+                </p>
+              </div>
+              {onOpen && <OpenHint />}
+            </button>
           </li>
         ))}
       </ul>

@@ -7,6 +7,7 @@ import { OwnerReviewForm } from '../components/batch/OwnerReviewForm'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { BilingualText } from '../components/ui/BilingualText'
 import { useLanguage } from '../context/LanguageContext'
+import { scrollToId, useNavigation } from '../context/NavigationContext'
 import {
   acknowledgeBatchPlan,
   fetchActiveMaterials,
@@ -29,6 +30,7 @@ import type { MaterialYieldStandardRow } from '../types/output'
 
 export function BatchPlanPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -42,6 +44,17 @@ export function BatchPlanPage() {
   const [yieldStandards, setYieldStandards] = useState<MaterialYieldStandardRow[]>([])
   const [processStandards, setProcessStandards] = useState<ProcessCostStandardRow[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Opened from a dashboard item: select that plan.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    const plan = navTarget.planId ? plans.find((p) => p.id === navTarget.planId) : undefined
+    if (plan) {
+      setSelectedPlan(plan)
+      scrollToId('plan-detail')
+    }
+    clearNavTarget()
+  }, [loading, navTarget, plans, clearNavTarget])
   const [savedVisible, setSavedVisible] = useState(false)
   const [pendingUploads, setPendingUploads] = useState(getBatchPendingCount())
   const [creating, setCreating] = useState(false)
@@ -212,7 +225,7 @@ export function BatchPlanPage() {
             )}
           </div>
 
-          <div className={`space-y-4 ${isViewOnly ? '' : 'hidden lg:block'}`}>
+          <div id="plan-detail" className={`scroll-mt-24 space-y-4 ${isViewOnly ? '' : 'hidden lg:block'}`}>
             <BatchPlanDetail
               plan={selectedPlan}
               materialStd={materialStd}

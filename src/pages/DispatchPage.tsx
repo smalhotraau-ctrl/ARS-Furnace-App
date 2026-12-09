@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { BilingualText } from '../components/ui/BilingualText'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { DispatchForm } from '../components/dispatch/DispatchForm'
@@ -26,6 +27,7 @@ import type { FgStock } from '../types/output'
 
 export function DispatchPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -34,6 +36,17 @@ export function DispatchPage() {
   const [dispatches, setDispatches] = useState<Dispatch[]>(() => loadLocalDispatches())
   const [lines, setLines] = useState<DispatchLine[]>(() => loadLocalDispatchLines())
   const [loading, setLoading] = useState(true)
+  const [openDispatchId, setOpenDispatchId] = useState<string | null>(null)
+
+  // Opened from a dashboard item: open that dispatch's shortage.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    if (navTarget.dispatchId && dispatches.some((d) => d.id === navTarget.dispatchId)) {
+      setOpenDispatchId(navTarget.dispatchId)
+      scrollToId(`dispatch-${navTarget.dispatchId}`)
+    }
+    clearNavTarget()
+  }, [loading, navTarget, dispatches, clearNavTarget])
   const [creating, setCreating] = useState(false)
   const [savedVisible, setSavedVisible] = useState(false)
   const [justRecorded, setJustRecorded] = useState<{ dispatch: Dispatch; lines: DispatchLine[] } | null>(null)
@@ -171,6 +184,7 @@ export function DispatchPage() {
           dispatches={dispatches}
           linesByDispatchId={linesByDispatchId}
           heatNoById={heatNoById}
+          openId={openDispatchId}
           canEditShortage={canEnter}
           onUpdateShortage={async (dispatch, shortageKg, reportedDate) => {
             const updated = await updateDispatchShortage(user!, dispatch, shortageKg, reportedDate)

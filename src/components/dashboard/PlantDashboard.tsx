@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { BatchPlan } from '../../types/batchPlan'
 import type { Dispatch } from '../../types/dispatch'
 import type { Heat, HeatCancelRequest, HeatNoCorrection } from '../../types/heat'
@@ -17,6 +18,8 @@ import { HeatStatusBadge } from '../heat/HeatStatusBadge'
 import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
 import { useLanguage } from '../../context/LanguageContext'
+import { scrollToId, useNavigation } from '../../context/NavigationContext'
+import { OpenHint } from '../ui/OpenHint'
 
 interface PlantDashboardProps {
   role: 'plant_head' | 'admin_owner'
@@ -32,6 +35,7 @@ interface PlantDashboardProps {
   heatNoCorrections: HeatNoCorrection[]
   changeRequests: MasterAdminChangeRequest[]
   userChangeRequests: UserChangeRequest[]
+  materialNames: Map<string, string>
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
 }
@@ -53,12 +57,21 @@ export function PlantDashboard({
   heatNoCorrections,
   changeRequests,
   userChangeRequests,
+  materialNames,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
   spectroExceptions,
 }: PlantDashboardProps) {
   const { t } = useLanguage()
   const isOwner = role === 'admin_owner'
+  const { goTo } = useNavigation()
+
+  // Every dashboard item opens the screen where it is handled, with that heat / request selected.
+  function openHeat(heatId: string, heatTab?: 'charge' | 'cycle') {
+    goTo('heat', { heatId, heatTab })
+  }
+  const itemButton =
+    'group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:brightness-125'
 
   const activeHeats = heats.filter((h) => isActiveHeat(h.status))
   const recovery = aggregateRecovery(todaysOutputs)
@@ -83,42 +96,63 @@ export function PlantDashboard({
         flags={yieldFlags}
         heats={heats}
         onAcknowledge={onAcknowledgeYieldFlag}
+        onOpen={(flag) => goTo('output', { heatId: flag.heat_id })}
       />
 
-      <PlanVarianceExceptionsPanel flags={planVarianceFlags} />
+      <PlanVarianceExceptionsPanel
+        flags={planVarianceFlags}
+        materialNames={materialNames}
+        onOpen={(flag) => openHeat(flag.heat_id, 'charge')}
+      />
 
-      <SpectroExceptionsPanel items={spectroExceptions} />
+      <SpectroExceptionsPanel
+        items={spectroExceptions}
+        onOpen={(item) =>
+          // Spectro screen lists heats still in progress; a closed heat opens on the heat page.
+          isActiveHeat(item.status as Heat['status']) ? goTo('spectro', { heatId: item.heat_id }) : openHeat(item.heat_id)
+        }
+      />
 
       <CycleTimeExceptionsPanel
         flags={cycleTimeFlags}
         heats={heats}
         onAcknowledge={onAcknowledgeCycleTimeFlag}
+        onOpen={(flag) => openHeat(flag.heat_id, 'cycle')}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard labelEn="Heats in progress" labelHi="प्रगति में हीट" value={activeHeats.length} tone="info" />
+        <StatCard
+          labelEn="Heats in progress"
+          labelHi="प्रगति में हीट"
+          value={activeHeats.length}
+          tone="info"
+          onClick={() => scrollToId('dash-heats')}
+        />
         <StatCard
           labelEn="Outputs recorded today"
           labelHi="आज दर्ज आउटपुट"
           value={todaysOutputs.length}
           tone="success"
+          onClick={() => scrollToId('dash-recovery')}
         />
         <StatCard
           labelEn="Dispatch shortages"
           labelHi="डिस्पैच कमी"
           value={dispatchShortages.length}
           tone={dispatchShortages.length > 0 ? 'warning' : 'neutral'}
+          onClick={() => scrollToId('dash-shortages')}
         />
         <StatCard
           labelEn="Pending approvals"
           labelHi="लंबित स्वीकृतियाँ"
           value={totalPendingApprovals}
           tone={totalPendingApprovals > 0 ? 'warning' : 'neutral'}
+          onClick={() => scrollToId('dash-approvals')}
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
+        <section id="dash-heats" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
           <BilingualText
             as="h2"
             en="Heats in progress"
@@ -135,17 +169,25 @@ export function PlantDashboard({
                     <th className="py-2 pr-3 font-semibold">{t('Heat', 'हीट')}</th>
                     <th className="py-2 pr-3 font-semibold">{t('Furnace', 'फर्नेस')}</th>
                     <th className="py-2 pr-3 font-semibold">{t('Grade', 'ग्रेड')}</th>
-                    <th className="py-2 font-semibold">{t('Status', 'स्थिति')}</th>
+                    <th className="py-2 pr-3 font-semibold">{t('Status', 'स्थिति')}</th>
+                    <th className="py-2" />
                   </tr>
                 </thead>
                 <tbody>
                   {activeHeats.map((heat) => (
-                    <tr key={heat.id} className="border-b border-slate-800/80">
+                    <tr
+                      key={heat.id}
+                      onClick={() => openHeat(heat.id)}
+                      className="cursor-pointer border-b border-slate-800/80 hover:bg-slate-700/30"
+                    >
                       <td className="py-2 pr-3 font-semibold text-slate-100">{heat.heat_no}</td>
                       <td className="py-2 pr-3 text-slate-300">{heat.furnace_code}</td>
                       <td className="py-2 pr-3 text-slate-300">{heat.grade_code}</td>
                       <td className="py-2">
                         <HeatStatusBadge status={heat.status} />
+                      </td>
+                      <td className="py-2 text-right text-slate-300">
+                        <OpenHint />
                       </td>
                     </tr>
                   ))}
@@ -155,7 +197,7 @@ export function PlantDashboard({
           )}
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
+        <section id="dash-recovery" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
           <BilingualText
             as="h2"
             en="Today's recovery"
@@ -192,7 +234,7 @@ export function PlantDashboard({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
+        <section id="dash-shortages" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
           <BilingualText
             as="h2"
             en="Pending dispatch shortages"
@@ -204,19 +246,28 @@ export function PlantDashboard({
           ) : (
             <ul className="space-y-2 text-sm">
               {dispatchShortages.slice(0, 10).map((d) => (
-                <li key={d.id} className="rounded-lg border border-amber-500/40 bg-amber-950/20 px-3 py-2">
-                  <p className="font-semibold text-amber-100">{d.party_name}</p>
-                  <p className="text-amber-200/80">
-                    {d.invoice_no} · {d.shortage_kg?.toFixed(0)} kg
-                    {d.shortage_reported_date ? ` (${d.shortage_reported_date})` : ''}
-                  </p>
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    onClick={() => goTo('dispatch', { dispatchId: d.id })}
+                    className={`${itemButton} border border-amber-500/40 bg-amber-950/20 text-amber-200`}
+                  >
+                    <div>
+                      <p className="font-semibold text-amber-100">{d.party_name}</p>
+                      <p className="text-amber-200/80">
+                        {t('Invoice', 'इनवॉइस')} {d.invoice_no} · {t('short', 'कमी')} {d.shortage_kg?.toFixed(0)} kg
+                        {d.shortage_reported_date ? ` (${d.shortage_reported_date})` : ''}
+                      </p>
+                    </div>
+                    <OpenHint />
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
+        <section id="dash-approvals" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
           <BilingualText
             as="h2"
             en="Open approval requests"
@@ -228,42 +279,34 @@ export function PlantDashboard({
           ) : (
             <ul className="space-y-2 text-sm">
               {pendingCancels.map((r) => (
-                <li key={r.id} className="rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2">
-                  <p className="font-semibold text-slate-100">
-                    {t('Heat cancellation', 'हीट रद्दीकरण')} · {heatNoFor(r.heat_id, heats)}
-                  </p>
-                </li>
+                <ApprovalItem key={r.id} onOpen={() => goTo('heat', { heatId: r.heat_id, heatApprovals: true })}>
+                  {t('Heat cancellation', 'हीट रद्दीकरण')} · {heatNoFor(r.heat_id, heats)}
+                </ApprovalItem>
               ))}
               {pendingCorrections.map((r) => (
-                <li key={r.id} className="rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2">
-                  <p className="font-semibold text-slate-100">
-                    {t('Heat no. correction', 'हीट नं. सुधार')} · {r.original_heat_no} → {r.requested_heat_no}
-                  </p>
-                </li>
+                <ApprovalItem key={r.id} onOpen={() => goTo('heat', { heatId: r.heat_id, heatApprovals: true })}>
+                  {t('Heat no. correction', 'हीट नं. सुधार')} · {r.original_heat_no} → {r.requested_heat_no}
+                </ApprovalItem>
               ))}
               {pendingRateOverrides.map((r) => (
-                <li key={r.id} className="rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2">
-                  <p className="font-semibold text-slate-100">
-                    {t('Rate override', 'रेट ओवरराइड')} ·{' '}
-                    {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
-                  </p>
-                </li>
+                <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'approvals' })}>
+                  {t('Rate override', 'रेट ओवरराइड')} ·{' '}
+                  {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
+                </ApprovalItem>
               ))}
               {pendingMasterAdmin.map((r) => (
-                <li key={r.id} className="rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2">
-                  <p className="font-semibold text-slate-100">
-                    {t('Master Admin change', 'मास्टर एडमिन बदलाव')} ·{' '}
-                    {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
-                  </p>
-                </li>
+                <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'approvals' })}>
+                  {t('Master Admin change', 'मास्टर एडमिन बदलाव')} ·{' '}
+                  {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
+                </ApprovalItem>
               ))}
               {isOwner &&
                 pendingUserChanges.map((r) => (
-                  <li key={r.id} className="rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2">
-                    <p className="font-semibold text-slate-100">
-                      {t('User management', 'उपयोगकर्ता प्रबंधन')} · {r.action}
-                    </p>
-                  </li>
+                  <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'users' })}>
+                    {r.action === 'revoke'
+                      ? t('Remove a login', 'लॉगिन हटाना')
+                      : t('New login request', 'नया लॉगिन अनुरोध')}
+                  </ApprovalItem>
                 ))}
             </ul>
           )}
@@ -283,11 +326,20 @@ export function PlantDashboard({
           ) : (
             <ul className="space-y-2 text-sm">
               {batchPlansAwaitingReview.map((plan) => (
-                <li key={plan.id} className="rounded-lg border border-purple-500/40 bg-purple-950/20 px-3 py-2">
-                  <p className="font-semibold text-purple-100">
-                    {plan.grade_code} · {plan.plan_date}
-                  </p>
-                  <p className="text-purple-200/70">{new Date(plan.created_at).toLocaleDateString()}</p>
+                <li key={plan.id}>
+                  <button
+                    type="button"
+                    onClick={() => goTo('batch', { planId: plan.id })}
+                    className={`${itemButton} border border-purple-500/40 bg-purple-950/20 text-purple-200`}
+                  >
+                    <div>
+                      <p className="font-semibold text-purple-100">
+                        {plan.grade_code} · {plan.plan_date}
+                      </p>
+                      <p className="text-purple-200/70">{new Date(plan.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <OpenHint />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -295,5 +347,20 @@ export function PlantDashboard({
         </section>
       )}
     </div>
+  )
+}
+
+function ApprovalItem({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group flex w-full items-center justify-between gap-3 rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2 text-left text-slate-300 hover:bg-slate-800"
+      >
+        <p className="font-semibold text-slate-100">{children}</p>
+        <OpenHint />
+      </button>
+    </li>
   )
 }

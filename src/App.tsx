@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LanguageProvider } from './context/LanguageContext'
+import { NavigationProvider, useNavigation } from './context/NavigationContext'
 import { ThemeProvider } from './context/ThemeContext'
-import { RoleNav, type AppScreen } from './components/RoleNav'
+import { RoleNav } from './components/RoleNav'
 import { BatchPlanPage } from './pages/BatchPlanPage'
 import { BundlingPage } from './pages/BundlingPage'
 import { CostingPage } from './pages/CostingPage'
@@ -18,7 +18,7 @@ import { SpectroPage } from './pages/SpectroPage'
 
 function AppShell() {
   const { user, loading } = useAuth()
-  const [activeScreen, setActiveScreen] = useState<AppScreen>('dashboard')
+  const { screen: activeScreen, goTo } = useNavigation()
 
   if (loading) return null
   if (!user) return <LoginScreen />
@@ -52,7 +52,7 @@ function AppShell() {
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 antialiased">
-      <RoleNav role={user!.role} activeScreen={activeScreen} onNavigate={setActiveScreen} />
+      <RoleNav role={user!.role} activeScreen={activeScreen} onNavigate={(screen) => goTo(screen)} />
       {renderScreen()}
     </div>
   )
@@ -63,7 +63,9 @@ function App() {
     <ThemeProvider>
       <LanguageProvider>
         <AuthProvider>
-          <AppShell />
+          <NavigationProvider>
+            <AppShell />
+          </NavigationProvider>
         </AuthProvider>
       </LanguageProvider>
     </ThemeProvider>

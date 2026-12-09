@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { HeatList } from '../components/heat/HeatList'
 import { ChargeLineContext, SpectroReportForm } from '../components/spectro/SpectroReportForm'
 import { CorrectionSuggestionPanel } from '../components/spectro/CorrectionSuggestionPanel'
@@ -32,6 +33,7 @@ import { SPECTRO_DUE_LABEL, TONE_CLASS, spectroDueState, type SpectroDueState } 
 
 export function SpectroPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -51,6 +53,17 @@ export function SpectroPage() {
   const [pendingCorrection, setPendingCorrection] = useState<CorrectionSuggestion[] | null>(null)
   const [savedVisible, setSavedVisible] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  // Opened from a dashboard item: select that heat.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    const heat = navTarget.heatId ? heats.find((h) => h.id === navTarget.heatId) : undefined
+    if (heat) {
+      setSelectedHeat(heat)
+      scrollToId('spectro-detail')
+    }
+    clearNavTarget()
+  }, [loading, navTarget, heats, clearNavTarget])
   const [computingDraft, setComputingDraft] = useState(false)
   const [computingReportId, setComputingReportId] = useState<string | null>(null)
   const [pendingUploads, setPendingUploads] = useState(getSpectroPendingCount())
@@ -199,7 +212,7 @@ export function SpectroPage() {
 
       {selectedHeat && (
         <>
-          <section className="rounded-2xl border border-slate-700 bg-slate-800/60 p-5">
+          <section id="spectro-detail" className="scroll-mt-24 rounded-2xl border border-slate-700 bg-slate-800/60 p-5">
             <p className="text-2xl font-bold text-emerald-400">{selectedHeat.heat_no}</p>
             <p className="text-sm text-slate-400">
               {selectedHeat.grade_code} · {selectedHeat.status}

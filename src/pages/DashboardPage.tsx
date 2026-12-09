@@ -13,6 +13,7 @@ import {
   fetchBatchPlansForHeat,
   fetchCancelRequests,
   fetchChargeLines,
+  fetchActiveMaterials,
   fetchCycleLog,
   fetchHeatNoCorrections,
   fetchHeats,
@@ -72,6 +73,7 @@ export function DashboardPage() {
   const [userChangeRequests, setUserChangeRequests] = useState<UserChangeRequest[]>([])
   const [planVarianceFlags, setPlanVarianceFlags] = useState<PlanVarianceFlag[]>([])
   const [cycleTimeFlags, setCycleTimeFlags] = useState<CycleStageTimeFlag[]>([])
+  const [materialNames, setMaterialNames] = useState<Map<string, string>>(new Map())
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -117,6 +119,7 @@ export function DashboardPage() {
         nextChargeLines,
         nextCycle,
         nextSpectro,
+        nextMaterials,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -131,9 +134,11 @@ export function DashboardPage() {
         navigator.onLine ? fetchChargeLines().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchCycleLog().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchSpectroReports().catch(() => []) : Promise.resolve([] as SpectroReport[]),
+        fetchActiveMaterials().catch(() => []),
       ])
 
       setHeats(nextHeats)
+      setMaterialNames(new Map(nextMaterials.map((m) => [m.code, m.name])))
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
       setTodaysOutputs(nextOutputs)
@@ -235,6 +240,7 @@ export function DashboardPage() {
           heatNoCorrections={heatNoCorrections}
           changeRequests={changeRequests}
           userChangeRequests={userChangeRequests}
+          materialNames={materialNames}
           onAcknowledgeYieldFlag={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setYieldFlags((prev) => prev.filter((f) => f.id !== flag.id))
