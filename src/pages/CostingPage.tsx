@@ -28,6 +28,7 @@ import {
   type MaterialStandard,
 } from '../lib/costingSheetService'
 import type { ChargeLine, Heat } from '../types/heat'
+import { pngScm } from '../components/heat/HeatQuickBar'
 import type { HeatOutput } from '../types/output'
 import type { GradeSpecRow } from '../types/masterAdmin'
 import type { ApprovalSetting } from '../types/costing'
@@ -120,7 +121,12 @@ export function CostingPage() {
         fetchHeatOutput(heat.id),
         fetchCostingSheet(heat.id),
       ])
-      setOpen({ heat, charges, output, sheet: existing ?? newCostingSheet(heat.id, costingStandards) })
+      // A new sheet takes the fuel the Supervisor entered on the heat, so nobody types it twice.
+      const fresh = newCostingSheet(heat.id, costingStandards)
+      const heatFuel = { lshs_litres: heat.lshs_litres ?? null, png_scm: pngScm(heat) }
+      const noFuelYet = (sheet: typeof fresh) => sheet.lshs_litres == null && sheet.png_scm == null
+      const sheet = existing ? (noFuelYet(existing) ? { ...existing, ...heatFuel } : existing) : { ...fresh, ...heatFuel }
+      setOpen({ heat, charges, output, sheet })
       window.scrollTo({ top: 0 })
     } catch (err) {
       setError(readableError(err, t))

@@ -36,6 +36,8 @@ export type HeatQueueAction = (
   | { kind: 'heat_update'; heatId: string; localId?: string; payload: Record<string, unknown> }
   | { kind: 'heat_assign_no'; heatId: string; localId?: string; heat_no: string }
   | { kind: 'charge_insert'; localId: string; payload: Record<string, unknown> }
+  | { kind: 'charge_update'; lineId: string; payload: Record<string, unknown> }
+  | { kind: 'charge_delete'; lineId: string }
   | { kind: 'cycle_insert'; localId: string; payload: Record<string, unknown> }
   | { kind: 'cycle_finish'; entryId: string; localId?: string; finish_ts: string }
   | { kind: 'temp_insert'; localId: string; payload: Record<string, unknown> }
@@ -170,6 +172,16 @@ export function addLocalChargeLine(line: ChargeLine) {
   setCachedChargeLines([line, ...getCachedChargeLines()])
 }
 
+export function updateLocalChargeLine(id: string, patch: Partial<ChargeLine>) {
+  setCachedChargeLines(
+    getCachedChargeLines().map((l) => (l.id === id || l._localId === id ? { ...l, ...patch } : l)),
+  )
+}
+
+export function removeLocalChargeLine(id: string) {
+  setCachedChargeLines(getCachedChargeLines().filter((l) => l.id !== id && l._localId !== id))
+}
+
 export function addLocalCycleEntry(entry: CycleLogEntry) {
   setCachedCycleLog([entry, ...getCachedCycleLog()])
 }
@@ -202,6 +214,10 @@ export function rowToHeat(row: Record<string, unknown>): Heat {
     created_at: String(row.created_at),
     updated_by: row.updated_by ? String(row.updated_by) : null,
     updated_at: row.updated_at ? String(row.updated_at) : null,
+    lshs_litres: row.lshs_litres != null ? Number(row.lshs_litres) : null,
+    png_start_reading: row.png_start_reading != null ? Number(row.png_start_reading) : null,
+    png_end_reading: row.png_end_reading != null ? Number(row.png_end_reading) : null,
+    fuel_recorded_at: row.fuel_recorded_at ? String(row.fuel_recorded_at) : null,
   }
 }
 
@@ -218,6 +234,8 @@ export function rowToChargeLine(row: Record<string, unknown>): ChargeLine {
     added_at: String(row.added_at),
     created_by: String(row.created_by),
     created_at: String(row.created_at),
+    updated_by: row.updated_by ? String(row.updated_by) : null,
+    updated_at: row.updated_at ? String(row.updated_at) : null,
   }
 }
 

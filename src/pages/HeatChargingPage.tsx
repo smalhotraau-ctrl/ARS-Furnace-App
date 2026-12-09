@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { ChargeLineForm, ChargeLineList } from '../components/heat/ChargeLineForm'
+import { ChargePanel } from '../components/heat/ChargePanel'
+import { HeatQuickBar } from '../components/heat/HeatQuickBar'
 import { CycleStageGrid } from '../components/heat/CycleStageGrid'
 import { HeatDetailHeader } from '../components/heat/HeatDetailHeader'
 import { DownloadHeatSheetButton } from '../components/heat/DownloadHeatSheetButton'
 import { HeatList } from '../components/heat/HeatList'
 import { MakerCheckerForms } from '../components/heat/MakerCheckerForms'
-import { PlanVariancePanel } from '../components/heat/PlanVariancePanel'
 import { StartHeatForm } from '../components/heat/StartHeatForm'
-import { TempReadingForm } from '../components/heat/TempReadingForm'
 import { TempReadingsList } from '../components/heat/TempReadingsList'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { BilingualText } from '../components/ui/BilingualText'
@@ -18,8 +17,8 @@ import { getCachedBatchPlans } from '../lib/batchPlanOfflineStore'
 import {
   addChargeLine,
   addTempReading,
-  computePlanVariance,
   decideCancelRequest,
+  deleteChargeLine,
   decideHeatNoCorrection,
   fetchActiveMaterials,
   fetchBatchPlansForHeat,
@@ -37,11 +36,13 @@ import {
   loadLocalCycleLog,
   loadLocalHeats,
   loadLocalTempReadings,
+  recordHeatFuel,
   startCycleStage,
   startHeat,
   submitCancelRequest,
   submitHeatNoCorrection,
   syncHeatQueue,
+  updateChargeLine,
 } from '../lib/heatService'
 import { floorWorkerPageClass } from '../lib/pageLayout'
 import { fetchCycleStageTimeStandards, syncCycleTimeQueue } from '../lib/cycleTimeService'
@@ -81,6 +82,11 @@ export function HeatChargingPage() {
   const [loading, setLoading] = useState(true)
   const [pendingUploads, setPendingUploads] = useState(getHeatPendingCount())
   const [syncErrors, setSyncErrors] = useState(getHeatSyncErrors())
+  const [tab, setTab] = useState<'charge' | 'cycle'>('charge')
+  const [fuelPrompt, setFuelPrompt] = useState(false)
+  const [showStartForm, setShowStartForm] = useState(false)
+  // How often each material has been charged across all heats — tiles show most-used first.
+  const [usage, setUsage] = useState<Map<string, number>>(new Map())
 
   const canStartAndCharge = role === 'supervisor'
   const canViewCharging = role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'admin_owner'
@@ -91,16 +97,15 @@ export function HeatChargingPage() {
   const canRequestCorrection = role === 'plant_head'
   const canDecide = role === 'admin_owner'
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
+  // Plant Head / Owner use this screen on a desktop: heat list beside the heat, charging and
+  // cycle side by side. Supervisor and QA keep the phone layout with Charge / Cycle tabs.
+  const isPower = role === 'plant_head' || role === 'admin_owner'
 
   const linkedPlan = useMemo(
     () => batchPlans.find((p) => p.id === selectedHeat?.batch_plan_id) ?? null,
     [batchPlans, selectedHeat],
   )
 
-  const variance = useMemo(
-    () => computePlanVariance(linkedPlan, chargeLines),
-    [linkedPlan, chargeLines],
-  )
 
   const refreshData = useCallback(async () => {
     try {
@@ -120,6 +125,13 @@ export function HeatChargingPage() {
       setMaterials(nextMaterials)
       setGradeCodes(nextGradeCodes)
       setBatchPlans(nextPlans)
+
+      if (navigator.onLine) {
+        const all = await fetchChargeLines().catch(() => [] as ChargeLine[])
+        const counts = new Map<string, number>()
+        for (const l of all) counts.set(l.material_code, (counts.get(l.material_code) ?? 0) + 1)
+        setUsage(counts)
+      }
 
       if (canViewCycle) {
         const standards = await fetchCycleStageTimeStandards().catch(() => [] as CycleStageTimeStandardRow[])
@@ -221,21 +233,35 @@ export function HeatChargingPage() {
     setSyncErrors(getHeatSyncErrors())
   }
 
-  if (!canViewCharging) return null
-
+  const runningStatuses = ['Planned', 'Charging', 'Melting', 'Casting']
   const activeSelected = Boolean(selectedHeat && isActiveHeat(selectedHeat.status))
+  const heatRunning = Boolean(selectedHeat && runningStatuses.includes(selectedHeat.status))
 
   const activeHeats = heats.filter((h) => isActiveHeat(h.status))
   const historyHeats = heats.filter((h) => h.status === 'Closed' || h.status === 'Cancelled')
   const listHeats = showHistory ? historyHeats : activeHeats
   const singleActiveHeat = !showHistory && activeHeats.length === 1 ? activeHeats[0] : null
-  const showHeatPicker = showHistory || activeHeats.length !== 1
+  const showHeatPicker = isPower || showHistory || activeHeats.length !== 1
+  const busyFurnaces = new Map(activeHeats.map((h) => [h.furnace_code, h.heat_no]))
+  const meltingStarted = cycleEntries.some((e) => e.stage === 'melting')
+  const totalKg = chargeLines.reduce((sum, l) => sum + Number(l.net_kg), 0)
 
   useEffect(() => {
     if (singleActiveHeat && selectedHeat?.id !== singleActiveHeat.id) {
       setSelectedHeat(singleActiveHeat)
     }
   }, [singleActiveHeat, selectedHeat?.id])
+
+  if (!canViewCharging) return null
+
+  function patchSelected(next: Heat) {
+    setHeats((prev) => prev.map((h) => (h.id === next.id ? next : h)))
+    setSelectedHeat(next)
+  }
+
+  // Shown in place on a phone (tabs) and side by side for Plant Head / Owner on a desktop.
+  const panelClass = (which: 'charge' | 'cycle') =>
+    `${tab === which ? 'block' : 'hidden'} ${isPower ? 'lg:block' : ''} space-y-4`
 
   return (
     <div className={floorWorkerPageClass(role)}>
@@ -263,9 +289,8 @@ export function HeatChargingPage() {
 
       {loading && <p className="text-center text-slate-400">{t('Loading…', 'लोड हो रहा है…')}</p>}
 
-      {/* Pending approvals are surfaced immediately at the top of the page for Owner — not
-          buried below the heat list/detail — since this is the maker-checker queue that gates
-          heat cancellation and heat-number corrections (03b §3). */}
+      {/* Owner's pending approvals first: the maker-checker queue for heat cancellation and
+          heat-number corrections (03b §3). */}
       {canDecide && (pendingCancels.length > 0 || pendingCorrections.length > 0) && (
         <MakerCheckerForms
           heat={null}
@@ -293,172 +318,231 @@ export function HeatChargingPage() {
         />
       )}
 
-      {canStartAndCharge && (
-        <StartHeatForm
-          furnaces={furnaces}
-          batchPlans={batchPlans}
-          gradeCodes={gradeCodes}
-          onStart={async (values) => {
-            const result = await startHeat(user!, values, heats)
-            if (result.error) return { error: result.error }
-            setHeats((prev) => [result.heat, ...prev])
-            setSelectedHeat(result.heat)
-            await flushSyncState()
-            showSaved()
-            return {}
-          }}
-        />
-      )}
+      <div className={isPower ? 'space-y-6 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0' : 'space-y-6'}>
+        <div className="space-y-4">
+          {canStartAndCharge &&
+            (activeHeats.length === 0 || showStartForm ? (
+              <StartHeatForm
+                furnaces={furnaces}
+                batchPlans={batchPlans}
+                gradeCodes={gradeCodes}
+                busyFurnaces={busyFurnaces}
+                onStart={async (values) => {
+                  const result = await startHeat(user!, values, heats)
+                  if (result.error) return { error: result.error }
+                  setHeats((prev) => [result.heat, ...prev])
+                  setSelectedHeat(result.heat)
+                  setShowStartForm(false)
+                  setTab('charge')
+                  await flushSyncState()
+                  showSaved()
+                  return {}
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowStartForm(true)}
+                className="min-h-12 w-full rounded-2xl border border-dashed border-slate-600 text-sm font-semibold text-slate-300"
+              >
+                + {t('Start another heat', 'एक और हीट शुरू करें')}
+              </button>
+            ))}
 
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {showHeatPicker ? (
-            <BilingualText as="h2" en="Heats" hi="हीट्स" className="text-lg font-semibold" />
-          ) : (
-            <p className="text-sm text-slate-400">
-              {t('Active heat', 'सक्रिय हीट')}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowHistory((prev) => !prev)}
-            className="min-h-10 rounded-xl border border-slate-600 px-3 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-          >
-            {showHistory
-              ? t('Show active heats', 'सक्रिय हीट दिखाएँ')
-              : t('View history', 'इतिहास देखें')}
-          </button>
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              {showHeatPicker ? (
+                <BilingualText as="h2" en="Heats" hi="हीट्स" className="text-lg font-semibold" />
+              ) : (
+                <p className="text-sm text-slate-400">{t('Active heat', 'सक्रिय हीट')}</p>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowHistory((prev) => !prev)}
+                className="min-h-10 rounded-xl border border-slate-600 px-3 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+              >
+                {showHistory ? t('Show active heats', 'सक्रिय हीट दिखाएँ') : t('View history', 'इतिहास देखें')}
+              </button>
+            </div>
+            {showHeatPicker && (
+              <HeatList
+                heats={listHeats}
+                selectedId={selectedHeat?.id ?? null}
+                onSelect={setSelectedHeat}
+                emptyLabelEn={showHistory ? 'No closed or cancelled heats' : 'No active heats'}
+                emptyLabelHi={showHistory ? 'कोई बंद या रद्द हीट नहीं' : 'कोई सक्रिय हीट नहीं'}
+              />
+            )}
+          </div>
         </div>
-        {showHeatPicker && (
-          <HeatList
-            heats={listHeats}
-            selectedId={selectedHeat?.id ?? null}
-            onSelect={setSelectedHeat}
-            emptyLabelEn={showHistory ? 'No closed or cancelled heats' : 'No active heats'}
-            emptyLabelHi={showHistory ? 'कोई बंद या रद्द हीट नहीं' : 'कोई सक्रिय हीट नहीं'}
-          />
-        )}
-      </div>
 
-      {selectedHeat && (
-        <>
-          <HeatDetailHeader
-            heat={selectedHeat}
-            action={
-              <DownloadHeatSheetButton
+        {selectedHeat ? (
+          <div className="min-w-0 space-y-4">
+            <HeatDetailHeader
+              heat={selectedHeat}
+              action={
+                <DownloadHeatSheetButton
+                  heat={selectedHeat}
+                  chargeLines={chargeLines}
+                  cycleEntries={cycleEntries}
+                  tempReadings={tempReadings}
+                />
+              }
+            />
+
+            {canViewCycle && (
+              <HeatQuickBar
                 heat={selectedHeat}
-                chargeLines={chargeLines}
-                cycleEntries={cycleEntries}
-                tempReadings={tempReadings}
-              />
-            }
-          />
-
-          {activeSelected && canViewCycle && (
-            <>
-              <CycleStageGrid
-                entries={cycleEntries}
-                stageTimeStandards={cycleStageTimeStandards}
-                disabled={!canStartAndCharge}
-                onStart={async (stage) => {
-                  const entry = await startCycleStage(user!, selectedHeat.id, stage)
-                  const nextStatus = heatStatusForCycleStage(stage)
-                  setCycleEntries((prev) => [...prev, entry])
-                  setHeats((prev) =>
-                    prev.map((h) => {
-                      if (h.id !== selectedHeat.id) return h
-                      return shouldAdvanceHeatStatus(h.status, nextStatus) ? { ...h, status: nextStatus } : h
-                    }),
-                  )
-                  setSelectedHeat((prev) => {
-                    if (!prev) return null
-                    return shouldAdvanceHeatStatus(prev.status, nextStatus) ? { ...prev, status: nextStatus } : prev
+                totalKg={totalKg}
+                temps={tempReadings}
+                canEnter={canStartAndCharge && activeSelected}
+                fuelPrompt={fuelPrompt}
+                onFuelPromptHandled={() => setFuelPrompt(false)}
+                onSaveTemp={async (checkpoint, value) => {
+                  const reading = await addTempReading(user!, {
+                    checkpoint,
+                    value,
+                    spec_min: null,
+                    spec_max: null,
+                    heat_id: selectedHeat.id,
                   })
+                  setTempReadings((prev) => [reading, ...prev])
                   await flushSyncState()
                   showSaved()
                 }}
-                onFinish={async (entry) => {
-                  const updated = await finishCycleStage(entry)
-                  setCycleEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)))
+                onSaveFuel={async (fuel) => {
+                  patchSelected(recordHeatFuel(user!, selectedHeat, fuel))
                   await flushSyncState()
                   showSaved()
                 }}
               />
+            )}
 
-              {canStartAndCharge && (
-                <TempReadingForm
-                  onSubmit={async (values) => {
-                    const reading = await addTempReading(user!, { ...values, heat_id: selectedHeat.id })
-                    setTempReadings((prev) => [reading, ...prev])
+            <div className={`grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/60 p-1 ${isPower ? 'lg:hidden' : ''}`}>
+              {(['charge', 'cycle'] as const).map((which) => (
+                <button
+                  key={which}
+                  type="button"
+                  onClick={() => setTab(which)}
+                  className={`min-h-11 rounded-xl text-base font-extrabold ${
+                    tab === which ? 'bg-emerald-500 text-on-accent' : 'text-slate-300'
+                  }`}
+                >
+                  {which === 'charge' ? t('Charge', 'चार्ज') : t('Cycle', 'साइकिल')}
+                </button>
+              ))}
+            </div>
+
+            <div className={isPower ? 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-6' : ''}>
+              <section className={panelClass('charge')}>
+                <BilingualText as="h2" en="Charging" hi="चार्जिंग" className={`text-xl font-bold ${isPower ? 'hidden lg:block' : 'hidden'}`} />
+                <ChargePanel
+                  lines={chargeLines}
+                  plan={linkedPlan}
+                  materials={materials}
+                  usage={usage}
+                  canAdd={canStartAndCharge && heatRunning}
+                  canCorrect={(canStartAndCharge && heatRunning) || isPower}
+                  meltingStarted={meltingStarted}
+                  onAdd={async (materialCode, netKg, midHeat, details) => {
+                    const line = await addChargeLine(user!, {
+                      heat_id: selectedHeat.id,
+                      material_code: materialCode,
+                      net_kg: netKg,
+                      is_mid_heat_addition: midHeat,
+                      ...details,
+                    })
+                    setChargeLines((prev) => [line, ...prev])
+                    if (selectedHeat.status === 'Planned') patchSelected({ ...selectedHeat, status: 'Charging' })
+                    await flushSyncState()
+                    showSaved()
+                  }}
+                  onUpdate={async (line, patch) => {
+                    const updated = updateChargeLine(user!, line, patch)
+                    setChargeLines((prev) => prev.map((l) => (l.id === line.id ? updated : l)))
+                    await flushSyncState()
+                    showSaved()
+                  }}
+                  onDelete={async (line) => {
+                    deleteChargeLine(line)
+                    setChargeLines((prev) => prev.filter((l) => l.id !== line.id))
                     await flushSyncState()
                     showSaved()
                   }}
                 />
+              </section>
+
+              {canViewCycle && (
+                <section className={panelClass('cycle')}>
+                  <CycleStageGrid
+                    entries={cycleEntries}
+                    stageTimeStandards={cycleStageTimeStandards}
+                    disabled={!canStartAndCharge || !activeSelected}
+                    readOnly={!canStartAndCharge}
+                    onStart={async (stage) => {
+                      const entry = await startCycleStage(user!, selectedHeat.id, stage)
+                      const nextStatus = heatStatusForCycleStage(stage)
+                      setCycleEntries((prev) => [...prev, entry])
+                      if (shouldAdvanceHeatStatus(selectedHeat.status, nextStatus)) {
+                        patchSelected({ ...selectedHeat, status: nextStatus })
+                      }
+                      await flushSyncState()
+                      showSaved()
+                    }}
+                    onFinish={async (entry) => {
+                      const updated = await finishCycleStage(entry)
+                      setCycleEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)))
+                      await flushSyncState()
+                      showSaved()
+                      // Fuel is entered once, when the heat finishes.
+                      const fuelMissing = selectedHeat.lshs_litres == null && selectedHeat.png_end_reading == null
+                      if (entry.stage === 'cleaning' && canStartAndCharge && fuelMissing) setFuelPrompt(true)
+                    }}
+                  />
+                  <TempReadingsList readings={tempReadings} />
+                </section>
               )}
+            </div>
 
-              <TempReadingsList readings={tempReadings} />
-            </>
-          )}
-
-          {canStartAndCharge && activeSelected && (
-            <ChargeLineForm
-              materials={materials}
-              onSubmit={async (values) => {
-                const line = await addChargeLine(user!, { ...values, heat_id: selectedHeat.id })
-                setChargeLines((prev) => [line, ...prev])
-                setHeats((prev) =>
-                  prev.map((h) =>
-                    h.id === selectedHeat.id ? { ...h, status: h.status === 'Planned' ? 'Charging' : h.status } : h,
-                  ),
-                )
-                setSelectedHeat((prev) =>
-                  prev && prev.status === 'Planned' ? { ...prev, status: 'Charging' } : prev,
-                )
-                await flushSyncState()
+            <MakerCheckerForms
+              heat={selectedHeat}
+              canRequestCancel={canRequestCancel}
+              canRequestCorrection={canRequestCorrection}
+              canDecide={canDecide}
+              pendingCancels={pendingCancels.filter((r) => r.heat_id === selectedHeat.id)}
+              pendingCorrections={pendingCorrections.filter((r) => r.heat_id === selectedHeat.id)}
+              onCancelRequest={async (reason) => {
+                await submitCancelRequest(user!, selectedHeat.id, reason)
                 showSaved()
+                void refreshData()
+              }}
+              onCorrectionRequest={async (requestedHeatNo, reason) => {
+                await submitHeatNoCorrection(user!, selectedHeat.id, selectedHeat.heat_no, requestedHeatNo, reason)
+                showSaved()
+                void refreshData()
+              }}
+              onDecideCancel={async (requestId, approve, note) => {
+                await decideCancelRequest(user!, requestId, selectedHeat.id, approve, note)
+                showSaved()
+                void refreshData()
+              }}
+              onDecideCorrection={async (requestId, approve) => {
+                const req = pendingCorrections.find((r) => r.id === requestId)
+                if (!req) return
+                await decideHeatNoCorrection(user!, requestId, req.heat_id, req.requested_heat_no, approve)
+                showSaved()
+                void refreshData()
               }}
             />
-          )}
-
-          <div>
-            <BilingualText as="h3" en="Charge Lines" hi="चार्ज पंक्तियाँ" className="mb-2 font-semibold" />
-            <ChargeLineList lines={chargeLines} />
           </div>
-
-          <PlanVariancePanel variance={variance} />
-
-          <MakerCheckerForms
-            heat={selectedHeat}
-            canRequestCancel={canRequestCancel}
-            canRequestCorrection={canRequestCorrection}
-            canDecide={canDecide}
-            pendingCancels={pendingCancels.filter((r) => r.heat_id === selectedHeat.id)}
-            pendingCorrections={pendingCorrections.filter((r) => r.heat_id === selectedHeat.id)}
-            onCancelRequest={async (reason) => {
-              await submitCancelRequest(user!, selectedHeat.id, reason)
-              showSaved()
-              void refreshData()
-            }}
-            onCorrectionRequest={async (requestedHeatNo, reason) => {
-              await submitHeatNoCorrection(user!, selectedHeat.id, selectedHeat.heat_no, requestedHeatNo, reason)
-              showSaved()
-              void refreshData()
-            }}
-            onDecideCancel={async (requestId, approve, note) => {
-              await decideCancelRequest(user!, requestId, selectedHeat.id, approve, note)
-              showSaved()
-              void refreshData()
-            }}
-            onDecideCorrection={async (requestId, approve) => {
-              const req = pendingCorrections.find((r) => r.id === requestId)
-              if (!req) return
-              await decideHeatNoCorrection(user!, requestId, req.heat_id, req.requested_heat_no, approve)
-              showSaved()
-              void refreshData()
-            }}
-          />
-        </>
-      )}
+        ) : (
+          isPower && (
+            <p className="hidden rounded-2xl border border-dashed border-slate-600 p-8 text-center text-slate-400 lg:block">
+              {t('Pick a heat on the left to see its charging and cycle log.', 'चार्जिंग व साइकिल लॉग देखने के लिए बाईं ओर हीट चुनें।')}
+            </p>
+          )
+        )}
+      </div>
 
       <SavedConfirmation visible={savedVisible} />
     </div>

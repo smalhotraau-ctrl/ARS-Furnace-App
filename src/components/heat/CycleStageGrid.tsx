@@ -14,6 +14,8 @@ interface CycleStageGridProps {
   entries: CycleLogEntry[]
   stageTimeStandards?: CycleStageTimeStandardRow[]
   disabled?: boolean
+  // View-only roles (QA, Plant Head, Owner): no Start/Finish buttons at all, just the times.
+  readOnly?: boolean
   onStart: (stage: CycleStage) => Promise<void>
   onFinish: (entry: CycleLogEntry) => Promise<void>
 }
@@ -150,6 +152,7 @@ export function CycleStageGrid({
   entries,
   stageTimeStandards = [],
   disabled = false,
+  readOnly = false,
   onStart,
   onFinish,
 }: CycleStageGridProps) {
@@ -221,7 +224,7 @@ export function CycleStageGrid({
                 <span className="text-xl leading-none" aria-hidden>{meta.icon}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <p className="truncate text-xs font-bold text-slate-100">{t(meta.en, meta.hi)}</p>
+                    <p className="text-xs font-bold leading-tight text-slate-100">{t(meta.en, meta.hi)}</p>
                     <StageStatusBadge isDone={isDone} isRunning={isRunning} />
                   </div>
                 </div>
@@ -258,14 +261,14 @@ export function CycleStageGrid({
                   <p className={`mt-1 text-sm font-medium ${overTarget ? 'text-red-200' : 'text-slate-300'}`}>
                     {t('Running', 'चल रहा')}: {formatTimeRange(latest.start_ts, null)}
                   </p>
-                  <button
+                  {!readOnly && <button
                     type="button"
                     disabled={disabled}
                     onClick={() => void onFinish(latest)}
                     className="mt-3 min-h-11 w-full rounded-xl bg-amber-500 text-sm font-semibold text-on-accent disabled:opacity-50"
                   >
                     {t('Finish', 'समाप्त')}
-                  </button>
+                  </button>}
                 </div>
               ) : (
                 <>
@@ -274,14 +277,16 @@ export function CycleStageGrid({
                       <TargetLabel minutes={targetMinutes} over={false} />
                     </div>
                   )}
-                  <button
+                  {readOnly ? (
+                    <p className="mt-2 text-xs text-slate-400">{t('Not started', 'शुरू नहीं')}</p>
+                  ) : <button
                     type="button"
                     disabled={disabled}
                     onClick={() => void onStart(stage)}
                     className="mt-3 min-h-11 w-full rounded-xl bg-emerald-500 text-sm font-semibold text-on-accent disabled:opacity-50"
                   >
                     {t('Start', 'शुरू')}
-                  </button>
+                  </button>}
                 </>
               )}
             </div>
