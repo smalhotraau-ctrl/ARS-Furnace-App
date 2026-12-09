@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Heat } from '../../types/heat'
 import { isPendingSyncHeatNo } from '../../lib/heatNumber'
 import { useLanguage } from '../../context/LanguageContext'
@@ -9,9 +10,11 @@ interface HeatListProps {
   onSelect: (heat: Heat) => void
   emptyLabelEn?: string
   emptyLabelHi?: string
+  // Optional extra line under a heat (e.g. Spectro sample due on the QA screen).
+  renderExtra?: (heat: Heat) => ReactNode
 }
 
-export function HeatList({ heats, selectedId, onSelect, emptyLabelEn, emptyLabelHi }: HeatListProps) {
+export function HeatList({ heats, selectedId, onSelect, emptyLabelEn, emptyLabelHi, renderExtra }: HeatListProps) {
   const { t } = useLanguage()
 
   if (heats.length === 0) {
@@ -53,6 +56,7 @@ export function HeatList({ heats, selectedId, onSelect, emptyLabelEn, emptyLabel
                   )}
                 </div>
               </div>
+              {renderExtra?.(heat)}
             </button>
           </li>
         )

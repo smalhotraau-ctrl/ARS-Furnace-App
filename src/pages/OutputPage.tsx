@@ -135,8 +135,9 @@ export function OutputPage() {
           onAcknowledge={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setOpenFlags((prev) => prev.filter((f) => f.id !== flag.id))
-            setPendingUploads(getOutputPendingCount())
             showSaved()
+            // Count after the background upload finishes, not while it is still running.
+            setPendingUploads(navigator.onLine ? await syncOutputQueue() : getOutputPendingCount())
           }}
         />
       )}
@@ -171,8 +172,9 @@ export function OutputPage() {
                     setHeatOutput(output)
                     setHeats((prev) => prev.map((h) => (h.id === selectedHeat.id ? { ...h, status: 'Closed' } : h)))
                     setSelectedHeat((prev) => (prev ? { ...prev, status: 'Closed' } : prev))
-                    setPendingUploads(getOutputPendingCount())
                     showSaved()
+                    // Count after the background upload finishes, not while it is still running.
+                    setPendingUploads(navigator.onLine ? await syncOutputQueue() : getOutputPendingCount())
                     void refreshData()
                   }}
                 />
@@ -193,8 +195,9 @@ export function OutputPage() {
                 setHeatOutput(output)
                 setHeats((prev) => prev.map((h) => (h.id === selectedHeat.id ? { ...h, status: 'Output Entered' } : h)))
                 setSelectedHeat((prev) => (prev ? { ...prev, status: 'Output Entered' } : prev))
-                setPendingUploads(getOutputPendingCount())
                 showSaved()
+                // Count after the background upload finishes, not while it is still running.
+                setPendingUploads(navigator.onLine ? await syncOutputQueue() : getOutputPendingCount())
               }}
             />
           ) : (

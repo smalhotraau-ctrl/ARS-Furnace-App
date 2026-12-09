@@ -156,8 +156,9 @@ export function BatchPlanPage() {
             const saved = await saveBatchPlan(user, values)
             setPlans((prev) => [saved, ...prev])
             setCreating(false)
-            setPendingUploads(getBatchPendingCount())
             showSavedToast()
+            // Count after the background upload finishes, not while it is still running.
+            setPendingUploads(navigator.onLine ? await syncBatchPendingActions() : getBatchPendingCount())
           }}
         />
       )}
@@ -179,8 +180,9 @@ export function BatchPlanPage() {
             setPlans((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))
             setSelectedPlan(saved)
             setEditing(false)
-            setPendingUploads(getBatchPendingCount())
             showSavedToast()
+            // Count after the background upload finishes, not while it is still running.
+            setPendingUploads(navigator.onLine ? await syncBatchPendingActions() : getBatchPendingCount())
           }}
         />
       )}
@@ -228,8 +230,9 @@ export function BatchPlanPage() {
                   const saved = await acknowledgeBatchPlan(user, selectedPlan, note)
                   setPlans((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))
                   setSelectedPlan(saved)
-                  setPendingUploads(getBatchPendingCount())
                   showSavedToast()
+                  // Count after the background upload finishes, not while it is still running.
+                  setPendingUploads(navigator.onLine ? await syncBatchPendingActions() : getBatchPendingCount())
                 }}
               />
             )}

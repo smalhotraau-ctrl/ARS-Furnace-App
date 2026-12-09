@@ -12,6 +12,8 @@ interface SpectroReportFormProps {
   gradeCode: string
   gradeSpecs: GradeSpecRow[]
   disabled?: boolean
+  // Pre-selects Process / Final from the heat's sample status (see lib/spectroDue.ts).
+  defaultReportType?: ReportType
   onCompositionChange?: (composition: SpectroCompositionEntry[]) => void
   onSubmit: (values: {
     report_type: ReportType
@@ -25,11 +27,16 @@ export function SpectroReportForm({
   gradeCode,
   gradeSpecs,
   disabled = false,
+  defaultReportType,
   onCompositionChange,
   onSubmit,
 }: SpectroReportFormProps) {
   const { t } = useLanguage()
-  const [reportType, setReportType] = useState<ReportType>('process')
+  const [reportType, setReportType] = useState<ReportType>(defaultReportType ?? 'process')
+  // The heat's sample status changes as stages finish: follow it until QA picks a type.
+  useEffect(() => {
+    if (defaultReportType) setReportType(defaultReportType)
+  }, [defaultReportType])
   const [sampleTime, setSampleTime] = useState(() => new Date().toISOString().slice(0, 16))
   const [actualPcts, setActualPcts] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
