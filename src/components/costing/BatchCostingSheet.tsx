@@ -41,6 +41,38 @@ const SPEC_CLASS: Record<SpecStatus, string> = {
   no_spec: 'text-slate-300',
 }
 
+// A section folded by default, to keep the sheet uncluttered. The summary line keeps the key
+// figure (and any red warning) visible while it is closed.
+function FoldCard({
+  title,
+  summary,
+  warn = false,
+  children,
+  note,
+}: {
+  title: string
+  summary: string
+  warn?: boolean
+  children: ReactNode
+  note?: string
+}) {
+  return (
+    <details className="group rounded-2xl border border-slate-700 bg-slate-900/50">
+      <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          <span aria-hidden className="inline-block text-slate-400 transition-transform group-open:rotate-90">▸</span>
+          <span className="text-lg font-bold text-slate-100">{title}</span>
+        </span>
+        <span className={`text-sm font-semibold ${warn ? 'text-red-300' : 'text-slate-400'}`}>{summary}</span>
+      </summary>
+      <div className="space-y-3 px-4 pb-4">
+        {note && <p className="text-sm text-slate-400">{note}</p>}
+        {children}
+      </div>
+    </details>
+  )
+}
+
 function Card({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
     <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-900/50 p-4">
@@ -111,13 +143,17 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
     }
   }
 
+  // Fixed ₹ first: it is the default for a new sheet (owner decision, Dec 2026).
   const rateModeLabel: Record<RateMode, string> = {
+    fixed: t('Fixed ₹', 'निश्चित ₹'),
     relative: t('Current ± ₹', 'वर्तमान ± ₹'),
     percent: t('% of current', 'वर्तमान का %'),
-    fixed: t('Fixed ₹', 'निश्चित ₹'),
   }
   const premium = sheet.selling_price != null && sheet.current_rate != null ? sheet.selling_price - sheet.current_rate : null
   const r = result
+  const outOfRange = COSTING_ELEMENTS.filter((e) => r.spec[e] === 'low' || r.spec[e] === 'high' || r.spec[e] === 'spec_error').map(
+    (e) => ELEMENT_LABEL[e],
+  )
 
   return (
     <div className="space-y-5">
@@ -261,8 +297,14 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
       </Card>
 
       {/* Composition */}
-      <Card
+      <FoldCard
         title={t('Composition', 'संरचना')}
+        summary={
+          outOfRange.length > 0
+            ? `${t('Red (check)', 'लाल (जाँचें)')}: ${outOfRange.join(', ')}`
+            : t('All elements within grade range', 'सभी तत्व ग्रेड सीमा में')
+        }
+        warn={outOfRange.length > 0}
         note={t('Expected composition is the kg-weighted average. Red = outside the grade range.', 'अपेक्षित संरचना किलो-भारित औसत है। लाल = ग्रेड सीमा से बाहर।')}
       >
         <div className="overflow-x-auto">
@@ -320,7 +362,7 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
             {COSTING_ELEMENTS.filter((e) => r.spec[e] === 'spec_error').map((e) => ELEMENT_LABEL[e]).join(', ')}
           </p>
         )}
-      </Card>
+      </FoldCard>
 
       {/* Actual output */}
       <Card
@@ -413,8 +455,9 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
       </Card>
 
       {/* Credits */}
-      <Card
+      <FoldCard
         title={t('Dross & iron sale value (credited to cost)', 'ड्रॉस व आयरन बिक्री मूल्य (लागत में घटाया)')}
+        summary={`${t('Good dross', 'अच्छा ड्रॉस')} ₹${fmt(sheet.good_dross_credit, 0)} · ${t('Mix', 'मिक्स')} ₹${fmt(sheet.mix_dross_credit, 0)} · ${t('Iron', 'आयरन')} ₹${fmt(sheet.iron_credit, 0)} /kg`}
         note={t('These were hidden inside the Excel formula (₹100 dross, ₹35 iron). Now visible and adjustable.', 'ये पहले Excel फ़ॉर्मूले में छिपे थे। अब दिखते हैं और बदले जा सकते हैं।')}
       >
         <div className="flex flex-wrap gap-6 text-sm text-slate-200">
@@ -431,7 +474,7 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
             </label>
           ))}
         </div>
-      </Card>
+      </FoldCard>
 
       {/* Result */}
       <Card title={t('Batch cost result', 'बैच लागत परिणाम')}>
@@ -460,7 +503,15 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
       </Card>
 
       {/* Dross assessment */}
-      <Card title={t('Dross assessment', 'ड्रॉस आकलन')}>
+      <FoldCard
+        title={t('Dross assessment', 'ड्रॉस आकलन')}
+        summary={
+          r.dross_difference_kg == null
+            ? `${t('Expected', 'अपेक्षित')} ${fmt(r.expected_dross_kg, 1)} kg`
+            : `${t('Actual', 'वास्तविक')} ${fmt(output?.dross_kg, 1)} kg · ${t('expected', 'अपेक्षित')} ${fmt(r.expected_dross_kg, 1)} kg (${r.dross_difference_kg > 0 ? '+' : ''}${fmt(r.dross_difference_kg, 1)})`
+        }
+        warn={r.dross_difference_kg != null && r.dross_difference_kg > 0}
+      >
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-slate-200">
             <thead className="border-b border-slate-700">
@@ -508,7 +559,7 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
             </tfoot>
           </table>
         </div>
-      </Card>
+      </FoldCard>
 
       {/* Actions */}
       <div className="flex flex-wrap gap-3">
