@@ -31,8 +31,8 @@ function AppShell() {
   if (!user) return <LoginScreen />
 
   const activeApp: ActiveApp =
-    chosenApp && chosenApp.role === user.role ? chosenApp.app : loadActiveApp(user.role)
-  const switchApp = canSwitchApps(user.role)
+    chosenApp && chosenApp.role === user.role ? chosenApp.app : loadActiveApp(user)
+  const switchApp = canSwitchApps(user)
     ? (app: ActiveApp) => {
         saveActiveApp(app)
         setChosenApp({ role: user.role, app })

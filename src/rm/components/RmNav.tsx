@@ -9,16 +9,25 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'home'
+export type RmScreen = 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
   en: string
   hi: string
+  officeOnly?: boolean
 }
 
-// Phase 0: one screen. Later phases add Inward, IQC, Issue, Store, Stock, Ledger, Flag limits.
-const RM_NAV: RmNavItem[] = [{ id: 'home', en: 'Home', hi: 'होम' }]
+// Phase 1: lists and logins. Later phases add Inward, IQC, Issue, Store, Stock, Ledger, Flag limits.
+const RM_NAV: RmNavItem[] = [
+  { id: 'lists', en: 'Lists', hi: 'सूचियाँ' },
+  { id: 'logins', en: 'Logins', hi: 'लॉगिन', officeOnly: true },
+]
+
+export function rmScreensFor(role: UserRole): RmScreen[] {
+  const office = role === 'plant_head' || role === 'admin_owner'
+  return RM_NAV.filter((item) => office || !item.officeOnly).map((item) => item.id)
+}
 
 interface RmNavProps {
   role: UserRole
@@ -73,7 +82,7 @@ export function RmNav({ role, activeScreen, onNavigate, onSwitchApp }: RmNavProp
 
         <div className="-mx-1 overflow-x-auto pb-0.5">
           <ul className="flex min-w-max items-stretch gap-1 px-1">
-            {RM_NAV.map((item) => {
+            {RM_NAV.filter((item) => rmScreensFor(role).includes(item.id)).map((item) => {
               const active = activeScreen === item.id
               return (
                 <li key={item.id}>

@@ -34,7 +34,9 @@ import {
   fetchUserChangeRequests,
   proposeUserCreate,
   proposeUserRevoke,
+  requestsInScope,
   resetUserPin,
+  usersInScope,
 } from '../lib/userManagementService'
 import type {
   Furnace,
@@ -160,8 +162,9 @@ export function MasterAdminPage() {
       setCycleStageTimeStandards(nextCycleStageTimes)
       setChangeRequests(nextRequests)
       setRequiresOwnerApproval(nextGate)
-      setUsers(nextUsers)
-      setUserChangeRequests(nextUserRequests)
+      // Raw Material logins are managed in the Raw Material app, not here.
+      setUsers(usersInScope(nextUsers, 'furnace'))
+      setUserChangeRequests(requestsInScope(nextUserRequests, 'furnace'))
       setError(null)
     } catch (err) {
       setError(readableError(err, t))
