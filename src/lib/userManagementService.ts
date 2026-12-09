@@ -165,3 +165,15 @@ async function markRequest(
   if (error) throw error
   return rowToChangeRequest(data as Record<string, unknown>)
 }
+
+// Owner only. PINs are never stored readably (only as the login password's one-way hash), so a
+// forgotten PIN cannot be looked up — it is reset. The Edge Function sets a new random 6-digit
+// PIN, logs the reset, and returns the PIN once for the Owner to hand over.
+export async function resetUserPin(target: ManagedUser): Promise<{ username: string; pin: string }> {
+  const { data, error } = await supabase.functions.invoke('reset-furnace-user-pin', { body: { userId: target.id } })
+  const body = (data ?? {}) as { pin?: string; username?: string; error?: string }
+  if (typeof body.pin === 'string' && body.pin.length === 6) return { username: body.username ?? target.username, pin: body.pin }
+  if (body.error) throw new Error(String(body.error))
+  if (error) throw new Error(error.message || 'Could not reset the PIN (is the reset-furnace-user-pin function deployed?)')
+  throw new Error('The PIN was not reset. Please try again.')
+}
