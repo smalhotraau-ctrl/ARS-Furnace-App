@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LanguageProvider } from './context/LanguageContext'
 import { NavigationProvider, useNavigation } from './context/NavigationContext'
@@ -15,13 +16,36 @@ import { OutputPage } from './pages/OutputPage'
 import { PitFurnacePage } from './pages/PitFurnacePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
+import { RmApp } from './rm/RmApp'
+import { canSwitchApps, loadActiveApp, saveActiveApp, type ActiveApp } from './rm/lib/rmAccess'
 
 function AppShell() {
   const { user, loading } = useAuth()
   const { screen: activeScreen, goTo } = useNavigation()
+  // Which app this login is looking at. Floor users are fixed to their own app; only logins that
+  // may open both (Owner now, Plant Head at go-live) get the switch. Keyed on role so a test-mode
+  // role switch starts from that role's own app.
+  const [chosenApp, setChosenApp] = useState<{ role: string; app: ActiveApp } | null>(null)
 
   if (loading) return null
   if (!user) return <LoginScreen />
+
+  const activeApp: ActiveApp =
+    chosenApp && chosenApp.role === user.role ? chosenApp.app : loadActiveApp(user.role)
+  const switchApp = canSwitchApps(user.role)
+    ? (app: ActiveApp) => {
+        saveActiveApp(app)
+        setChosenApp({ role: user.role, app })
+      }
+    : undefined
+
+  if (activeApp === 'rm') {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-100 antialiased">
+        <RmApp role={user.role} onSwitchApp={switchApp} />
+      </div>
+    )
+  }
 
   function renderScreen() {
     switch (activeScreen) {
@@ -52,7 +76,12 @@ function AppShell() {
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 antialiased">
-      <RoleNav role={user!.role} activeScreen={activeScreen} onNavigate={(screen) => goTo(screen)} />
+      <RoleNav
+        role={user.role}
+        activeScreen={activeScreen}
+        onNavigate={(screen) => goTo(screen)}
+        onSwitchApp={switchApp}
+      />
       {renderScreen()}
     </div>
   )

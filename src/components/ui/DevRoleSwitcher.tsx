@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 import type { AppUser, UserRole } from '../../types/auth'
-import { ROLE_LABELS } from '../../types/auth'
+import { ALL_USER_ROLES, ROLE_LABELS } from '../../types/auth'
 import { useLanguage } from '../../context/LanguageContext'
 import { uploadAllPending } from '../../lib/pendingUploads'
 import { readableError } from '../../lib/errorMessage'
 
-const ALL_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner']
+const ALL_ROLES: UserRole[] = ALL_USER_ROLES
 
 // Test mode: lets the OWNER's own login act as any role, to try a heat end to end.
 // Shown only when the login has can_switch_role (migration 36 sets it for the owner only); the

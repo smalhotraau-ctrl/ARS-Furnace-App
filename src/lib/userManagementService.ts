@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient'
-import type { AppUser, UserRole } from '../types/auth'
+import { isUserRole, type AppUser } from '../types/auth'
 import type {
   ManagedUser,
   UserChangeRequest,
@@ -8,10 +8,6 @@ import type {
 } from '../types/userManagement'
 
 const common = () => supabase.schema('common')
-
-function isUserRole(value: string): value is UserRole {
-  return ['supervisor', 'qa', 'plant_head', 'admin_owner'].includes(value)
-}
 
 function rowToManagedUser(row: Record<string, unknown>): ManagedUser {
   const role = String(row.role)
