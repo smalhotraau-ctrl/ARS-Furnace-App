@@ -48,11 +48,11 @@ Current stock (per material type) =
 5. Stock dashboard: per material type — opening, received, used, current, days of cover.
    "Awaiting QC" list (invoices not yet sorted).
 6. Material ledger: every kg in and out per material type, in time order, with running balance.
-5a. **Consumables** (third billing type): silicon, copper, magnesium, flux, degasser.
+6a. **Consumables** (third billing type): silicon, copper, magnesium, flux, degasser.
    Managed by a **separate Store person**: inward with party, invoice, items, kg, rate.
    No IQC sorting **[ASSUMED]** — counted/weighed by the store and straight into stock.
    Store person also issues consumables to a heat number.
-5b. **By-products** (iron, plastic & rubber, dust & dirt) found by IQC are all kept in stock
+6b. **By-products** (iron, plastic & rubber, dust & dirt) found by IQC are all kept in stock
    and leave only through a **sale** (buyer, kg, rate, value) or **disposal** entry.
 7. Issue to furnace (RM Supervisor): furnace + **heat number** + material type lines with kg
    (confirmed). Time taken from the phone automatically.
