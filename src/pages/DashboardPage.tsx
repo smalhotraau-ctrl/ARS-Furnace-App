@@ -25,7 +25,8 @@ import {
   fetchOpenCycleStageTimeFlags,
   syncCycleTimeQueue,
 } from '../lib/cycleTimeService'
-import { fetchChangeRequests } from '../lib/masterAdminService'
+import { fetchChangeRequests, fetchRequiresOwnerApprovalFor } from '../lib/masterAdminService'
+import { fetchCostingSheets, fetchCostingStandards, type CostingSheetRecord, type CostingStandards } from '../lib/costingSheetService'
 import {
   acknowledgeYieldFlag,
   fetchHeatOutputsSince,
@@ -74,6 +75,9 @@ export function DashboardPage() {
   const [planVarianceFlags, setPlanVarianceFlags] = useState<PlanVarianceFlag[]>([])
   const [cycleTimeFlags, setCycleTimeFlags] = useState<CycleStageTimeFlag[]>([])
   const [materialNames, setMaterialNames] = useState<Map<string, string>>(new Map())
+  const [costingSheets, setCostingSheets] = useState<CostingSheetRecord[]>([])
+  const [costingStandards, setCostingStandards] = useState<CostingStandards | null>(null)
+  const [costingAckRequired, setCostingAckRequired] = useState(true)
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -120,6 +124,9 @@ export function DashboardPage() {
         nextCycle,
         nextSpectro,
         nextMaterials,
+        nextCostingSheets,
+        nextCostingStandards,
+        nextCostingAck,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -139,10 +146,16 @@ export function DashboardPage() {
         navigator.onLine ? fetchCycleLog().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchSpectroReports().catch(() => []) : Promise.resolve([] as SpectroReport[]),
         fetchActiveMaterials().catch(() => []),
+        navigator.onLine ? fetchCostingSheets().catch(() => [] as CostingSheetRecord[]) : Promise.resolve([] as CostingSheetRecord[]),
+        fetchCostingStandards().catch(() => null),
+        fetchRequiresOwnerApprovalFor('costing_ack').catch(() => true),
       ])
 
       setHeats(nextHeats)
       setMaterialNames(new Map(nextMaterials.map((m) => [m.code, m.name])))
+      setCostingSheets(nextCostingSheets)
+      setCostingStandards(nextCostingStandards)
+      setCostingAckRequired(nextCostingAck)
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
       setTodaysOutputs(nextOutputs)
@@ -245,6 +258,9 @@ export function DashboardPage() {
           changeRequests={changeRequests}
           userChangeRequests={userChangeRequests}
           materialNames={materialNames}
+          costingSheets={costingSheets}
+          costingStandards={costingStandards}
+          costingAckRequired={costingAckRequired}
           onAcknowledgeYieldFlag={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setYieldFlags((prev) => prev.filter((f) => f.id !== flag.id))

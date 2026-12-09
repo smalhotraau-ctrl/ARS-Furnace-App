@@ -17,6 +17,9 @@ import type { CycleStageTimeFlag } from '../../types/cycleTime'
 import { HeatStatusBadge } from '../heat/HeatStatusBadge'
 import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
+import { CostingDashboardPanel } from './CostingDashboardPanel'
+import { costingStage, type CostingSheetRecord, type CostingStandards } from '../../lib/costingSheetService'
+import { money } from '../costing/CostingInputs'
 import { useLanguage } from '../../context/LanguageContext'
 import { scrollToId, useNavigation } from '../../context/NavigationContext'
 import { OpenHint } from '../ui/OpenHint'
@@ -36,6 +39,9 @@ interface PlantDashboardProps {
   changeRequests: MasterAdminChangeRequest[]
   userChangeRequests: UserChangeRequest[]
   materialNames: Map<string, string>
+  costingSheets: CostingSheetRecord[]
+  costingStandards: CostingStandards | null
+  costingAckRequired: boolean
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
 }
@@ -58,6 +64,9 @@ export function PlantDashboard({
   changeRequests,
   userChangeRequests,
   materialNames,
+  costingSheets,
+  costingStandards,
+  costingAckRequired,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
   spectroExceptions,
@@ -83,11 +92,17 @@ export function PlantDashboard({
   const pendingMasterAdmin = pendingChanges.filter((r) => r.target_table !== 'rate_master' && r.target_table !== 'heat_costing')
   const pendingRateOverrides = pendingChanges.filter((r) => r.target_table === 'rate_master' || r.target_table === 'heat_costing')
 
+  const heatIds = new Set(heats.map((h) => h.id))
+  const costingToAck = costingSheets.filter((s) => heatIds.has(s.heat_id) && costingStage(s, costingAckRequired) === 'waiting_owner')
+  const premiumRequests = costingSheets.filter((s) => heatIds.has(s.heat_id) && s.premium_requested != null)
+
   const totalPendingApprovals =
     pendingCancels.length +
     pendingCorrections.length +
     pendingChanges.length +
-    (isOwner ? pendingUserChanges.length : 0)
+    (isOwner ? pendingUserChanges.length : 0) +
+    costingToAck.length +
+    premiumRequests.length
 
   return (
     <div className="space-y-6">
@@ -150,6 +165,14 @@ export function PlantDashboard({
           onClick={() => scrollToId('dash-approvals')}
         />
       </div>
+
+      <CostingDashboardPanel
+        heats={heats}
+        sheets={costingSheets}
+        standards={costingStandards}
+        ackRequired={costingAckRequired}
+        isOwner={isOwner}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section id="dash-heats" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
@@ -278,6 +301,17 @@ export function PlantDashboard({
             <p className="text-sm text-slate-400">{t('No pending approvals.', 'कोई लंबित स्वीकृति नहीं।')}</p>
           ) : (
             <ul className="space-y-2 text-sm">
+              {costingToAck.map((s) => (
+                <ApprovalItem key={`ack-${s.heat_id}`} onOpen={() => goTo('costing', { heatId: s.heat_id })}>
+                  {t('Costing to acknowledge', 'कॉस्टिंग स्वीकृति')} · {heatNoFor(s.heat_id, heats)}
+                </ApprovalItem>
+              ))}
+              {premiumRequests.map((s) => (
+                <ApprovalItem key={`prem-${s.heat_id}`} onOpen={() => goTo('costing', { heatId: s.heat_id })}>
+                  {t('Premium change', 'प्रीमियम बदलाव')} · {heatNoFor(s.heat_id, heats)} · {money(s.premium_per_kg)} →{' '}
+                  {money(s.premium_requested)}
+                </ApprovalItem>
+              ))}
               {pendingCancels.map((r) => (
                 <ApprovalItem key={r.id} onOpen={() => goTo('heat', { heatId: r.heat_id, heatApprovals: true })}>
                   {t('Heat cancellation', 'हीट रद्दीकरण')} · {heatNoFor(r.heat_id, heats)}

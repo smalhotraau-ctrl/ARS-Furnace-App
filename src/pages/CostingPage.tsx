@@ -9,12 +9,25 @@ import { BatchCostingList } from '../components/costing/BatchCostingList'
 import { BatchCostingSheet } from '../components/costing/BatchCostingSheet'
 import { MaterialStandardsSection } from '../components/costing/MaterialStandardsSection'
 import { CostingStandardsSection } from '../components/costing/CostingStandardsSection'
-import { fetchAllApprovalSettings, fetchAllGradeSpecs, updateApprovalSetting } from '../lib/masterAdminService'
+import { GradePremiumsSection } from '../components/costing/GradePremiumsSection'
+import { useNavigation } from '../context/NavigationContext'
+import {
+  fetchAllApprovalSettings,
+  fetchAllGradeSpecs,
+  fetchRequiresOwnerApprovalFor,
+  updateApprovalSetting,
+} from '../lib/masterAdminService'
 import { fetchChargeLines, fetchHeats } from '../lib/heatService'
 import { fetchHeatOutput } from '../lib/outputService'
 import {
+  acknowledgeSheet,
   computeForHeat,
   fetchCostingSheet,
+  fetchGradePremiums,
+  rejectPremiumRequest,
+  requestPremium,
+  saveGradePremium,
+  setSheetPremium,
   fetchCostingSheets,
   fetchCostingStandards,
   fetchMaterialStandards,
@@ -62,6 +75,10 @@ export function CostingPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savedVisible, setSavedVisible] = useState(false)
+  const [gradePremiums, setGradePremiums] = useState<Map<string, number>>(new Map())
+  const [ackRequired, setAckRequired] = useState(true)
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
+  const isOwner = role === 'admin_owner'
 
   const refreshData = useCallback(async () => {
     if (!hasAccess) {
@@ -69,13 +86,17 @@ export function CostingPage() {
       return
     }
     try {
-      const [nextHeats, nextSheets, nextStandards, nextMaterials, nextSpecs] = await Promise.all([
+      const [nextHeats, nextSheets, nextStandards, nextMaterials, nextSpecs, nextPremiums, nextAck] = await Promise.all([
         fetchHeats(),
         fetchCostingSheets(),
         fetchCostingStandards(),
         fetchMaterialStandards(),
         fetchAllGradeSpecs(),
+        fetchGradePremiums(),
+        fetchRequiresOwnerApprovalFor('costing_ack'),
       ])
+      setGradePremiums(nextPremiums)
+      setAckRequired(nextAck)
       setHeats(nextHeats)
       setSheets(nextSheets)
       setCostingStandards(nextStandards)
@@ -122,7 +143,7 @@ export function CostingPage() {
         fetchCostingSheet(heat.id),
       ])
       // A new sheet takes the fuel the Supervisor entered on the heat, so nobody types it twice.
-      const fresh = newCostingSheet(heat.id, costingStandards)
+      const fresh = newCostingSheet(heat.id, costingStandards, gradePremiums.get(heat.grade_code) ?? null)
       const heatFuel = { lshs_litres: heat.lshs_litres ?? null, png_scm: pngScm(heat) }
       const noFuelYet = (sheet: typeof fresh) => sheet.lshs_litres == null && sheet.png_scm == null
       const sheet = existing ? (noFuelYet(existing) ? { ...existing, ...heatFuel } : existing) : { ...fresh, ...heatFuel }
@@ -131,6 +152,25 @@ export function CostingPage() {
     } catch (err) {
       setError(readableError(err, t))
     }
+  }
+
+  // Opened from a dashboard item: open that heat's sheet.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    const heat = navTarget.heatId ? heats.find((h) => h.id === navTarget.heatId) : undefined
+    clearNavTarget()
+    if (heat) void openHeat(heat)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, navTarget, heats, clearNavTarget])
+
+  // Premium / acknowledgement actions: run, then hand the sheet back as now saved.
+  async function sheetAction(heatId: string, action: () => Promise<void>): Promise<CostingSheetRecord | null> {
+    let saved: CostingSheetRecord | null = null
+    await guarded(async () => {
+      await action()
+      saved = await fetchCostingSheet(heatId)
+    })
+    return saved
   }
 
   if (!user) return null
@@ -195,6 +235,16 @@ export function CostingPage() {
           standards={materialStandards}
           gradeSpecs={gradeSpecs}
           initial={open.sheet}
+          isOwner={isOwner}
+          ackRequired={ackRequired}
+          gradePremium={gradePremiums.get(open.heat.grade_code) ?? null}
+          onRequestPremium={(sheet, premium, note) => sheetAction(sheet.heat_id, () => requestPremium(user, sheet.id!, premium, note))}
+          onDecidePremium={(sheet, approve) =>
+            sheetAction(sheet.heat_id, () =>
+              approve ? setSheetPremium(sheet, sheet.premium_requested) : rejectPremiumRequest(sheet.id!),
+            )
+          }
+          onAcknowledge={(sheet, note) => sheetAction(sheet.heat_id, () => acknowledgeSheet(user, sheet.id!, note))}
           onClose={() => setOpen(null)}
           onSave={async (sheet, lines, complete) => {
             let saved: CostingSheetRecord | null = null
@@ -210,7 +260,13 @@ export function CostingPage() {
       )}
 
       {!loading && !open && tab === 'batch_costing' && costingStandards && (
-        <BatchCostingList heats={heats} sheets={sheets} standards={costingStandards} onOpen={(h) => void openHeat(h)} />
+        <BatchCostingList
+          heats={heats}
+          sheets={sheets}
+          standards={costingStandards}
+          ackRequired={ackRequired}
+          onOpen={(h) => void openHeat(h)}
+        />
       )}
 
       {!loading && !open && tab === 'material_standards' && (
@@ -219,6 +275,19 @@ export function CostingPage() {
           onSave={(rows) =>
             guarded(async () => {
               await saveMaterialStandards(user, rows)
+            })
+          }
+        />
+      )}
+
+      {!loading && !open && tab === 'costing_standards' && (
+        <GradePremiumsSection
+          grades={[...new Set(gradeSpecs.filter((g) => g.active).map((g) => g.grade_code))].sort()}
+          premiums={gradePremiums}
+          canEdit={isOwner}
+          onSave={(changes) =>
+            guarded(async () => {
+              for (const c of changes) await saveGradePremium(user, c.grade, c.premium)
             })
           }
         />

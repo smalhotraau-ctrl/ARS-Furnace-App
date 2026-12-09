@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Heat } from '../../types/heat'
-import type { CostingSheetRecord, CostingStandards } from '../../lib/costingSheetService'
+import { costingStage, type CostingSheetRecord, type CostingStage, type CostingStandards } from '../../lib/costingSheetService'
 import { DeskTd, DesktopTable } from '../ui/DesktopTable'
 import { fmt, money } from './CostingInputs'
 import { useLanguage } from '../../context/LanguageContext'
@@ -25,11 +25,13 @@ export function BatchCostingList({
   heats,
   sheets,
   standards,
+  ackRequired,
   onOpen,
 }: {
   heats: Heat[]
   sheets: CostingSheetRecord[]
   standards: CostingStandards
+  ackRequired: boolean
   onOpen: (heat: Heat) => void
 }) {
   const { t } = useLanguage()
@@ -39,10 +41,26 @@ export function BatchCostingList({
   const ready = heats
     .filter((h) => h.status === 'Output Entered' || h.status === 'Closed')
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  const shown = filter === 'todo' ? ready.filter((h) => sheetByHeat.get(h.id)?.status !== 'complete') : ready
+  const stageOf = (h: Heat) => costingStage(sheetByHeat.get(h.id), ackRequired)
+  const needsWork = (h: Heat) => {
+    const st = stageOf(h)
+    return st === 'not_started' || st === 'draft' || st === 'waiting_owner' || sheetByHeat.get(h.id)?.premium_requested != null
+  }
+  const shown = filter === 'todo' ? ready.filter(needsWork) : ready
 
-  const statusText = (s: CostingSheetRecord | undefined) =>
-    !s ? t('Not started', 'शुरू नहीं') : s.status === 'complete' ? t('Complete', 'पूर्ण') : t('Draft', 'ड्राफ्ट')
+  const STAGE: Record<CostingStage, { en: string; hi: string; cls: string }> = {
+    not_started: { en: 'Not started', hi: 'शुरू नहीं', cls: 'text-amber-300' },
+    draft: { en: 'Draft', hi: 'ड्राफ्ट', cls: 'text-sky-300' },
+    waiting_owner: { en: 'Waiting for Owner', hi: 'मालिक की प्रतीक्षा', cls: 'text-amber-300' },
+    acknowledged: { en: 'Acknowledged', hi: 'स्वीकृत', cls: 'text-emerald-300' },
+    complete: { en: 'Complete', hi: 'पूर्ण', cls: 'text-emerald-300' },
+  }
+  const statusText = (h: Heat) => {
+    const st = STAGE[stageOf(h)]
+    const req = sheetByHeat.get(h.id)?.premium_requested != null ? ` · ${t('Premium request', 'प्रीमियम अनुरोध')}` : ''
+    return t(st.en, st.hi) + req
+  }
+  const statusClass = (h: Heat) => STAGE[stageOf(h)].cls
 
   return (
     <section className="space-y-4">
@@ -70,7 +88,7 @@ export function BatchCostingList({
       {shown.length === 0 && (
         <p className="rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-sm text-slate-400">
           {filter === 'todo'
-            ? t('Nothing to do — every heat with output has a completed sheet.', 'कुछ बाकी नहीं — आउटपुट वाली हर हीट की शीट पूर्ण है।')
+            ? t('Nothing to do — every heat with output has a completed, acknowledged sheet.', 'कुछ बाकी नहीं — आउटपुट वाली हर हीट की शीट पूर्ण व स्वीकृत है।')
             : t('No heats with output yet.', 'अभी आउटपुट वाली कोई हीट नहीं।')}
         </p>
       )}
@@ -91,9 +109,7 @@ export function BatchCostingList({
                   <span className="font-bold text-slate-100">
                     {h.heat_no} · {h.grade_code}
                   </span>
-                  <span className={`text-sm font-semibold ${!s ? 'text-amber-300' : s.status === 'complete' ? 'text-emerald-300' : 'text-sky-300'}`}>
-                    {statusText(s)}
-                  </span>
+                  <span className={`text-sm font-semibold ${statusClass(h)}`}>{statusText(h)}</span>
                 </div>
                 <p className="text-sm text-slate-300">
                   {t('Final cost', 'अंतिम लागत')} {money(s?.final_cost_per_kg)} · {t('Savings', 'बचत')} {money(s?.savings_per_kg)}
@@ -126,7 +142,7 @@ export function BatchCostingList({
                 <DeskTd className="font-semibold text-slate-100">{h.heat_no}</DeskTd>
                 <DeskTd>{new Date(h.created_at).toLocaleDateString()}</DeskTd>
                 <DeskTd>{h.grade_code}</DeskTd>
-                <DeskTd className={!s ? 'text-amber-300' : s.status === 'complete' ? 'text-emerald-300' : 'text-sky-300'}>{statusText(s)}</DeskTd>
+                <DeskTd className={statusClass(h)}>{statusText(h)}</DeskTd>
                 <DeskTd>{money(s?.final_cost_per_kg)}</DeskTd>
                 <DeskTd className={s?.savings_per_kg != null ? (s.savings_per_kg >= 0 ? 'text-emerald-300' : 'text-red-300') : ''}>
                   {money(s?.savings_per_kg)}

@@ -74,7 +74,7 @@ export interface HeatCostingOverridePayload {
   material_cost_override_reason: string
 }
 
-export type ApprovalActionType = 'rate_override' | 'master_admin_change'
+export type ApprovalActionType = 'rate_override' | 'master_admin_change' | 'costing_ack'
 
 export interface ApprovalSetting {
   id: string
@@ -87,6 +87,7 @@ export interface ApprovalSetting {
 export const APPROVAL_ACTION_LABELS: Record<ApprovalActionType, { en: string; hi: string }> = {
   rate_override: { en: 'Rate override', hi: 'रेट ओवरराइड' },
   master_admin_change: { en: 'Master Admin changes', hi: 'मास्टर एडमिन बदलाव' },
+  costing_ack: { en: 'Costing sheets need Owner acknowledgement', hi: 'कॉस्टिंग शीट पर मालिक की स्वीकृति' },
 }
 
 export interface ProcessCostStandardRow {
