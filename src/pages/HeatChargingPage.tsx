@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { ChargePanel } from '../components/heat/ChargePanel'
 import { HeatQuickBar } from '../components/heat/HeatQuickBar'
+import { SpectroStrip } from '../components/heat/SpectroStrip'
+import { fetchSpectroReports, loadLocalSpectroReports } from '../lib/spectroService'
+import { spectroDueState } from '../lib/spectroDue'
+import type { SpectroReport } from '../types/spectro'
 import { CycleStageGrid } from '../components/heat/CycleStageGrid'
 import { HeatDetailHeader } from '../components/heat/HeatDetailHeader'
 import { DownloadHeatSheetButton } from '../components/heat/DownloadHeatSheetButton'
@@ -68,6 +72,7 @@ export function HeatChargingPage() {
   const [chargeLines, setChargeLines] = useState<ChargeLine[]>([])
   const [cycleEntries, setCycleEntries] = useState<CycleLogEntry[]>([])
   const [tempReadings, setTempReadings] = useState<TempReading[]>([])
+  const [spectroReports, setSpectroReports] = useState<SpectroReport[]>([])
   const [cycleStageTimeStandards, setCycleStageTimeStandards] = useState<CycleStageTimeStandardRow[]>([])
   const [furnaces, setFurnaces] = useState<FurnaceOption[]>([])
   const [materials, setMaterials] = useState<MaterialOption[]>([])
@@ -192,6 +197,7 @@ export function HeatChargingPage() {
         setChargeLines([])
         setCycleEntries([])
         setTempReadings([])
+        setSpectroReports([])
         return
       }
       // Render whatever's already cached immediately, before any network round-trip. cycle_log
@@ -218,6 +224,12 @@ export function HeatChargingPage() {
       setChargeLines(lines)
       setCycleEntries(entries)
       setTempReadings(readings)
+      const heatId = selectedHeat.id
+      setSpectroReports(
+        navigator.onLine
+          ? await fetchSpectroReports(heatId).catch(() => [] as SpectroReport[])
+          : loadLocalSpectroReports().filter((r) => r.heat_id === heatId),
+      )
     }
     void loadHeatDetail()
   }, [selectedHeat])
@@ -417,6 +429,8 @@ export function HeatChargingPage() {
                 }}
               />
             )}
+
+            <SpectroStrip reports={spectroReports} due={spectroDueState(selectedHeat, cycleEntries, spectroReports)} />
 
             <div className={`grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/60 p-1 ${isPower ? 'lg:hidden' : ''}`}>
               {(['charge', 'cycle'] as const).map((which) => (

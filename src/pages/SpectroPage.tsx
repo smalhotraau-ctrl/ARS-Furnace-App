@@ -26,6 +26,9 @@ import type { GradeSpecRow, MaterialStdRow } from '../types/batchPlan'
 import type { ChargeLine, Heat } from '../types/heat'
 import type { CorrectionSuggestion, SpectroCompositionEntry, SpectroReport } from '../types/spectro'
 import { isActiveHeat } from '../types/heat'
+import type { CycleLogEntry } from '../types/heat'
+import { fetchCycleLog } from '../lib/heatService'
+import { SPECTRO_DUE_LABEL, TONE_CLASS, spectroDueState, type SpectroDueState } from '../lib/spectroDue'
 
 export function SpectroPage() {
   const { t } = useLanguage()
@@ -51,6 +54,8 @@ export function SpectroPage() {
   const [computingDraft, setComputingDraft] = useState(false)
   const [computingReportId, setComputingReportId] = useState<string | null>(null)
   const [pendingUploads, setPendingUploads] = useState(getSpectroPendingCount())
+  // Sample status per heat (process due after melting, final due before casting).
+  const [dueByHeat, setDueByHeat] = useState<Map<string, SpectroDueState>>(new Map())
 
   const meltKg = useMemo(() => totalChargedKg(chargeLines), [chargeLines])
 
@@ -63,7 +68,22 @@ export function SpectroPage() {
         fetchMaterialStdComposition().catch(() => [] as MaterialStdRow[]),
         fetchActiveMaterials().catch(() => []),
       ])
-      setHeats(nextHeats.filter((h) => isActiveHeat(h.status)))
+      const active = nextHeats.filter((h) => isActiveHeat(h.status))
+      setHeats(active)
+      if (navigator.onLine) {
+        const [allCycle, allReports] = await Promise.all([
+          fetchCycleLog().catch(() => [] as CycleLogEntry[]),
+          fetchSpectroReports().catch(() => [] as SpectroReport[]),
+        ])
+        setDueByHeat(
+          new Map(
+            active.map((h) => [
+              h.id,
+              spectroDueState(h, allCycle.filter((e) => e.heat_id === h.id), allReports.filter((r) => r.heat_id === h.id)),
+            ]),
+          ),
+        )
+      }
       setGradeSpecs(nextSpecs)
       setMaterialStd(nextMaterialStd)
       setActiveMaterialCodes(new Set(nextMaterials.map((m) => m.code)))
@@ -163,6 +183,17 @@ export function SpectroPage() {
           heats={heats}
           selectedId={selectedHeat?.id ?? null}
           onSelect={setSelectedHeat}
+          renderExtra={(heat) => {
+            const state = dueByHeat.get(heat.id)
+            if (!state || state === 'not_yet') return null
+            const label = SPECTRO_DUE_LABEL[state]
+            return (
+              <span className={`mt-2 block rounded-lg border px-3 py-1.5 text-sm font-semibold ${TONE_CLASS[label.tone]}`}>
+                {state === 'done' ? '✓ ' : '● '}
+                {t(label.en, label.hi)}
+              </span>
+            )
+          }}
         />
       </div>
 
@@ -182,6 +213,7 @@ export function SpectroPage() {
               <SpectroReportForm
                 gradeCode={selectedHeat.grade_code}
                 gradeSpecs={gradeSpecs}
+                defaultReportType={dueByHeat.get(selectedHeat.id) === 'process_due' ? 'process' : dueByHeat.get(selectedHeat.id) === 'final_due' || dueByHeat.get(selectedHeat.id) === 'final_missed' ? 'final' : undefined}
                 onCompositionChange={handleCompositionChange}
                 onSubmit={async (values) => {
                   const saved = await saveSpectroReport(user!, {
@@ -190,6 +222,13 @@ export function SpectroPage() {
                     correction_suggested: pendingCorrection,
                   })
                   setReports((prev) => [saved, ...prev])
+                  // Saving a report moves the heat's sample status on (e.g. process → final due).
+                  setDueByHeat((prev) => {
+                    const next = new Map(prev)
+                    if (values.report_type === 'final') next.set(selectedHeat.id, 'done')
+                    else if (prev.get(selectedHeat.id) === 'process_due') next.set(selectedHeat.id, 'final_due')
+                    return next
+                  })
                   setPendingCorrection(null)
                   setPendingUploads(getSpectroPendingCount())
                   showSaved()

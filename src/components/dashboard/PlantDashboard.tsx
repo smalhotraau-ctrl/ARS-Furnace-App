@@ -10,6 +10,7 @@ import { aggregateRecovery } from '../../lib/dashboardService'
 import type { PlanVarianceFlag } from '../../lib/heatService'
 import { CycleTimeExceptionsPanel } from '../heat/CycleTimeExceptionsPanel'
 import { PlanVarianceExceptionsPanel } from '../heat/PlanVarianceExceptionsPanel'
+import { SpectroExceptionsPanel, type SpectroException } from '../heat/SpectroExceptionsPanel'
 import { YieldExceptionsPanel } from '../heat/YieldExceptionsPanel'
 import type { CycleStageTimeFlag } from '../../types/cycleTime'
 import { HeatStatusBadge } from '../heat/HeatStatusBadge'
@@ -23,6 +24,7 @@ interface PlantDashboardProps {
   yieldFlags: HeatOutputFlag[]
   cycleTimeFlags: CycleStageTimeFlag[]
   planVarianceFlags: PlanVarianceFlag[]
+  spectroExceptions: SpectroException[]
   todaysOutputs: HeatOutput[]
   dispatchShortages: Dispatch[]
   batchPlansAwaitingReview: BatchPlan[]
@@ -53,6 +55,7 @@ export function PlantDashboard({
   userChangeRequests,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
+  spectroExceptions,
 }: PlantDashboardProps) {
   const { t } = useLanguage()
   const isOwner = role === 'admin_owner'
@@ -83,6 +86,8 @@ export function PlantDashboard({
       />
 
       <PlanVarianceExceptionsPanel flags={planVarianceFlags} />
+
+      <SpectroExceptionsPanel items={spectroExceptions} />
 
       <CycleTimeExceptionsPanel
         flags={cycleTimeFlags}

@@ -13,6 +13,7 @@ import {
   fetchBatchPlansForHeat,
   fetchCancelRequests,
   fetchChargeLines,
+  fetchCycleLog,
   fetchHeatNoCorrections,
   fetchHeats,
   fetchMainFurnacesForHeat,
@@ -32,6 +33,8 @@ import {
 import { fetchPitHeats, loadLocalPitHeats } from '../lib/pitFurnaceService'
 import { isCompositionOutOfSpec } from '../lib/spectroCalc'
 import { fetchHeatsForSpectro, fetchSpectroReports } from '../lib/spectroService'
+import { spectroDueState } from '../lib/spectroDue'
+import type { SpectroException } from '../components/heat/SpectroExceptionsPanel'
 import { fetchUserChangeRequests } from '../lib/userManagementService'
 import type { PlanVarianceFlag } from '../lib/heatService'
 import type { CycleStageTimeFlag } from '../types/cycleTime'
@@ -57,6 +60,7 @@ export function DashboardPage() {
   const [heats, setHeats] = useState<Heat[]>(() => loadLocalHeats())
   const [furnaces, setFurnaces] = useState<FurnaceOption[]>([])
   const [reports, setReports] = useState<SpectroReport[]>([])
+  const [spectroExceptions, setSpectroExceptions] = useState<SpectroException[]>([])
   const [pitHeats, setPitHeats] = useState<PitHeat[]>(() => loadLocalPitHeats())
   const [yieldFlags, setYieldFlags] = useState<HeatOutputFlag[]>([])
   const [todaysOutputs, setTodaysOutputs] = useState<HeatOutput[]>([])
@@ -111,6 +115,8 @@ export function DashboardPage() {
         nextBatchPlans,
         nextUserChanges,
         nextChargeLines,
+        nextCycle,
+        nextSpectro,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -123,6 +129,8 @@ export function DashboardPage() {
         navigator.onLine ? fetchBatchPlansForHeat() : Promise.resolve([]),
         isOwner ? fetchUserChangeRequests().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchChargeLines().catch(() => []) : Promise.resolve([]),
+        navigator.onLine ? fetchCycleLog().catch(() => []) : Promise.resolve([]),
+        navigator.onLine ? fetchSpectroReports().catch(() => []) : Promise.resolve([] as SpectroReport[]),
       ])
 
       setHeats(nextHeats)
@@ -136,6 +144,19 @@ export function DashboardPage() {
       setBatchPlans(nextBatchPlans)
       setUserChangeRequests(nextUserChanges)
       setPlanVarianceFlags(collectPlanVarianceFlags(nextHeats, nextBatchPlans, nextChargeLines))
+      // Heats that reached casting without a Final Spectro report, last 30 days (reminder only).
+      const since = Date.now() - 30 * 24 * 60 * 60 * 1000
+      setSpectroExceptions(
+        nextHeats
+          .filter((h) => h.status !== 'Cancelled' && new Date(h.created_at).getTime() >= since)
+          .flatMap((h) => {
+            const heatReports = nextSpectro.filter((r) => r.heat_id === h.id)
+            const state = spectroDueState(h, nextCycle.filter((e) => e.heat_id === h.id), heatReports)
+            return state === 'final_missed'
+              ? [{ heat_id: h.id, heat_no: h.heat_no, grade_code: h.grade_code, status: h.status, has_process: heatReports.some((r) => r.report_type === 'process') }]
+              : []
+          }),
+      )
     } catch (err) {
       setError(readableError(err, t))
     } finally {
@@ -206,6 +227,7 @@ export function DashboardPage() {
           yieldFlags={yieldFlags}
           cycleTimeFlags={cycleTimeFlags}
           planVarianceFlags={planVarianceFlags}
+          spectroExceptions={spectroExceptions}
           todaysOutputs={todaysOutputs}
           dispatchShortages={dispatchShortages}
           batchPlansAwaitingReview={batchPlansAwaitingReview}
