@@ -1,6 +1,6 @@
 import type { UserRole } from './auth'
 
-export type UserChangeAction = 'create' | 'revoke'
+export type UserChangeAction = 'create' | 'revoke' | 'reset_pin'
 export type UserChangeStatus = 'pending' | 'approved' | 'rejected'
 
 export interface ManagedUser {

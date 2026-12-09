@@ -33,6 +33,7 @@ import {
   fetchUserChangeRequests,
   proposeUserCreate,
   proposeUserRevoke,
+  resetUserPin,
 } from '../lib/userManagementService'
 import type {
   Furnace,
@@ -397,6 +398,12 @@ export function MasterAdminPage() {
           onProposeRevoke={(target: ManagedUser) =>
             guarded(async () => {
               await proposeUserRevoke(user, target)
+            })
+          }
+          onResetPin={(target: ManagedUser) =>
+            guarded(async () => {
+              const result = await resetUserPin(target)
+              setRevealedPin(result)
             })
           }
           onDecide={(request, approve, note) =>

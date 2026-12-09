@@ -15,6 +15,8 @@ interface UserManagementSectionProps {
   onProposeCreate: (username: string, role: UserRole) => Promise<void>
   onProposeRevoke: (target: ManagedUser) => Promise<void>
   onDecide: (request: UserChangeRequest, approve: boolean, note: string | null) => Promise<void>
+  // Owner only: set a new PIN for a login that forgot theirs (shown once via revealedPin).
+  onResetPin?: (target: ManagedUser) => Promise<void>
 }
 
 const ASSIGNABLE_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner']
@@ -29,12 +31,49 @@ export function UserManagementSection({
   onProposeCreate,
   onProposeRevoke,
   onDecide,
+  onResetPin,
 }: UserManagementSectionProps) {
   const { t } = useLanguage()
   const [username, setUsername] = useState('')
   const [role, setRole] = useState<UserRole>('supervisor')
   const [submitting, setSubmitting] = useState(false)
   const [noteByRequest, setNoteByRequest] = useState<Record<string, string>>({})
+  const [confirmReset, setConfirmReset] = useState<string | null>(null)
+  const [resetting, setResetting] = useState<string | null>(null)
+  const canReset = canDecide && Boolean(onResetPin)
+
+  async function handleReset(u: ManagedUser) {
+    if (!onResetPin) return
+    if (confirmReset !== u.id) return setConfirmReset(u.id)
+    setConfirmReset(null)
+    setResetting(u.id)
+    try {
+      await onResetPin(u)
+    } finally {
+      setResetting(null)
+    }
+  }
+
+  const resetButton = (u: ManagedUser) =>
+    canReset && u.active ? (
+      <button
+        type="button"
+        disabled={resetting === u.id}
+        onClick={() => void handleReset(u)}
+        className={`min-h-10 rounded-lg px-3 text-sm font-semibold disabled:opacity-40 ${
+          confirmReset === u.id ? 'bg-amber-500 text-on-accent' : 'text-sky-300 hover:bg-slate-800'
+        }`}
+      >
+        {resetting === u.id
+          ? t('Resetting…', 'रीसेट हो रहा…')
+          : confirmReset === u.id
+            ? t('Tap again: new PIN', 'फिर दबाएँ: नया पिन')
+            : t('Reset PIN', 'पिन रीसेट')}
+      </button>
+    ) : null
+
+  const actionLabel = (action: UserChangeRequest['action']) =>
+    action === 'create' ? t('New login', 'नया लॉगिन') : action === 'reset_pin' ? t('PIN reset', 'पिन रीसेट') : t('Revoke', 'रद्द')
 
   const pending = requests.filter((r) => r.status === 'pending')
   const decided = requests.filter((r) => r.status !== 'pending')
@@ -187,16 +226,19 @@ export function UserManagementSection({
                   )}
                 </p>
               </div>
-              {canPropose && u.active && (
-                <button
-                  type="button"
-                  disabled={pendingRevokeIds.has(u.id)}
-                  onClick={() => void onProposeRevoke(u)}
-                  className="min-h-10 rounded-lg px-3 text-sm font-semibold text-red-300 hover:bg-red-950/40 disabled:opacity-40"
-                >
-                  {pendingRevokeIds.has(u.id) ? t('Pending', 'लंबित') : t('Revoke', 'रद्द करें')}
-                </button>
-              )}
+              <div className="flex flex-wrap justify-end gap-1">
+                {resetButton(u)}
+                {canPropose && u.active && (
+                  <button
+                    type="button"
+                    disabled={pendingRevokeIds.has(u.id)}
+                    onClick={() => void onProposeRevoke(u)}
+                    className="min-h-10 rounded-lg px-3 text-sm font-semibold text-red-300 hover:bg-red-950/40 disabled:opacity-40"
+                  >
+                    {pendingRevokeIds.has(u.id) ? t('Pending', 'लंबित') : t('Revoke', 'रद्द करें')}
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -207,7 +249,7 @@ export function UserManagementSection({
               t('Username', 'उपयोगकर्ता नाम'),
               t('Role', 'भूमिका'),
               t('Status', 'स्थिति'),
-              ...(canPropose ? [t('Actions', 'कार्रवाई')] : []),
+              ...(canPropose || canReset ? [t('Actions', 'कार्रवाई')] : []),
             ]}
           >
             {users.map((u) => (
@@ -221,9 +263,10 @@ export function UserManagementSection({
                     <span className="text-red-400">{t('Revoked', 'रद्द')}</span>
                   )}
                 </DeskTd>
-                {canPropose && (
+                {(canPropose || canReset) && (
                   <DeskTd>
-                    {u.active ? (
+                    {resetButton(u)}
+                    {canPropose && u.active ? (
                       <button
                         type="button"
                         disabled={pendingRevokeIds.has(u.id)}
@@ -232,9 +275,9 @@ export function UserManagementSection({
                       >
                         {pendingRevokeIds.has(u.id) ? t('Pending', 'लंबित') : t('Revoke', 'रद्द करें')}
                       </button>
-                    ) : (
+                    ) : !u.active ? (
                       '—'
-                    )}
+                    ) : null}
                   </DeskTd>
                 )}
               </tr>
@@ -249,7 +292,7 @@ export function UserManagementSection({
           <ul className="space-y-2 lg:hidden">
             {decided.map((req) => (
               <li key={req.id} className="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3 text-sm text-slate-400">
-                {req.action === 'create' ? t('New login', 'नया लॉगिन') : t('Revoke', 'रद्द')} · {req.payload.username} ·{' '}
+                {actionLabel(req.action)} · {req.payload.username} ·{' '}
                 {req.status === 'approved' ? (
                   <span className="text-emerald-400">{t('Approved', 'स्वीकृत')}</span>
                 ) : (
@@ -269,11 +312,11 @@ export function UserManagementSection({
           >
             {decided.map((req) => (
               <tr key={req.id} className="hover:bg-slate-800/40">
-                <DeskTd>{req.action === 'create' ? t('New login', 'नया लॉगिन') : t('Revoke', 'रद्द')}</DeskTd>
+                <DeskTd>{actionLabel(req.action)}</DeskTd>
                 <DeskTd className="font-semibold text-slate-100">{req.payload.username}</DeskTd>
-                <DeskTd>{t(ROLE_LABELS[req.payload.role].en, ROLE_LABELS[req.payload.role].hi)}</DeskTd>
+                <DeskTd>{ROLE_LABELS[req.payload.role] ? t(ROLE_LABELS[req.payload.role].en, ROLE_LABELS[req.payload.role].hi) : '—'}</DeskTd>
                 <DeskTd className={req.status === 'approved' ? 'text-emerald-400' : 'text-red-400'}>
-                  {req.status === 'approved' ? t('Approved', 'स्वीकृत') : t('Rejected', 'अस्वीकृत')}
+                  {req.action === 'reset_pin' ? t('Done', 'पूर्ण') : req.status === 'approved' ? t('Approved', 'स्वीकृत') : t('Rejected', 'अस्वीकृत')}
                 </DeskTd>
                 <DeskTd className="whitespace-nowrap text-slate-400">
                   {new Date(req.requested_at).toLocaleString()}
