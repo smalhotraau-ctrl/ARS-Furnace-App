@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient'
-import type { AppUser, UserRole } from '../types/auth'
+import { isRmFloorRole, isUserRole, type AppUser, type UserRole } from '../types/auth'
 import type {
   ManagedUser,
   UserChangeRequest,
@@ -8,10 +8,6 @@ import type {
 } from '../types/userManagement'
 
 const common = () => supabase.schema('common')
-
-function isUserRole(value: string): value is UserRole {
-  return ['supervisor', 'qa', 'plant_head', 'admin_owner'].includes(value)
-}
 
 function rowToManagedUser(row: Record<string, unknown>): ManagedUser {
   const role = String(row.role)
@@ -38,6 +34,27 @@ function rowToChangeRequest(row: Record<string, unknown>): UserChangeRequest {
     decided_at: row.decided_at != null ? String(row.decided_at) : null,
     decision_note: row.decision_note != null ? String(row.decision_note) : null,
   }
+}
+
+// Logins are shared, but each app manages its own: the Raw Material app shows only its three
+// roles; the Furnace app shows everything else. Keeps the two apps' people apart on screen.
+export type LoginScope = 'furnace' | 'rm'
+
+export function roleBelongsTo(role: UserRole, scope: LoginScope): boolean {
+  return scope === 'rm' ? isRmFloorRole(role) : !isRmFloorRole(role)
+}
+
+export function usersInScope(users: ManagedUser[], scope: LoginScope): ManagedUser[] {
+  return users.filter((u) => roleBelongsTo(u.role, scope))
+}
+
+export function requestsInScope(requests: UserChangeRequest[], scope: LoginScope): UserChangeRequest[] {
+  return requests.filter((r) => {
+    const role = r.payload?.role
+    // A request without a known role stays on the Furnace side, where it always was.
+    if (typeof role !== 'string' || !isUserRole(role)) return scope === 'furnace'
+    return roleBelongsTo(role, scope)
+  })
 }
 
 export function normalizeUsername(raw: string): string {

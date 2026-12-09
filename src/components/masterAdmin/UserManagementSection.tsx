@@ -17,9 +17,12 @@ interface UserManagementSectionProps {
   onDecide: (request: UserChangeRequest, approve: boolean, note: string | null) => Promise<void>
   // Owner only: set a new PIN for a login that forgot theirs (shown once via revealedPin).
   onResetPin?: (target: ManagedUser) => Promise<void>
+  // Roles offered for a new login. The Furnace app offers Furnace roles; the Raw Material app
+  // offers its own three roles (each app manages its own logins).
+  assignableRoles?: UserRole[]
 }
 
-const ASSIGNABLE_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner']
+const FURNACE_ASSIGNABLE_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner']
 
 export function UserManagementSection({
   users,
@@ -32,10 +35,11 @@ export function UserManagementSection({
   onProposeRevoke,
   onDecide,
   onResetPin,
+  assignableRoles = FURNACE_ASSIGNABLE_ROLES,
 }: UserManagementSectionProps) {
   const { t } = useLanguage()
   const [username, setUsername] = useState('')
-  const [role, setRole] = useState<UserRole>('supervisor')
+  const [role, setRole] = useState<UserRole>(assignableRoles[0])
   const [submitting, setSubmitting] = useState(false)
   const [noteByRequest, setNoteByRequest] = useState<Record<string, string>>({})
   const [confirmReset, setConfirmReset] = useState<string | null>(null)
@@ -85,7 +89,7 @@ export function UserManagementSection({
     try {
       await onProposeCreate(username, role)
       setUsername('')
-      setRole('supervisor')
+      setRole(assignableRoles[0])
     } finally {
       setSubmitting(false)
     }
@@ -146,7 +150,7 @@ export function UserManagementSection({
                 onChange={(e) => setRole(e.target.value as UserRole)}
                 className="w-full min-h-12 rounded-xl border border-slate-600 bg-slate-800 px-4"
               >
-                {ASSIGNABLE_ROLES.map((r) => (
+                {assignableRoles.map((r) => (
                   <option key={r} value={r}>
                     {t(ROLE_LABELS[r].en, ROLE_LABELS[r].hi)}
                   </option>

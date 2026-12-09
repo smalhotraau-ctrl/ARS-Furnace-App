@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { supabase } from '../lib/supabaseClient'
-import type { AppUser, UserRole } from '../types/auth'
+import { isUserRole, type AppUser, type UserRole } from '../types/auth'
 
 interface AuthContextValue {
   user: AppUser | null
@@ -30,10 +30,6 @@ function toAuthEmail(username: string): string {
 
 const DEV_USER_ID = import.meta.env.VITE_DEV_USER_ID as string | undefined
 const DEV_ROLE = import.meta.env.VITE_DEV_ROLE as UserRole | undefined
-
-function isUserRole(value: string): value is UserRole {
-  return ['supervisor', 'qa', 'plant_head', 'admin_owner'].includes(value)
-}
 
 async function loadUserProfile(userId: string): Promise<AppUser | null> {
   const { data, error } = await supabase

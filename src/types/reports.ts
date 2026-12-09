@@ -34,6 +34,10 @@ const REPORT_TYPES_BY_ROLE: Record<UserRole, ReportRecordType[]> = {
   qa: ['spectro', 'pit_quality'],
   plant_head: ['heats', 'batch_plans', 'dispatches', 'costing', 'spectro', 'pit_quality'],
   admin_owner: ['heats', 'batch_plans', 'dispatches', 'costing', 'spectro', 'pit_quality'],
+  // Raw Material roles never see Furnace reports.
+  rm_supervisor: [],
+  rm_store: [],
+  rm_iqc: [],
 }
 
 export function reportTypesForRole(role: UserRole): ReportRecordType[] {

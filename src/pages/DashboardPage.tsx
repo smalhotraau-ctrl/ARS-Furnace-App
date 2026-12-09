@@ -37,7 +37,7 @@ import { isCompositionOutOfSpec } from '../lib/spectroCalc'
 import { fetchHeatsForSpectro, fetchSpectroReports } from '../lib/spectroService'
 import { spectroDueState } from '../lib/spectroDue'
 import type { SpectroException } from '../components/heat/SpectroExceptionsPanel'
-import { fetchUserChangeRequests } from '../lib/userManagementService'
+import { fetchUserChangeRequests, requestsInScope } from '../lib/userManagementService'
 import type { PlanVarianceFlag } from '../lib/heatService'
 import type { CycleStageTimeFlag } from '../types/cycleTime'
 import type { BatchPlan, FurnaceOption } from '../types/batchPlan'
@@ -137,7 +137,11 @@ export function DashboardPage() {
         fetchHeatNoCorrections().catch(() => []),
         fetchChangeRequests().catch(() => []),
         navigator.onLine ? fetchBatchPlansForHeat() : Promise.resolve([]),
-        isOwner ? fetchUserChangeRequests().catch(() => []) : Promise.resolve([]),
+        isOwner
+          ? fetchUserChangeRequests()
+              .then((reqs) => requestsInScope(reqs, 'furnace'))
+              .catch(() => [])
+          : Promise.resolve([]),
         navigator.onLine ? fetchChargeLines().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchCycleLog().catch(() => []) : Promise.resolve([]),
         navigator.onLine ? fetchSpectroReports().catch(() => []) : Promise.resolve([] as SpectroReport[]),

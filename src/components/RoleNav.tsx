@@ -1,12 +1,12 @@
-import { useState } from 'react'
 import type { UserRole } from '../types/auth'
 import { ROLE_LABELS } from '../types/auth'
 import { useAuth } from '../context/AuthContext'
-import { uploadAllPending } from '../lib/pendingUploads'
 import { useLanguage } from '../context/LanguageContext'
 import arsLogo from '../assets/ars-logo.png'
 import { BilingualText } from './ui/BilingualText'
-import { UnsentUploadsDialog } from './ui/UnsentUploadsDialog'
+import { AppSwitch } from './ui/AppSwitch'
+import { useSafeSignOut } from './ui/useSafeSignOut'
+import type { ActiveApp } from '../rm/lib/rmAccess'
 import { DevRoleSwitcher } from './ui/DevRoleSwitcher'
 import { LanguageToggle } from './ui/LanguageToggle'
 import { ThemeToggle } from './ui/ThemeToggle'
@@ -35,6 +35,8 @@ interface RoleNavProps {
   role: UserRole
   activeScreen: AppScreen
   onNavigate: (screen: AppScreen) => void
+  // Only for logins that may open both apps (Owner now, Plant Head at go-live).
+  onSwitchApp?: (app: ActiveApp) => void
 }
 
 const NAV_ICONS: Record<AppScreen, string> = {
@@ -100,27 +102,16 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'master_admin', en: 'Master Admin', hi: 'मास्टर एडमिन', icon: NAV_ICONS.master_admin },
     { id: 'costing', en: 'Costing', hi: 'कॉस्टिंग', icon: NAV_ICONS.costing },
   ],
+  // Raw Material roles use the Raw Material app's own menu (src/rm), never this one.
+  rm_supervisor: [],
+  rm_store: [],
+  rm_iqc: [],
 }
 
-export function RoleNav({ role, activeScreen, onNavigate }: RoleNavProps) {
+export function RoleNav({ role, activeScreen, onNavigate, onSwitchApp }: RoleNavProps) {
   const { t } = useLanguage()
-  const { signOut, user } = useAuth()
-  const [signingOut, setSigningOut] = useState(false)
-  const [unsentCount, setUnsentCount] = useState<number | null>(null)
-
-  // Never let unsent entries be left behind silently: try to upload them, and if some still
-  // can't go (no connection), warn before signing out. See src/lib/pendingUploads.ts.
-  async function handleSignOut() {
-    if (!user) return void signOut()
-    setSigningOut(true)
-    const remaining = await uploadAllPending(user)
-    setSigningOut(false)
-    if (remaining > 0) {
-      setUnsentCount(remaining)
-      return
-    }
-    await signOut()
-  }
+  const { user } = useAuth()
+  const { handleSignOut, signingOut, dialog } = useSafeSignOut()
   const items = NAV_BY_ROLE[role]
 
   return (
@@ -143,6 +134,7 @@ export function RoleNav({ role, activeScreen, onNavigate }: RoleNavProps) {
               />
             </div>
             <div className="flex items-center gap-2.5 sm:gap-3">
+              {onSwitchApp && <AppSwitch active="furnace" onChange={onSwitchApp} />}
               <LanguageToggle />
               <ThemeToggle />
             </div>
@@ -196,16 +188,7 @@ export function RoleNav({ role, activeScreen, onNavigate }: RoleNavProps) {
           </ul>
         </div>
       </div>
-      {unsentCount != null && (
-        <UnsentUploadsDialog
-          count={unsentCount}
-          onStay={() => setUnsentCount(null)}
-          onSignOutAnyway={() => {
-            setUnsentCount(null)
-            void signOut()
-          }}
-        />
-      )}
+      {dialog}
     </nav>
   )
 }
