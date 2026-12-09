@@ -322,7 +322,7 @@ export function mergeLinesWithCharges(
     const keep = storedBy.get(code)
     const base: StoredCostingLine = keep ?? {
       material_code: code,
-      rate_mode: 'relative',
+      rate_mode: 'fixed',
       rate_value: null,
       composition: { ...(std?.composition ?? emptyComposition()) },
       dross_pct: std?.dross_pct ?? 0,
