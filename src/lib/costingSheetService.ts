@@ -222,6 +222,14 @@ export interface CostingSheetRecord {
   prepared_by: string | null
   completed_at: string | null
   updated_at: string | null
+  // Owner-set premium over the current rate; selling price = current rate + premium (database).
+  premium_per_kg: number | null
+  premium_requested: number | null
+  premium_request_note: string | null
+  premium_requested_at: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  ack_note: string | null
 }
 
 function rowToSheet(row: Record<string, unknown>): CostingSheetRecord {
@@ -252,6 +260,13 @@ function rowToSheet(row: Record<string, unknown>): CostingSheetRecord {
     prepared_by: (row.prepared_by as string) ?? null,
     completed_at: (row.completed_at as string) ?? null,
     updated_at: (row.updated_at as string) ?? null,
+    premium_per_kg: num(row.premium_per_kg),
+    premium_requested: num(row.premium_requested),
+    premium_request_note: (row.premium_request_note as string) ?? null,
+    premium_requested_at: (row.premium_requested_at as string) ?? null,
+    acknowledged_by: (row.acknowledged_by as string) ?? null,
+    acknowledged_at: (row.acknowledged_at as string) ?? null,
+    ack_note: (row.ack_note as string) ?? null,
   }
 }
 
@@ -268,7 +283,7 @@ export async function fetchCostingSheet(heatId: string): Promise<CostingSheetRec
 }
 
 // A fresh sheet: every blue value pre-filled from the standards, every red value empty.
-export function newCostingSheet(heatId: string, s: CostingStandards): CostingSheetRecord {
+export function newCostingSheet(heatId: string, s: CostingStandards, gradePremium: number | null = null): CostingSheetRecord {
   return {
     id: null,
     heat_id: heatId,
@@ -302,7 +317,101 @@ export function newCostingSheet(heatId: string, s: CostingStandards): CostingShe
     prepared_by: null,
     completed_at: null,
     updated_at: null,
+    premium_per_kg: gradePremium,
+    premium_requested: null,
+    premium_request_note: null,
+    premium_requested_at: null,
+    acknowledged_by: null,
+    acknowledged_at: null,
+    ack_note: null,
   }
+}
+
+export function sellingPrice(sheet: Pick<CostingSheetRecord, 'current_rate' | 'premium_per_kg'>): number | null {
+  return sheet.current_rate != null && sheet.premium_per_kg != null ? sheet.current_rate + sheet.premium_per_kg : null
+}
+
+// ---------------------------------------------------------------------------
+// Premium per grade (Owner sets) and Owner acknowledgement
+// ---------------------------------------------------------------------------
+
+export async function fetchGradePremiums(): Promise<Map<string, number>> {
+  const { data, error } = await furnace().from('grade_premiums').select('grade_code, premium_per_kg')
+  if (error) throw error
+  return new Map((data ?? []).map((r) => [String(r.grade_code), Number(r.premium_per_kg)]))
+}
+
+export async function saveGradePremium(user: AppUser, gradeCode: string, premium: number | null): Promise<void> {
+  if (premium == null) {
+    const { error } = await furnace().from('grade_premiums').delete().eq('grade_code', gradeCode)
+    if (error) throw error
+    return
+  }
+  const { error } = await furnace()
+    .from('grade_premiums')
+    .upsert({ grade_code: gradeCode, premium_per_kg: premium, updated_by: user.id, updated_at: new Date().toISOString() })
+  if (error) throw error
+}
+
+// Plant Head asks for a different premium on this sheet; the Owner decides.
+export async function requestPremium(user: AppUser, sheetId: string, premium: number, note: string): Promise<void> {
+  const { error } = await furnace()
+    .from('batch_costing_sheets')
+    .update({
+      premium_requested: premium,
+      premium_request_note: note.trim() || null,
+      premium_requested_by: user.id,
+      premium_requested_at: new Date().toISOString(),
+    })
+    .eq('id', sheetId)
+  if (error) throw error
+}
+
+// Owner sets the premium on a sheet (directly, or by approving / rejecting a request). Savings are
+// recalculated with the stored final cost, so the sheet and the dashboard stay in step.
+export async function setSheetPremium(sheet: CostingSheetRecord, premium: number | null): Promise<void> {
+  if (sheet.id == null) throw new Error('Save the sheet first.')
+  const selling = sellingPrice({ current_rate: sheet.current_rate, premium_per_kg: premium })
+  const { error } = await furnace()
+    .from('batch_costing_sheets')
+    .update({
+      premium_per_kg: premium,
+      premium_requested: null,
+      premium_request_note: null,
+      premium_requested_by: null,
+      premium_requested_at: null,
+      savings_per_kg:
+        sheet.status === 'complete' && selling != null && sheet.final_cost_per_kg != null
+          ? selling - sheet.final_cost_per_kg
+          : sheet.savings_per_kg,
+    })
+    .eq('id', sheet.id)
+  if (error) throw error
+}
+
+export async function rejectPremiumRequest(sheetId: string): Promise<void> {
+  const { error } = await furnace()
+    .from('batch_costing_sheets')
+    .update({ premium_requested: null, premium_request_note: null, premium_requested_by: null, premium_requested_at: null })
+    .eq('id', sheetId)
+  if (error) throw error
+}
+
+export async function acknowledgeSheet(user: AppUser, sheetId: string, note: string): Promise<void> {
+  const { error } = await furnace()
+    .from('batch_costing_sheets')
+    .update({ acknowledged_by: user.id, acknowledged_at: new Date().toISOString(), ack_note: note.trim() || null })
+    .eq('id', sheetId)
+  if (error) throw error
+}
+
+// Where a sheet stands for the Owner: used by the costing list and the dashboard.
+export type CostingStage = 'not_started' | 'draft' | 'waiting_owner' | 'acknowledged' | 'complete'
+export function costingStage(sheet: CostingSheetRecord | undefined, ackRequired: boolean): CostingStage {
+  if (!sheet) return 'not_started'
+  if (sheet.status !== 'complete') return 'draft'
+  if (sheet.acknowledged_at) return 'acknowledged'
+  return ackRequired ? 'waiting_owner' : 'complete'
 }
 
 // One line per material actually charged (summed across charge lines). Values the Plant Head
@@ -369,7 +478,7 @@ export function buildCostingInput(
     ),
     required,
     current_rate: sheet.current_rate,
-    selling_price: sheet.selling_price,
+    selling_price: sellingPrice(sheet),
     lshs_litres: sheet.lshs_litres,
     lshs_rate: sheet.lshs_rate,
     png_scm: sheet.png_scm,
@@ -395,7 +504,9 @@ export function buildCostingInput(
 function sheetPayload(sheet: CostingSheetRecord, lines: StoredCostingLine[]) {
   return {
     current_rate: sheet.current_rate,
-    selling_price: sheet.selling_price,
+    // The database recomputes selling price and keeps the Owner's premium for a Plant Head save.
+    premium_per_kg: sheet.premium_per_kg,
+    selling_price: sellingPrice(sheet),
     lshs_litres: sheet.lshs_litres,
     lshs_rate: sheet.lshs_rate,
     png_scm: sheet.png_scm,
@@ -426,13 +537,15 @@ export async function saveCostingSheet(
     throw new Error(`Still to fill in: ${result.missing.join(', ')}`)
   }
   const now = new Date().toISOString()
+  // A completed sheet that is edited again keeps its stored results up to date.
+  const storeResults = complete || sheet.status === 'complete'
   const payload = {
     ...sheetPayload(sheet, lines),
     status: complete ? 'complete' : sheet.status,
-    final_cost_per_kg: complete ? result.final_cost_per_kg : sheet.final_cost_per_kg,
-    savings_per_kg: complete ? result.savings_per_kg : sheet.savings_per_kg,
-    output_variance_pct: complete ? result.output_variance_pct : sheet.output_variance_pct,
-    fuel_per_kg: complete ? result.fuel_per_kg : sheet.fuel_per_kg,
+    final_cost_per_kg: storeResults ? result.final_cost_per_kg : sheet.final_cost_per_kg,
+    savings_per_kg: storeResults ? result.savings_per_kg : sheet.savings_per_kg,
+    output_variance_pct: storeResults ? result.output_variance_pct : sheet.output_variance_pct,
+    fuel_per_kg: storeResults ? result.fuel_per_kg : sheet.fuel_per_kg,
     prepared_by: user.id,
     completed_at: complete ? now : sheet.completed_at,
     updated_at: now,

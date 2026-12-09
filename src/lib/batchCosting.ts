@@ -199,7 +199,8 @@ export function computeCostingSheet(input: CostingSheetInput): CostingSheetResul
   if (lines.length === 0) missing.push('Materials charged')
   for (const l of lines) if (l.rate_value == null) missing.push(`Rate for ${l.material_name}`)
   if (input.current_rate == null) missing.push('Current rate')
-  if (input.selling_price == null) missing.push('Selling price')
+  // Selling price = current rate + the Owner's premium; a missing premium never blocks the
+  // Plant Head (savings show once the Owner sets it).
   if (!fuelUsed) missing.push('Fuel used (LSHS litres or PNG SCM)')
   if (n(input.lshs_litres) > 0 && input.lshs_rate == null) missing.push('LSHS rate')
   if (n(input.png_scm) > 0 && input.png_rate == null) missing.push('PNG rate')
