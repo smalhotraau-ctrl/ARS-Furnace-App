@@ -5,7 +5,8 @@
 > owner before any code, database or deployment work. Open questions are in section 10 —
 > anything marked **[ASSUMED]** is a guess that needs a yes/no from the owner.
 >
-> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 7 screens).
+> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 8 screens).
+> **Round 2 (09 Dec 2026):** owner answered the first 6 questions — see section 11.
 > All numbers in the prototype are sample figures that add up correctly.
 
 ---
@@ -14,7 +15,10 @@
 
 Know, at any moment, how many kilograms of each material type are in the factory — and
 know, for every truck that came in, what the supplier billed versus what was actually
-received after sorting.
+received after sorting, and what each usable kilogram really cost.
+
+Long term, this app holds the **full material stock of the factory**: purchased scrap and
+ingots now; ingots made in the furnaces and returns (runners, rejects) in Stage 2.
 
 Stock is **never typed in**. It is always calculated:
 
@@ -22,7 +26,7 @@ Stock is **never typed in**. It is always calculated:
 Current stock (per material type) =
     Opening stock
   + QC-accepted receipts
-  − Furnace consumption
+  − Issued to furnace (with heat number)
   ± Owner-approved stock-count adjustments
 ```
 
@@ -30,52 +34,58 @@ Current stock (per material type) =
 
 **In v1**
 1. One-time opening stock count (per material type), Owner-approved, then locked.
-2. Inward invoice at the gate: supplier, invoice no./date, vehicle, "billed as" lines with kg
-   (and rate), weighbridge gross/tare/net, photos of bill and kanta slip.
-3. Inward QC lot: one lot per invoice **[ASSUMED]**. QC person segregates, weighs each pile,
+2. Inward invoice at the gate (RM Supervisor): material from (party), invoice no./date,
+   vehicle, billing type line(s) — Aluminium Scrap or Aluminium Ingot — with kg and
+   **rate per kg** (value auto-calculated), weighbridge gross/tare/net, photos of bill and
+   kanta slip.
+3. IQC lot: **exactly one IQC per invoice** (confirmed). IQC segregates, weighs each pile,
    records the material type of each pile (including iron, plastic/rubber, dust/dirt).
    Submitting the lot adds the usable piles to stock.
-4. Inward QC report: billed vs weighbridge vs sorted, usable %, shareable PDF.
+4. IQC report: billed vs weighbridge vs sorted, usable %, shareable PDF.
+   **Real cost per usable kg** = invoice value ÷ usable kg (Plant Head/Owner only).
 5. Stock dashboard: per material type — opening, received, used, current, days of cover.
    "Awaiting QC" list (invoices not yet sorted).
 6. Material ledger: every kg in and out per material type, in time order, with running balance.
-7. Furnace consumption in v1: a daily "issued to furnace" slip in this app **[ASSUMED —
-   see Q1]**.
+7. Issue to furnace (RM Supervisor): furnace + **heat number** + material type lines with kg
+   (confirmed). Time taken from the phone automatically.
 8. Monthly physical stock count → adjustment lines (Plant Head proposes, Owner approves).
 9. Supplier quality flags (Plant Head/Owner only).
 
 **Not in v1 (Stage 2)**
-- Automatic deduction from Furnace app charge lines.
+- Automatic deduction from Furnace app charge lines (replaces the issue slip).
+- Ingots produced by the furnaces and returns (runners, rejected ingots) come back into this
+  app's stock (confirmed direction — full material stock lives here).
 - Lot rate feeding Furnace costing (`furnace.rate_master.source_ref_id` is already reserved).
-- Purchase orders, supplier payments, GST/accounts. This app is about kilograms, not money
-  **[ASSUMED]**.
+- Purchase orders, supplier payments, GST/accounts. Rates are captured for cost analysis
+  only, not for accounting **[ASSUMED]**.
 
 ## 3. Roles
 
 | Role | Device | Does |
 |---|---|---|
-| Gate / Store person | Phone | Creates inward invoices, attaches photos |
-| Inward QC | Phone | Weighs and sorts lots, submits QC report |
-| Plant Head | Desktop | Opening stock (maker), issue-to-furnace slips, stock counts (maker), sees flags |
+| RM Supervisor | Phone | Inward invoices (incl. rate), photos, issue-to-furnace slips |
+| IQC (Inward QC) | Phone | Weighs and sorts lots, submits IQC report |
+| Plant Head | Desktop | Opening stock (maker), stock counts (maker), new material types (maker), sees flags and cost |
 | Owner | Desktop | Approves opening stock and adjustments (checker), sets flag limits, sees everything |
 
-Whether these are new people or the same Supervisor/QA logins from the Furnace app is
-Q3. Logins are shared across apps either way (`common.users`).
+Existing staff (confirmed). The RM Supervisor is a **different person from the Furnace
+Supervisor**, so the RM app needs its own role(s); a login can hold roles in both apps
+(`common.users`).
 
 ## 4. Screens
 
 | # | Screen | Who | Prototype board |
 |---|---|---|---|
 | 1 | Overview / how it runs | — | 1 |
-| 2 | Inward invoice entry | Gate | 2 |
-| 3 | QC lot — weigh & segregate | Inward QC | 3 |
-| 4 | QC report (billed vs received) | Inward QC, Plant Head, Owner | 4 |
-| 5 | Stock dashboard | Plant Head, Owner | 5 |
-| 6 | Material ledger | Plant Head, Owner | 6 |
-| 7 | Opening stock (one-time) | Plant Head → Owner | 7 |
-| 8 | Issue to furnace (daily slip) | Plant Head / Supervisor | not drawn yet |
+| 2 | Inward invoice entry | RM Supervisor | 2 |
+| 3 | IQC lot — weigh & sort | IQC | 3 |
+| 4 | IQC report (billed vs received) | IQC, Plant Head, Owner | 4 |
+| 5 | Stock dashboard (+ cost per usable kg) | Plant Head, Owner | 6 |
+| 6 | Material ledger | Plant Head, Owner | 7 |
+| 7 | Opening stock (one-time) | Plant Head → Owner | 8 |
+| 8 | Issue to furnace (with heat no.) | RM Supervisor | 5 |
 | 9 | Physical stock count | Plant Head → Owner | not drawn yet |
-| 10 | Masters: suppliers, material types, "billed as" names | Plant Head → Owner | not drawn yet |
+| 10 | Masters: parties, material types | Plant Head → Owner | not drawn yet |
 
 ## 5. Key rules (same spirit as the Furnace app)
 
@@ -91,36 +101,43 @@ Q3. Logins are shared across apps either way (`common.users`).
 6. **Offline-first** on phones, bilingual English + हिन्दी, readable in light and dark mode,
    PDF + Excel export on report screens. Same login and look as the Furnace app.
 
-## 6. Two kinds of "material name"
+## 6. Three names on every kilogram (confirmed by owner)
 
-- **Billed as** — what is written on the supplier's bill ("Aluminium scrap — mixed").
-  Free-ish list, grows with suppliers.
-- **Material type** — what QC actually finds and what the furnace uses ("Cast scrap",
-  "Utensil scrap", "Sections", "Ingot", "Silicon", "Copper", "Flux", "Iron"). A short,
-  controlled list. **This must be the same list the Furnace app charges with**
-  (`furnace.materials`), otherwise Stage 2 cannot deduct automatically.
+1. **Material from** — the party / supplier on the invoice, entered at stock inward.
+2. **Billing type** — what the bill says. Fixed list of two: **Aluminium Scrap**,
+   **Aluminium Ingot**.
+3. **Material received (IQC)** — what IQC actually finds. Starting list:
+   Aluminium Tense, Compressor Scrap, Bike Wheel Scrap, Car Wheel Scrap, Correction Ingots,
+   Mix Metal, High Zinc Material, Choora Material. **New types can be added later**
+   (Plant Head proposes, Owner approves — no code change).
 
-Each material type is also tagged: *goes to furnace* / *held for sale* (iron) /
-*waste* (plastic, dust — recorded for the QC report but not kept in stock).
+Stock is held and shown by #3, grouped under #2. Each IQC material type is also tagged:
+*goes to furnace* / *held for sale* (iron) / *waste* (plastic, dust — recorded on the IQC
+report but not kept in stock).
+
+**This must be the same list the Furnace app charges with** (`furnace.materials` today has
+only 3 test rows: ALIN, SCRAP, SI). Before Stage 2 the two lists are merged into one shared
+master.
 
 ## 7. Data model (sketch — schema `material`)
 
 ```
 material.suppliers(id, name, active, ...)
-material.billed_as_names(id, name, active)
-material.material_types(code, name, category: furnace|sale|waste, active)
+material.billing_types(code, name)          -- AL_SCRAP | AL_INGOT
+material.material_types(code, name, billing_type, category: furnace|sale|waste, active)
    -- shares codes with furnace.materials (see Q2)
 
 material.opening_stock(id, material_code, kg, how_counted, location, status, maker, checker)
 material.inward_invoices(id, supplier_id, invoice_no, invoice_date, vehicle_no,
    gross_kg, tare_kg, net_kg, photos, created_by, created_at, idempotency_key)
-material.invoice_billed_lines(id, invoice_id, billed_as_id, kg, rate_per_kg NULL)
-material.qc_lots(id, invoice_id, lot_no, submitted_by, submitted_at, idempotency_key)
+material.invoice_billed_lines(id, invoice_id, billing_type, kg, rate_per_kg, value)
+material.qc_lots(id, invoice_id UNIQUE, lot_no,   -- one IQC per invoice
+   submitted_by, submitted_at, idempotency_key)
 material.qc_lot_piles(id, lot_id, material_code, kg)
 material.stock_movements(id, material_code, kg_signed, source_type, source_id,
    recorded_by, recorded_at)
-   -- source_type: opening | qc_lot | furnace_issue | furnace_charge (Stage 2) |
-   --    count_adjustment | correction
+   -- source_type: opening | qc_lot | furnace_issue (heat_no) | furnace_charge (Stage 2) |
+   --    furnace_output / return (Stage 2) | count_adjustment | correction
    -- the ledger IS this table; current stock = SUM(kg_signed) per material.
    -- insert-only. No update, no delete.
 material.furnace_issue_slips(...), material.stock_counts(...)
@@ -140,21 +157,27 @@ material.furnace_issue_slips(...), material.stock_counts(...)
 - Owner can answer "how much cast scrap do we have, and how many days will it last?" in
   one screen.
 
-## 10. Open questions for the owner
+## 10. Open questions for the owner (round 2)
 
-1. **Furnace usage in v1:** a daily "issued to furnace" slip in this app (my recommendation),
-   or connect to the Furnace app from day one?
-2. **Material types:** is the list in section 6 right? Must it match the Furnace app's
-   material list exactly?
-3. **People:** who is the Gate person and who is Inward QC — new logins, or existing
-   Supervisor/QA?
-4. **Lots:** always one QC lot per invoice, or can one truck/invoice be split into several
-   lots (or one lot cover two invoices)?
-5. **Rates:** capture rate per kg on the invoice now (useful for real cost per usable kg), or
-   kilograms only in v1?
-6. **Weighbridge:** own kanta at the gate, or outside kanta slip?
-7. **Iron and waste:** keep iron as stock "held for sale"? Track sale of iron/dross here or
-   elsewhere?
-8. **Other inward material:** do returns from your own process (runners, rejected ingots)
-   come back into raw-material stock, or stay in the Furnace app?
-9. **Flag limits:** what impurity % per supplier should raise a flag?
+1. **Rates on the phone:** the RM Supervisor types the rate from the bill, so they see it.
+   Is that fine, with the cost-per-usable-kg analysis shown only to Plant Head/Owner?
+2. **Iron, plastic, dust:** keep recording them on the IQC report (iron as stock "held for
+   sale", the rest as waste)? Is iron sale recorded in this app?
+3. **Alloying additions** (silicon, copper, magnesium, flux, degasser): do they come in
+   through this app too, as a third billing type? "Full stock of material" suggests yes.
+4. **Who does IQC** — which existing person, and do they also do Furnace QA?
+5. **Weighbridge:** own kanta at the gate, or outside kanta slip?
+6. **Flag limits:** what impurity % per party should raise a flag?
+7. **Mix Metal and High Zinc** — are these "usable aluminium" in the usable % and cost per
+   usable kg, or counted separately as lower-grade?
+
+## 11. Decisions log
+
+| # | Question | Owner's answer (09 Dec 2026) |
+|---|---|---|
+| 1 | Furnace usage in v1 | Issue slip in this app, **with heat number** |
+| 2 | Material types | Material from → Billing type (Al Scrap / Al Ingot) → IQC material type; list above, more added later |
+| 3 | People | Existing staff; RM Supervisor separate from Furnace Supervisor |
+| 4 | Lots | One invoice = one IQC |
+| 5 | Rates | Yes, capture rate per kg |
+| 6 | Returns & furnace ingots | Come into this app in future — full material stock managed here |
