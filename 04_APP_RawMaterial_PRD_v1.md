@@ -215,3 +215,4 @@ None blocking. Still to collect before go-live (data, not design):
 | 13 | Who does IQC | Different staff (not Furnace QA) |
 | 14 | Flag limits | A tab to set limits; flags highlighted on the material |
 | 15 | Leave cover | RM Supervisor and Store person can make each other's entries |
+| 16 | Where to build | Inside the existing Furnace setup (same code, website, database project, login) — but **no data connection** between the two apps at this stage. See `04a_RawMaterial_DevPlan.md`. |
