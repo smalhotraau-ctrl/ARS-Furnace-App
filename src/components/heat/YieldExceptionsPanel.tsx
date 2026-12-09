@@ -4,18 +4,21 @@ import type { HeatOutputFlag } from '../../types/output'
 import { YIELD_METRIC_LABELS } from '../../types/output'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
+import { OpenHint } from '../ui/OpenHint'
 
 interface YieldExceptionsPanelProps {
   flags: HeatOutputFlag[]
   heats: Heat[]
   onAcknowledge: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   variant?: 'default' | 'hero'
+  /** When given (dashboard), tapping a flag opens that heat's output. */
+  onOpen?: (flag: HeatOutputFlag) => void
 }
 
 // Visible exclusively to Plant Head / Owner — Supervisor and QA never see this panel, per
 // 03f §4 / 03b. Global across every heat, not scoped to the currently selected one, so an
 // open/unacknowledged count is impossible to miss.
-export function YieldExceptionsPanel({ flags, heats, onAcknowledge, variant = 'default' }: YieldExceptionsPanelProps) {
+export function YieldExceptionsPanel({ flags, heats, onAcknowledge, variant = 'default', onOpen }: YieldExceptionsPanelProps) {
   const { t } = useLanguage()
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -65,7 +68,12 @@ export function YieldExceptionsPanel({ flags, heats, onAcknowledge, variant = 'd
         <ul className="space-y-3">
           {flags.map((flag) => (
             <li key={flag.id} className="rounded-xl border border-amber-500/50 bg-amber-950/50 p-4">
-              <div className="flex items-start justify-between gap-3">
+              <button
+                type="button"
+                disabled={!onOpen}
+                onClick={() => onOpen?.(flag)}
+                className="group flex w-full items-start justify-between gap-3 text-left text-amber-200 disabled:cursor-default"
+              >
                 <div>
                   <p className="font-bold text-amber-100">{heatNoFor(flag.heat_id)}</p>
                   <p className="text-sm text-amber-200">
@@ -75,7 +83,8 @@ export function YieldExceptionsPanel({ flags, heats, onAcknowledge, variant = 'd
                     {t('Expected', 'अनुमानित')} {flag.expected_min_pct.toFixed(1)}–{flag.expected_max_pct.toFixed(1)}%
                   </p>
                 </div>
-              </div>
+                {onOpen && <OpenHint />}
+              </button>
 
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <input
