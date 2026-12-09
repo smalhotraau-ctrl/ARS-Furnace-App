@@ -1,4 +1,4 @@
--- Migration 39: Raw Material app — Phase 0 foundation
+-- Migration 40: Raw Material app — Phase 0 foundation
 --
 -- Plain-language summary (for the owner):
 --   1. Three new login roles are allowed: RM Supervisor, Store person, IQC.
@@ -20,7 +20,7 @@
 --
 -- Safe to run more than once.
 --
--- Apply after: 38_user_pin_reset_log.sql
+-- Apply after: 39_costing_premium_and_owner_ack.sql (numbered after it; independent of it)
 
 -- ---------------------------------------------------------------------------
 -- 1. New roles on common.users

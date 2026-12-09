@@ -52,7 +52,7 @@ screens unchanged:
 
 Each phase is a small, separate change: built, checked in light and dark mode,
 `npm run build` passing, then shown to the owner before going live. Each database change is
-a new numbered migration (`database/39_…` onward), run only after the owner says yes.
+a new numbered migration (`database/40_…` onward), run only after the owner says yes.
 
 | Phase | What gets built | Who can use it after this phase | Database change |
 |---|---|---|---|

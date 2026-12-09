@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabaseClient'
 
-// Raw Material lists (database schema "material", migration 39).
+// Raw Material lists (database schema "material", migration 40).
 // This file reads only material.* tables — never furnace.* (no data link between the apps).
 const material = () => supabase.schema('material')
 
@@ -69,7 +69,7 @@ export async function fetchParties(): Promise<Party[]> {
 }
 
 // ---------------------------------------------------------------------------
-// List changes (migration 40): Plant Head proposes, Owner approves. Owner's own changes are
+// List changes (migration 41): Plant Head proposes, Owner approves. Owner's own changes are
 // applied at once. All changes go through database functions, never direct table writes.
 // ---------------------------------------------------------------------------
 

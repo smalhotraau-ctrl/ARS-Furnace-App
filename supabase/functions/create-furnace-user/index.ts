@@ -18,7 +18,7 @@ const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Furnace roles plus the three Raw Material roles (migration 39).
+// Furnace roles plus the three Raw Material roles (migration 40).
 const ROLES = new Set(['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_supervisor', 'rm_store', 'rm_iqc'])
 
 function json(body: unknown, status = 200): Response {

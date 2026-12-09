@@ -1,4 +1,4 @@
--- Migration 40: Raw Material app — Phase 1: approvals for the lists
+-- Migration 41: Raw Material app — Phase 1: approvals for the lists
 --
 -- Plain-language summary (for the owner):
 --   * Changes to the Raw Material lists (parties and material types) now go through one
@@ -14,7 +14,7 @@
 --
 -- Safe to run more than once.
 --
--- Apply after: 39_raw_material_foundation.sql
+-- Apply after: 40_raw_material_foundation.sql
 
 -- ---------------------------------------------------------------------------
 -- 1. The change request log
@@ -61,7 +61,7 @@ GRANT SELECT ON material.list_change_requests TO authenticated;
 GRANT ALL ON material.list_change_requests TO service_role;
 
 -- ---------------------------------------------------------------------------
--- 2. The lists can no longer be written directly (migration 39 let Owner write them)
+-- 2. The lists can no longer be written directly (migration 40 let Owner write them)
 -- ---------------------------------------------------------------------------
 
 DROP POLICY IF EXISTS material_types_insert_owner ON material.material_types;
