@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { BilingualText } from '../components/ui/BilingualText'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { HeatClosedBanner } from '../components/heat/HeatClosedBanner'
@@ -29,6 +30,7 @@ import type { HeatOutput, HeatOutputFlag, MaterialYieldStandardRow } from '../ty
 
 export function OutputPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -39,6 +41,17 @@ export function OutputPage() {
   const [yieldStandards, setYieldStandards] = useState<MaterialYieldStandardRow[]>([])
   const [openFlags, setOpenFlags] = useState<HeatOutputFlag[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Opened from a dashboard item: select that heat.
+  useEffect(() => {
+    if (loading || !navTarget) return
+    const heat = navTarget.heatId ? heats.find((h) => h.id === navTarget.heatId) : undefined
+    if (heat) {
+      setSelectedHeat(heat)
+      scrollToId('output-detail')
+    }
+    clearNavTarget()
+  }, [loading, navTarget, heats, clearNavTarget])
   const [savedVisible, setSavedVisible] = useState(false)
   const [pendingUploads, setPendingUploads] = useState(getOutputPendingCount())
 
@@ -153,6 +166,7 @@ export function OutputPage() {
 
       {selectedHeat && (
         <>
+          <div id="output-detail" className="scroll-mt-24" />
           <HeatDetailHeader heat={selectedHeat} />
 
           {selectedHeat.status === 'Closed' && heatOutput ? (

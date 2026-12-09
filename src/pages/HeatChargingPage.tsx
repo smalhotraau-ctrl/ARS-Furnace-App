@@ -16,6 +16,7 @@ import { TempReadingsList } from '../components/heat/TempReadingsList'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { BilingualText } from '../components/ui/BilingualText'
 import { useLanguage } from '../context/LanguageContext'
+import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { fetchGradeCodes } from '../lib/batchPlanService'
 import { getCachedBatchPlans } from '../lib/batchPlanOfflineStore'
 import {
@@ -64,6 +65,7 @@ import { isActiveHeat } from '../types/heat'
 // cycle/temps), Plant Head/Owner view both.
 export function HeatChargingPage() {
   const { t } = useLanguage()
+  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -264,6 +266,19 @@ export function HeatChargingPage() {
     }
   }, [singleActiveHeat, selectedHeat?.id])
 
+  // Opened from a dashboard item: select that heat (from history if it is closed).
+  useEffect(() => {
+    if (loading || !navTarget) return
+    const heat = navTarget.heatId ? heats.find((h) => h.id === navTarget.heatId) : undefined
+    if (heat) {
+      if (!isActiveHeat(heat.status)) setShowHistory(true)
+      setSelectedHeat(heat)
+      if (navTarget.heatTab) setTab(navTarget.heatTab)
+      if (!navTarget.heatApprovals) scrollToId('heat-detail')
+    }
+    clearNavTarget()
+  }, [loading, navTarget, heats, clearNavTarget])
+
   if (!canViewCharging) return null
 
   function patchSelected(next: Heat) {
@@ -389,7 +404,7 @@ export function HeatChargingPage() {
         </div>
 
         {selectedHeat ? (
-          <div className="min-w-0 space-y-4">
+          <div id="heat-detail" className="min-w-0 scroll-mt-24 space-y-4">
             <HeatDetailHeader
               heat={selectedHeat}
               action={

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Dispatch, DispatchLine } from '../../types/dispatch'
 import { useLanguage } from '../../context/LanguageContext'
 import { NumericField, parseNumericField } from '../ui/NumericField'
@@ -9,6 +9,8 @@ interface DispatchListProps {
   heatNoById: Map<string, string>
   canEditShortage: boolean
   onUpdateShortage: (dispatch: Dispatch, shortageKg: number | null, reportedDate: string | null) => Promise<void>
+  /** Dispatch to show opened (e.g. from the dashboard). */
+  openId?: string | null
 }
 
 function fmt(n: number): string {
@@ -19,9 +21,19 @@ function todayIsoDate() {
   return new Date().toISOString().slice(0, 10)
 }
 
-export function DispatchList({ dispatches, linesByDispatchId, heatNoById, canEditShortage, onUpdateShortage }: DispatchListProps) {
+export function DispatchList({
+  dispatches,
+  linesByDispatchId,
+  heatNoById,
+  canEditShortage,
+  onUpdateShortage,
+  openId = null,
+}: DispatchListProps) {
   const { t } = useLanguage()
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(openId)
+  useEffect(() => {
+    if (openId) setExpandedId(openId)
+  }, [openId])
 
   if (dispatches.length === 0) {
     return (
@@ -37,7 +49,7 @@ export function DispatchList({ dispatches, linesByDispatchId, heatNoById, canEdi
         const lines = linesByDispatchId.get(dispatch.id) ?? []
         const expanded = expandedId === dispatch.id
         return (
-          <li key={dispatch.id} className="rounded-2xl border border-emerald-600/30 bg-emerald-950/10 overflow-hidden">
+          <li key={dispatch.id} id={`dispatch-${dispatch.id}`} className="scroll-mt-24 rounded-2xl border border-emerald-600/30 bg-emerald-950/10 overflow-hidden">
             <button
               type="button"
               onClick={() => setExpandedId(expanded ? null : dispatch.id)}
