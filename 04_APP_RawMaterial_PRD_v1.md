@@ -5,8 +5,9 @@
 > owner before any code, database or deployment work. Open questions are in section 10 —
 > anything marked **[ASSUMED]** is a guess that needs a yes/no from the owner.
 >
-> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 10 screens).
-> **Rounds 1 and 2 (09 Dec 2026):** owner answered 11 questions — see section 11.
+> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 11 screens).
+> **Rounds 1–3 (09 Dec 2026):** owner answered 15 questions — see section 11. Design is
+> ready for a development plan.
 > All numbers in the prototype are sample figures that add up correctly.
 
 ---
@@ -50,14 +51,21 @@ Current stock (per material type) =
 6. Material ledger: every kg in and out per material type, in time order, with running balance.
 6a. **Consumables** (third billing type): silicon, copper, magnesium, flux, degasser.
    Managed by a **separate Store person**: inward with party, invoice, items, kg, rate.
-   No IQC sorting **[ASSUMED]** — counted/weighed by the store and straight into stock.
+   No IQC sorting (confirmed) — counted/weighed by the store and straight into stock.
    Store person also issues consumables to a heat number.
 6b. **By-products** (iron, plastic & rubber, dust & dirt) found by IQC are all kept in stock
    and leave only through a **sale** (buyer, kg, rate, value) or **disposal** entry.
 7. Issue to furnace (RM Supervisor): furnace + **heat number** + material type lines with kg
    (confirmed). Time taken from the phone automatically.
 8. Monthly physical stock count → adjustment lines (Plant Head proposes, Owner approves).
-9. Supplier quality flags (Plant Head/Owner only).
+9. **Flag limits tab** (Owner sets, Plant Head views). Limits per party (with party-specific
+   overrides) and per material type:
+   - non-aluminium % of billed kg; weighbridge net vs billed kg; IQC sorted vs weighbridge;
+     real cost per usable kg above bill rate;
+   - minimum days of cover per material type (or per billing type as a default);
+   - stock below zero (always).
+   Crossed limits are **highlighted on the material row** in the stock dashboard and listed
+   under Flags (Plant Head/Owner only). Every limit change is logged with who and when.
 
 **Not in v1 (Stage 2)**
 - Automatic deduction from Furnace app charge lines (replaces the issue slip).
@@ -77,9 +85,14 @@ Current stock (per material type) =
 | Plant Head | Desktop | Opening stock (maker), stock counts (maker), new material types (maker), sees flags and cost |
 | Owner | Desktop | Approves opening stock and adjustments (checker), sets flag limits, sees everything |
 
-Existing staff (confirmed). The RM Supervisor is a **different person from the Furnace
-Supervisor**, so the RM app needs its own role(s); a login can hold roles in both apps
-(`common.users`).
+Existing staff (confirmed). RM Supervisor, Store person and IQC are **different people
+from the Furnace Supervisor and Furnace QA**, so the RM app needs its own roles; a login can
+hold roles in both apps (`common.users`).
+
+**RM Supervisor and Store person can make each other's entries** (leave cover, confirmed):
+both roles get the same entry screens — inward invoice, consumables inward, issue to
+furnace, by-product out. Every record stores *who* entered it, so the ledger still shows
+the actual person.
 
 ## 4. Screens
 
@@ -97,6 +110,7 @@ Supervisor**, so the RM app needs its own role(s); a login can hold roles in bot
 | 8c | By-product sale / disposal | RM Supervisor | 5c |
 | 9 | Physical stock count | Plant Head → Owner | not drawn yet |
 | 10 | Masters: parties, material types | Plant Head → Owner | not drawn yet |
+| 11 | Flag limits | Owner (Plant Head views) | 9 |
 
 ## 5. Key rules (same spirit as the Furnace app)
 
@@ -155,6 +169,8 @@ material.stock_movements(id, material_code, kg_signed, source_type, source_id,
    --    furnace_output / return (Stage 2) | count_adjustment | correction
    -- the ledger IS this table; current stock = SUM(kg_signed) per material.
    -- insert-only. No update, no delete.
+material.flag_limits(id, check_type, scope: all|party|material|billing_type, scope_id NULL,
+   limit_value, set_by, set_at)   -- insert-only; latest row per check+scope is live
 material.furnace_issue_slips(...), material.byproduct_out(id, material_code, kind: sale|disposal,
    buyer NULL, kg, rate NULL, value NULL, ...), material.stock_counts(...)
 ```
@@ -173,14 +189,12 @@ material.furnace_issue_slips(...), material.byproduct_out(id, material_code, kin
 - Owner can answer "how much cast scrap do we have, and how many days will it last?" in
   one screen.
 
-## 10. Open questions for the owner (round 3)
+## 10. Open questions
 
-1. **Consumables and IQC:** do consumables skip IQC (store counts and stocks them directly),
-   or does IQC check them too?
-2. **Who does IQC:** which existing person, and do they also do Furnace QA?
-3. **Flag limits:** what impurity % per party should raise a flag?
-4. **Store person and RM Supervisor:** can either one do the other's entries when one is on
-   leave, or strictly separate?
+None blocking. Still to collect before go-live (data, not design):
+- Real party (supplier) list, and the real starting flag limits.
+- Names of the people for RM Supervisor, Store person and IQC logins.
+- Opening stock count on go-live day.
 
 ## 11. Decisions log
 
@@ -197,3 +211,7 @@ material.furnace_issue_slips(...), material.byproduct_out(id, material_code, kin
 | 9 | Alloying materials | Yes — third billing type "Consumables", separate Store person |
 | 10 | Iron, plastic, dust | Record all; iron (and others) sold/disposed through this app |
 | 11 | Weighbridge | Both own kanta and outside kanta slip |
+| 12 | Consumables and IQC | Correct — no IQC; store counts and stocks directly |
+| 13 | Who does IQC | Different staff (not Furnace QA) |
+| 14 | Flag limits | A tab to set limits; flags highlighted on the material |
+| 15 | Leave cover | RM Supervisor and Store person can make each other's entries |
