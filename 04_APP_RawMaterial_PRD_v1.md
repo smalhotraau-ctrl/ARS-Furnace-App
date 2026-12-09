@@ -5,8 +5,8 @@
 > owner before any code, database or deployment work. Open questions are in section 10 —
 > anything marked **[ASSUMED]** is a guess that needs a yes/no from the owner.
 >
-> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 8 screens).
-> **Round 2 (09 Dec 2026):** owner answered the first 6 questions — see section 11.
+> Visual prototype: "ARS Raw Material App — Prototype v1" (claude.ai design canvas, 10 screens).
+> **Rounds 1 and 2 (09 Dec 2026):** owner answered 11 questions — see section 11.
 > All numbers in the prototype are sample figures that add up correctly.
 
 ---
@@ -27,6 +27,7 @@ Current stock (per material type) =
     Opening stock
   + QC-accepted receipts
   − Issued to furnace (with heat number)
+  − Sold / disposed (iron, plastic, dust)
   ± Owner-approved stock-count adjustments
 ```
 
@@ -37,7 +38,8 @@ Current stock (per material type) =
 2. Inward invoice at the gate (RM Supervisor): material from (party), invoice no./date,
    vehicle, billing type line(s) — Aluminium Scrap or Aluminium Ingot — with kg and
    **rate per kg** (value auto-calculated), weighbridge gross/tare/net, photos of bill and
-   kanta slip.
+   kanta slip. Weighbridge can be **our own kanta or an outside kanta** (slip no. recorded) —
+   both happen.
 3. IQC lot: **exactly one IQC per invoice** (confirmed). IQC segregates, weighs each pile,
    records the material type of each pile (including iron, plastic/rubber, dust/dirt).
    Submitting the lot adds the usable piles to stock.
@@ -46,6 +48,12 @@ Current stock (per material type) =
 5. Stock dashboard: per material type — opening, received, used, current, days of cover.
    "Awaiting QC" list (invoices not yet sorted).
 6. Material ledger: every kg in and out per material type, in time order, with running balance.
+5a. **Consumables** (third billing type): silicon, copper, magnesium, flux, degasser.
+   Managed by a **separate Store person**: inward with party, invoice, items, kg, rate.
+   No IQC sorting **[ASSUMED]** — counted/weighed by the store and straight into stock.
+   Store person also issues consumables to a heat number.
+5b. **By-products** (iron, plastic & rubber, dust & dirt) found by IQC are all kept in stock
+   and leave only through a **sale** (buyer, kg, rate, value) or **disposal** entry.
 7. Issue to furnace (RM Supervisor): furnace + **heat number** + material type lines with kg
    (confirmed). Time taken from the phone automatically.
 8. Monthly physical stock count → adjustment lines (Plant Head proposes, Owner approves).
@@ -64,6 +72,7 @@ Current stock (per material type) =
 | Role | Device | Does |
 |---|---|---|
 | RM Supervisor | Phone | Inward invoices (incl. rate), photos, issue-to-furnace slips |
+| Store person | Phone | Consumables inward and issue to heat |
 | IQC (Inward QC) | Phone | Weighs and sorts lots, submits IQC report |
 | Plant Head | Desktop | Opening stock (maker), stock counts (maker), new material types (maker), sees flags and cost |
 | Owner | Desktop | Approves opening stock and adjustments (checker), sets flag limits, sees everything |
@@ -84,6 +93,8 @@ Supervisor**, so the RM app needs its own role(s); a login can hold roles in bot
 | 6 | Material ledger | Plant Head, Owner | 7 |
 | 7 | Opening stock (one-time) | Plant Head → Owner | 8 |
 | 8 | Issue to furnace (with heat no.) | RM Supervisor | 5 |
+| 8b | Consumables inward | Store person | 5b |
+| 8c | By-product sale / disposal | RM Supervisor | 5c |
 | 9 | Physical stock count | Plant Head → Owner | not drawn yet |
 | 10 | Masters: parties, material types | Plant Head → Owner | not drawn yet |
 
@@ -104,16 +115,18 @@ Supervisor**, so the RM app needs its own role(s); a login can hold roles in bot
 ## 6. Three names on every kilogram (confirmed by owner)
 
 1. **Material from** — the party / supplier on the invoice, entered at stock inward.
-2. **Billing type** — what the bill says. Fixed list of two: **Aluminium Scrap**,
-   **Aluminium Ingot**.
+2. **Billing type** — what the bill says. Fixed list of three: **Aluminium Scrap**,
+   **Aluminium Ingot**, **Consumables**.
 3. **Material received (IQC)** — what IQC actually finds. Starting list:
    Aluminium Tense, Compressor Scrap, Bike Wheel Scrap, Car Wheel Scrap, Correction Ingots,
    Mix Metal, High Zinc Material, Choora Material. **New types can be added later**
    (Plant Head proposes, Owner approves — no code change).
 
-Stock is held and shown by #3, grouped under #2. Each IQC material type is also tagged:
-*goes to furnace* / *held for sale* (iron) / *waste* (plastic, dust — recorded on the IQC
-report but not kept in stock).
+Stock is held and shown by #3, grouped under #2. Each material type is also tagged:
+*goes to furnace* / *by-product* (iron, plastic & rubber, dust & dirt — all kept in stock
+until sold or disposed), and has a **"counts as usable" switch**. For now **every aluminium
+type counts as usable** (owner decision); Owner can switch a type off later, which changes
+usable % and cost per usable kg from then on.
 
 **This must be the same list the Furnace app charges with** (`furnace.materials` today has
 only 3 test rows: ALIN, SCRAP, SI). Before Stage 2 the two lists are merged into one shared
@@ -123,8 +136,9 @@ master.
 
 ```
 material.suppliers(id, name, active, ...)
-material.billing_types(code, name)          -- AL_SCRAP | AL_INGOT
-material.material_types(code, name, billing_type, category: furnace|sale|waste, active)
+material.billing_types(code, name)          -- AL_SCRAP | AL_INGOT | CONSUMABLES
+material.material_types(code, name, billing_type, category: furnace|by_product,
+   counts_as_usable boolean default true, active)
    -- shares codes with furnace.materials (see Q2)
 
 material.opening_stock(id, material_code, kg, how_counted, location, status, maker, checker)
@@ -137,10 +151,12 @@ material.qc_lot_piles(id, lot_id, material_code, kg)
 material.stock_movements(id, material_code, kg_signed, source_type, source_id,
    recorded_by, recorded_at)
    -- source_type: opening | qc_lot | furnace_issue (heat_no) | furnace_charge (Stage 2) |
+   --    byproduct_sale | byproduct_disposal | consumable_inward |
    --    furnace_output / return (Stage 2) | count_adjustment | correction
    -- the ledger IS this table; current stock = SUM(kg_signed) per material.
    -- insert-only. No update, no delete.
-material.furnace_issue_slips(...), material.stock_counts(...)
+material.furnace_issue_slips(...), material.byproduct_out(id, material_code, kind: sale|disposal,
+   buyer NULL, kg, rate NULL, value NULL, ...), material.stock_counts(...)
 ```
 
 ## 8. Stage 2 integration (no work now)
@@ -157,19 +173,14 @@ material.furnace_issue_slips(...), material.stock_counts(...)
 - Owner can answer "how much cast scrap do we have, and how many days will it last?" in
   one screen.
 
-## 10. Open questions for the owner (round 2)
+## 10. Open questions for the owner (round 3)
 
-1. **Rates on the phone:** the RM Supervisor types the rate from the bill, so they see it.
-   Is that fine, with the cost-per-usable-kg analysis shown only to Plant Head/Owner?
-2. **Iron, plastic, dust:** keep recording them on the IQC report (iron as stock "held for
-   sale", the rest as waste)? Is iron sale recorded in this app?
-3. **Alloying additions** (silicon, copper, magnesium, flux, degasser): do they come in
-   through this app too, as a third billing type? "Full stock of material" suggests yes.
-4. **Who does IQC** — which existing person, and do they also do Furnace QA?
-5. **Weighbridge:** own kanta at the gate, or outside kanta slip?
-6. **Flag limits:** what impurity % per party should raise a flag?
-7. **Mix Metal and High Zinc** — are these "usable aluminium" in the usable % and cost per
-   usable kg, or counted separately as lower-grade?
+1. **Consumables and IQC:** do consumables skip IQC (store counts and stocks them directly),
+   or does IQC check them too?
+2. **Who does IQC:** which existing person, and do they also do Furnace QA?
+3. **Flag limits:** what impurity % per party should raise a flag?
+4. **Store person and RM Supervisor:** can either one do the other's entries when one is on
+   leave, or strictly separate?
 
 ## 11. Decisions log
 
@@ -181,3 +192,8 @@ material.furnace_issue_slips(...), material.stock_counts(...)
 | 4 | Lots | One invoice = one IQC |
 | 5 | Rates | Yes, capture rate per kg |
 | 6 | Returns & furnace ingots | Come into this app in future — full material stock managed here |
+| 7 | Rates on the phone | Fine; cost-per-usable-kg analysis Plant Head/Owner only |
+| 8 | Mix Metal, High Zinc | All aluminium types count as usable for now; option to change later |
+| 9 | Alloying materials | Yes — third billing type "Consumables", separate Store person |
+| 10 | Iron, plastic, dust | Record all; iron (and others) sold/disposed through this app |
+| 11 | Weighbridge | Both own kanta and outside kanta slip |
