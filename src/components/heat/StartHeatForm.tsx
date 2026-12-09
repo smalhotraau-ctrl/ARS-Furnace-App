@@ -3,12 +3,14 @@ import type { BatchPlan } from '../../types/batchPlan'
 import type { FurnaceOption } from '../../types/batchPlan'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
-import { NumericField, parseNumericField } from '../ui/NumericField'
+import { Chip } from './NumberPadSheet'
 
 interface StartHeatFormProps {
   furnaces: FurnaceOption[]
   batchPlans: BatchPlan[]
   gradeCodes: string[]
+  // furnace code → heat no of the heat still running on it (only one active heat per furnace)
+  busyFurnaces: Map<string, string>
   disabled?: boolean
   onStart: (values: {
     furnace_code: string
@@ -20,21 +22,19 @@ interface StartHeatFormProps {
   }) => Promise<{ error?: string }>
 }
 
-export function StartHeatForm({ furnaces, batchPlans, gradeCodes, disabled = false, onStart }: StartHeatFormProps) {
+export function StartHeatForm({ furnaces, batchPlans, gradeCodes, busyFurnaces, disabled = false, onStart }: StartHeatFormProps) {
   const { t } = useLanguage()
   const [furnaceCode, setFurnaceCode] = useState('')
   const [batchPlanId, setBatchPlanId] = useState('')
   const [gradeCode, setGradeCode] = useState('')
   const [customer, setCustomer] = useState('')
-  const [fuelReading, setFuelReading] = useState('')
+  const [showCustomer, setShowCustomer] = useState(false)
   const [showEmergency, setShowEmergency] = useState(false)
   const [emergencyAck, setEmergencyAck] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const filteredPlans = batchPlans.filter((p) => gradeCode && p.grade_code === gradeCode)
-  const selectedPlan = batchPlans.find((p) => p.id === batchPlanId)
-  const batchPlanDisabled = disabled || !gradeCode
 
   function handlePlanChange(planId: string) {
     setBatchPlanId(planId)
@@ -65,7 +65,7 @@ export function StartHeatForm({ furnaces, batchPlans, gradeCodes, disabled = fal
       grade_code: gradeCode,
       batch_plan_id: batchPlanId || null,
       customer: customer.trim() || null,
-      fuel_reading: parseNumericField(fuelReading),
+      fuel_reading: null,
       emergency,
     })
     if (result.error) setError(result.error)
@@ -74,7 +74,7 @@ export function StartHeatForm({ furnaces, batchPlans, gradeCodes, disabled = fal
       setBatchPlanId('')
       setGradeCode('')
       setCustomer('')
-      setFuelReading('')
+      setShowCustomer(false)
       setShowEmergency(false)
       setEmergencyAck(false)
     }
@@ -95,95 +95,80 @@ export function StartHeatForm({ furnaces, batchPlans, gradeCodes, disabled = fal
         {t('Heat number is system-generated', 'हीट नंबर स्वचालित')}
       </p>
 
-      <label className="block space-y-2">
-        <BilingualText as="span" en="Furnace *" hi="फर्नेस" className="font-semibold" />
-        <select
-          value={furnaceCode}
-          disabled={disabled}
-          onChange={(e) => setFurnaceCode(e.target.value)}
-          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
-        >
-          <option value="">{t('Select', 'चुनें')}</option>
-          {furnaces.map((f) => (
-            <option key={f.code} value={f.code}>{f.code} — {f.name}</option>
+      <div className="space-y-2">
+        <BilingualText as="p" en="Furnace" hi="फर्नेस" className="font-semibold" />
+        <div className="grid grid-cols-3 gap-2">
+          {furnaces.map((f) => {
+            const busyWith = busyFurnaces.get(f.code)
+            const selected = furnaceCode === f.code
+            return (
+              <button
+                key={f.code}
+                type="button"
+                disabled={disabled || Boolean(busyWith)}
+                onClick={() => setFurnaceCode(f.code)}
+                className={`flex min-h-[72px] flex-col items-center justify-center rounded-2xl border-2 px-1 ${
+                  busyWith
+                    ? 'cursor-not-allowed border-slate-800 bg-slate-900 text-slate-500'
+                    : selected
+                      ? 'border-emerald-500 bg-emerald-500 text-on-accent'
+                      : 'border-slate-600 bg-slate-800 text-slate-100'
+                }`}
+              >
+                <span className="text-lg font-extrabold">{f.code}</span>
+                <span className="text-xs">{busyWith ? `${t('Busy', 'व्यस्त')} · ${busyWith}` : t('Free', 'खाली')}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <BilingualText as="p" en="Grade" hi="ग्रेड" className="font-semibold" />
+        <div className="flex flex-wrap gap-2">
+          {[...gradeCodes, ...(gradeCode && !gradeCodes.includes(gradeCode) ? [gradeCode] : [])].map((code) => (
+            <Chip key={code} selected={gradeCode === code} onClick={() => handleGradeChange(code)}>
+              {code}
+            </Chip>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
 
-      <label className="block space-y-2">
-        <BilingualText as="span" en="Grade *" hi="ग्रेड" className="font-semibold" />
-        <select
-          value={gradeCode}
-          disabled={disabled || Boolean(selectedPlan)}
-          onChange={(e) => handleGradeChange(e.target.value)}
-          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
-        >
-          <option value="">{t('Select', 'चुनें')}</option>
-          {gradeCodes.map((code) => (
-            <option key={code} value={code}>{code}</option>
-          ))}
-          {/* A plan-linked grade may not be in the active grade_specs list (e.g. superseded) —
-              keep it selectable/visible instead of silently resetting to blank. */}
-          {gradeCode && !gradeCodes.includes(gradeCode) && (
-            <option value={gradeCode}>{gradeCode}</option>
-          )}
-        </select>
-      </label>
+      {gradeCode && (
+        <div className="space-y-2">
+          <BilingualText as="p" en="Batch plan (optional)" hi="बैच योजना (वैकल्पिक)" className="font-semibold" />
+          <div className="flex flex-wrap gap-2">
+            <Chip selected={!batchPlanId} onClick={() => setBatchPlanId('')}>
+              {t('No plan', 'कोई योजना नहीं')}
+            </Chip>
+            {filteredPlans.map((p) => (
+              <Chip key={p.id} selected={batchPlanId === p.id} onClick={() => handlePlanChange(p.id)}>
+                {t('Plan', 'योजना')} · {new Date(p.plan_date).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
 
-      <label className="block space-y-2">
-        <BilingualText as="span" en="Batch plan (optional)" hi="बैच योजना (वैकल्पिक)" className="font-semibold" />
-        <select
-          value={batchPlanId}
-          disabled={batchPlanDisabled}
-          onChange={(e) => handlePlanChange(e.target.value)}
-          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {!gradeCode ? (
-            <option value="">{t('Select a grade first', 'पहले ग्रेड चुनें')}</option>
-          ) : (
-            <>
-              <option value="">{t('No plan', 'कोई योजना नहीं')}</option>
-              {filteredPlans.map((p) => (
-                <option key={p.id} value={p.id}>{p.grade_code} · {p.plan_date}</option>
-              ))}
-            </>
-          )}
-        </select>
-        {!gradeCode ? (
-          <BilingualText
-            as="p"
-            en="Choose a grade above to see matching batch plans."
-            hi="मेल खाती बैच योजनाएँ देखने के लिए ऊपर ग्रेड चुनें।"
-            className="text-sm text-slate-500"
+      {showCustomer ? (
+        <label className="block space-y-2">
+          <BilingualText as="span" en="Customer (optional)" hi="ग्राहक (वैकल्पिक)" className="font-semibold" />
+          <input
+            value={customer}
+            disabled={disabled}
+            onChange={(e) => setCustomer(e.target.value)}
+            className="w-full min-h-12 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
           />
-        ) : filteredPlans.length === 0 ? (
-          <BilingualText
-            as="p"
-            en="No batch plans for this grade."
-            hi="इस ग्रेड के लिए कोई बैच योजना नहीं।"
-            className="text-sm text-slate-500"
-          />
-        ) : null}
-      </label>
+        </label>
+      ) : (
+        <button type="button" onClick={() => setShowCustomer(true)} className="min-h-11 self-start text-left text-sm font-semibold text-sky-300">
+          + {t('Add customer (optional)', 'ग्राहक जोड़ें (वैकल्पिक)')}
+        </button>
+      )}
 
-      <label className="block space-y-2">
-        <BilingualText as="span" en="Customer" hi="ग्राहक" className="font-semibold" />
-        <input
-          value={customer}
-          disabled={disabled}
-          onChange={(e) => setCustomer(e.target.value)}
-          className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
-        />
-      </label>
-
-      <NumericField
-        id="fuel-reading"
-        labelEn="Fuel reading"
-        labelHi="ईंधन रीडिंग"
-        value={fuelReading}
-        onChange={setFuelReading}
-        disabled={disabled}
-      />
+      <p className="rounded-xl bg-slate-900/60 px-3 py-2 text-xs text-slate-400">
+        {t('Fuel used is entered when the heat finishes (Fuel button on the heat).', 'ईंधन हीट खत्म होने पर डालें (हीट पर ईंधन बटन)।')}
+      </p>
 
       {error && (
         <p className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-red-200">{error}</p>

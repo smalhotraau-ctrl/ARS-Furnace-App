@@ -20,6 +20,7 @@ import {
   getHeatQueue,
   getHeatSyncErrors,
   removeHeatQueueAction,
+  removeLocalChargeLine,
   repointHeatDependents,
   resolveHeatId,
   rowToCancelRequest,
@@ -32,7 +33,9 @@ import {
   setCachedCycleLog,
   setCachedHeats,
   setCachedTempReadings,
+  setHeatQueue,
   setHeatSyncErrors,
+  updateLocalChargeLine,
   updateLocalCycleEntry,
   updateLocalHeat,
   upsertLocalHeat,
@@ -488,6 +491,66 @@ export async function addChargeLine(
 
   if (navigator.onLine) void syncHeatQueue()
   return line
+}
+
+// ---------------------------------------------------------------------------
+// Charge-line corrections (migration 37): Supervisor while the heat is running, Plant Head /
+// Owner any time — the database enforces who. Work offline like every other floor entry.
+// ---------------------------------------------------------------------------
+
+function pendingChargeInsert(lineId: string) {
+  return getHeatQueue().find((a) => a.kind === 'charge_insert' && a.localId === lineId)
+}
+
+export function updateChargeLine(
+  user: AppUser,
+  line: ChargeLine,
+  patch: { material_code: string; net_kg: number },
+): ChargeLine {
+  const now = new Date().toISOString()
+  const queued = pendingChargeInsert(line.id)
+  if (queued && queued.kind === 'charge_insert') {
+    // Not uploaded yet: just correct the waiting entry, nothing extra to send.
+    setHeatQueue(
+      getHeatQueue().map((a) =>
+        a.queueId === queued.queueId && a.kind === 'charge_insert'
+          ? { ...a, payload: { ...a.payload, ...patch, gross_kg: null, tare_kg: null } }
+          : a,
+      ),
+    )
+    updateLocalChargeLine(line.id, { ...patch, gross_kg: null, tare_kg: null })
+    return { ...line, ...patch, gross_kg: null, tare_kg: null }
+  }
+  const payload = { ...patch, gross_kg: null, tare_kg: null, updated_by: user.id, updated_at: now }
+  updateLocalChargeLine(line.id, { ...payload, _pending: true })
+  enqueueHeatAction({ kind: 'charge_update', lineId: line.id, payload })
+  if (navigator.onLine) void syncHeatQueue()
+  return { ...line, ...payload, _pending: true }
+}
+
+export function deleteChargeLine(line: ChargeLine): void {
+  const queued = pendingChargeInsert(line.id)
+  removeLocalChargeLine(line.id)
+  if (queued) {
+    removeHeatQueueAction(queued.queueId)
+    return
+  }
+  enqueueHeatAction({ kind: 'charge_delete', lineId: line.id })
+  if (navigator.onLine) void syncHeatQueue()
+}
+
+// Fuel used for the heat, entered when it finishes (LSHS litres, or PNG meter start/end).
+export function recordHeatFuel(
+  user: AppUser,
+  heat: Heat,
+  fuel: { lshs_litres: number | null; png_start_reading: number | null; png_end_reading: number | null },
+): Heat {
+  const now = new Date().toISOString()
+  const payload = { ...fuel, fuel_recorded_by: user.id, fuel_recorded_at: now, updated_by: user.id, updated_at: now }
+  updateLocalHeat(heat.id, payload)
+  enqueueHeatAction({ kind: 'heat_update', heatId: heat.id, localId: heat._localId, payload })
+  if (navigator.onLine) void syncHeatQueue()
+  return { ...heat, ...payload }
 }
 
 export async function startCycleStage(user: AppUser, heatId: string, stage: CycleStage): Promise<CycleLogEntry> {
@@ -1053,6 +1116,31 @@ async function runHeatQueueSync(): Promise<number> {
           l._localId === action.localId ? { ...synced, _pending: false } : l,
         ),
       )
+      removeHeatQueueAction(action.queueId)
+    }
+
+    if (action.kind === 'charge_update' || action.kind === 'charge_delete') {
+      const query =
+        action.kind === 'charge_update'
+          ? furnace().from('charge_lines').update(action.payload).eq('id', action.lineId).select('id')
+          : furnace().from('charge_lines').delete().eq('id', action.lineId).select('id')
+      const { data, error } = await query
+      if (error) {
+        recordSyncError(action, error)
+        continue
+      }
+      if (!data || data.length === 0) {
+        // The database let nothing change: the heat's output is already entered (only the
+        // Plant Head can correct it now). Retrying would never succeed, so drop it and say so.
+        syncErrors.push({
+          at: new Date().toISOString(),
+          action: action.kind,
+          message:
+            'A charge correction was not saved: this heat is already complete, so only the Plant Head can change its charge lines.',
+        })
+      } else if (action.kind === 'charge_update') {
+        updateLocalChargeLine(action.lineId, { _pending: false })
+      }
       removeHeatQueueAction(action.queueId)
     }
 

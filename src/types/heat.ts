@@ -24,6 +24,12 @@ export interface Heat {
   created_at: string
   updated_by: string | null
   updated_at: string | null
+  // Fuel used, entered when the heat finishes (migration 37). LSHS = litres;
+  // PNG = meter readings at start and end, SCM used = end − start.
+  lshs_litres?: number | null
+  png_start_reading?: number | null
+  png_end_reading?: number | null
+  fuel_recorded_at?: string | null
   _localId?: string
   _pending?: boolean
   _emergency?: boolean
@@ -56,6 +62,9 @@ export interface ChargeLine {
   added_at: string
   created_by: string
   created_at: string
+  // Set when a line was corrected (migration 37).
+  updated_by?: string | null
+  updated_at?: string | null
   _localId?: string
   _pending?: boolean
 }

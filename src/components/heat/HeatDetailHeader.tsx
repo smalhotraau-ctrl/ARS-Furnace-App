@@ -19,6 +19,7 @@ export function HeatDetailHeader({ heat, action }: HeatDetailHeaderProps) {
       </div>
       <p className="mt-1 text-sm text-slate-400">
         {heat.furnace_code} · {heat.grade_code}
+        {heat.customer ? ` · ${heat.customer}` : ''}
       </p>
     </section>
   )
