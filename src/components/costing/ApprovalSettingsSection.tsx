@@ -28,9 +28,13 @@ export function ApprovalSettingsSection({ settings, onToggle }: ApprovalSettings
             <div>
               <p className="font-semibold text-slate-100">{t(APPROVAL_ACTION_LABELS[s.action_type].en, APPROVAL_ACTION_LABELS[s.action_type].hi)}</p>
               <p className="text-sm text-slate-400">
-                {s.requires_owner_approval
-                  ? t('Gated — needs your approval before it applies', 'गेटेड — लागू होने से पहले आपकी स्वीकृति आवश्यक')
-                  : t('Auto-approved — applies immediately', 'स्वतः स्वीकृत — तुरंत लागू होता है')}
+                {s.action_type === 'costing_ack'
+                  ? s.requires_owner_approval
+                    ? t('On — every completed costing sheet waits for your acknowledgement', 'चालू — हर पूर्ण कॉस्टिंग शीट आपकी स्वीकृति की प्रतीक्षा करती है')
+                    : t('Off — costing sheets do not need acknowledgement', 'बंद — कॉस्टिंग शीट को स्वीकृति की ज़रूरत नहीं')
+                  : s.requires_owner_approval
+                    ? t('Gated — needs your approval before it applies', 'गेटेड — लागू होने से पहले आपकी स्वीकृति आवश्यक')
+                    : t('Auto-approved — applies immediately', 'स्वतः स्वीकृत — तुरंत लागू होता है')}
               </p>
             </div>
             <button
@@ -42,7 +46,7 @@ export function ApprovalSettingsSection({ settings, onToggle }: ApprovalSettings
                   : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/40'
               }`}
             >
-              {s.requires_owner_approval ? t('Turn off gate', 'गेट बंद करें') : t('Turn gate on', 'गेट चालू करें')}
+              {s.requires_owner_approval ? t('Turn off', 'बंद करें') : t('Turn on', 'चालू करें')}
             </button>
           </li>
         ))}

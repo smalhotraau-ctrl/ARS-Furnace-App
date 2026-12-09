@@ -11,6 +11,7 @@ import {
   buildCostingInput,
   mergeLinesWithCharges,
   requiredFromGrade,
+  sellingPrice,
   type CostingSheetRecord,
   type MaterialStandard,
   type StoredCostingLine,
@@ -28,6 +29,13 @@ interface BatchCostingSheetProps {
   standards: MaterialStandard[]
   gradeSpecs: GradeSpecRow[]
   initial: CostingSheetRecord
+  isOwner: boolean
+  ackRequired: boolean
+  gradePremium: number | null
+  // Premium and acknowledgement actions; each returns the sheet as now saved.
+  onRequestPremium: (sheet: CostingSheetRecord, premium: number, note: string) => Promise<CostingSheetRecord | null>
+  onDecidePremium: (sheet: CostingSheetRecord, approve: boolean) => Promise<CostingSheetRecord | null>
+  onAcknowledge: (sheet: CostingSheetRecord, note: string) => Promise<CostingSheetRecord | null>
   // Returns the saved record (with its id) or null if saving failed — the page shows the error.
   onSave: (sheet: CostingSheetRecord, lines: StoredCostingLine[], complete: boolean) => Promise<CostingSheetRecord | null>
   onClose: () => void
@@ -105,9 +113,56 @@ function Stat({ label, value, tone = 'normal', big = false }: { label: string; v
   )
 }
 
-export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs, initial, onSave, onClose }: BatchCostingSheetProps) {
+export function BatchCostingSheet({
+  heat,
+  charges,
+  output,
+  standards,
+  gradeSpecs,
+  initial,
+  isOwner,
+  ackRequired,
+  gradePremium,
+  onRequestPremium,
+  onDecidePremium,
+  onAcknowledge,
+  onSave,
+  onClose,
+}: BatchCostingSheetProps) {
   const { t } = useLanguage()
   const [sheet, setSheet] = useState<CostingSheetRecord>(initial)
+  const [requestOpen, setRequestOpen] = useState(false)
+  const [requestValue, setRequestValue] = useState<number | null>(null)
+  const [requestNote, setRequestNote] = useState('')
+  const [ackNote, setAckNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // Fields the database owns (premium, acknowledgement, request) are taken from the saved row.
+  function takeSaved(saved: CostingSheetRecord | null) {
+    if (!saved) return
+    setSheet((prev) => ({
+      ...prev,
+      id: saved.id,
+      status: saved.status,
+      completed_at: saved.completed_at,
+      premium_per_kg: saved.premium_per_kg,
+      premium_requested: saved.premium_requested,
+      premium_request_note: saved.premium_request_note,
+      premium_requested_at: saved.premium_requested_at,
+      acknowledged_by: saved.acknowledged_by,
+      acknowledged_at: saved.acknowledged_at,
+      ack_note: saved.ack_note,
+      savings_per_kg: saved.savings_per_kg,
+    }))
+  }
+  async function run(action: () => Promise<CostingSheetRecord | null>) {
+    setBusy(true)
+    try {
+      takeSaved(await action())
+    } finally {
+      setBusy(false)
+    }
+  }
   const [lines, setLines] = useState(() => mergeLinesWithCharges(initial.lines, charges, standards))
   const [saving, setSaving] = useState(false)
 
@@ -134,10 +189,7 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
         void _name
         return rest
       })
-      const saved = await onSave(sheet, stored, complete)
-      if (saved) {
-        setSheet((prev) => ({ ...prev, id: saved.id, status: saved.status, completed_at: saved.completed_at }))
-      }
+      takeSaved(await onSave(sheet, stored, complete))
     } finally {
       setSaving(false)
     }
@@ -149,7 +201,7 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
     relative: t('Current ± ₹', 'वर्तमान ± ₹'),
     percent: t('% of current', 'वर्तमान का %'),
   }
-  const premium = sheet.selling_price != null && sheet.current_rate != null ? sheet.selling_price - sheet.current_rate : null
+  const selling = sellingPrice(sheet)
   const r = result
   const outOfRange = COSTING_ELEMENTS.filter((e) => r.spec[e] === 'low' || r.spec[e] === 'high' || r.spec[e] === 'spec_error').map(
     (e) => ELEMENT_LABEL[e],
@@ -187,6 +239,41 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
         </span>
       </div>
 
+      {/* Owner acknowledgement */}
+      {sheet.status === 'complete' &&
+        (sheet.acknowledged_at ? (
+          <p className="rounded-xl border border-emerald-500/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
+            ✓ <b>{t('Acknowledged by Owner', 'मालिक द्वारा स्वीकृत')}</b> · {new Date(sheet.acknowledged_at).toLocaleString()}
+            {sheet.ack_note ? ` · ${sheet.ack_note}` : ''}
+          </p>
+        ) : ackRequired ? (
+          isOwner ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/60 bg-amber-950/30 px-4 py-3">
+              <p className="text-sm font-semibold text-amber-100">
+                {t('Check this sheet, then acknowledge it.', 'यह शीट जाँचें, फिर स्वीकार करें।')}
+              </p>
+              <input
+                value={ackNote}
+                onChange={(e) => setAckNote(e.target.value)}
+                placeholder={t('Note (optional)', 'टिप्पणी (वैकल्पिक)')}
+                className="min-h-11 min-w-48 flex-1 rounded-lg border border-amber-500/40 bg-slate-900 px-3 text-sm text-slate-100"
+              />
+              <button
+                type="button"
+                disabled={busy || sheet.id == null}
+                onClick={() => void run(() => onAcknowledge(sheet, ackNote))}
+                className="min-h-11 rounded-lg bg-amber-500 px-5 text-sm font-bold text-on-accent disabled:opacity-50"
+              >
+                {t('Acknowledge', 'स्वीकार करें')}
+              </button>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-amber-500/60 bg-amber-950/30 px-4 py-3 text-sm font-semibold text-amber-100">
+              {t('Waiting for Owner acknowledgement.', 'मालिक की स्वीकृति की प्रतीक्षा।')}
+            </p>
+          )
+        ) : null)}
+
       {r.missing.length > 0 && (
         <p className="rounded-xl border border-red-500/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
           <b>{t('Still to fill in:', 'अभी भरना बाकी:')}</b> {r.missing.join(' · ')}
@@ -200,14 +287,103 @@ export function BatchCostingSheet({ heat, charges, output, standards, gradeSpecs
             <span className="block text-sm font-semibold text-slate-200">{t('Current rate (Aluminium scrap, ₹/kg)', 'वर्तमान भाव (एल्युमिनियम स्क्रैप, ₹/kg)')}</span>
             <CostingNumber tone="red" width="w-32" ariaLabel="Current rate" value={sheet.current_rate} onChange={(v) => set('current_rate', v)} />
           </label>
-          <label className="space-y-1">
+          {isOwner ? (
+            <label className="space-y-1">
+              <span className="block text-sm font-semibold text-slate-200">{t('Premium (₹/kg, set by Owner)', 'प्रीमियम (₹/kg, मालिक तय करें)')}</span>
+              <CostingNumber tone="blue" width="w-32" ariaLabel="Premium" value={sheet.premium_per_kg} onChange={(v) => set('premium_per_kg', v)} />
+            </label>
+          ) : (
+            <div className="space-y-1">
+              <span className="block text-sm font-semibold text-slate-200">{t('Premium (set by Owner)', 'प्रीमियम (मालिक तय करते हैं)')}</span>
+              <p className="flex min-h-11 items-center text-lg font-bold text-slate-100">
+                {sheet.premium_per_kg != null ? money(sheet.premium_per_kg) : <span className="text-base font-semibold text-amber-300">{t('Not set yet', 'अभी तय नहीं')}</span>}
+              </p>
+            </div>
+          )}
+          <div className="space-y-1">
             <span className="block text-sm font-semibold text-slate-200">{t('Selling price (₹/kg)', 'बिक्री मूल्य (₹/kg)')}</span>
-            <CostingNumber tone="red" width="w-32" ariaLabel="Selling price" value={sheet.selling_price} onChange={(v) => set('selling_price', v)} />
-          </label>
+            <p className="flex min-h-11 items-center text-lg font-bold text-slate-100">{money(selling)}</p>
+          </div>
           <p className="pb-2 text-sm text-slate-400">
-            {t('Premium over current rate', 'वर्तमान भाव से अधिक')}: <b className="text-slate-200">{money(premium)}</b>
+            {t('Selling price = current rate + premium', 'बिक्री मूल्य = वर्तमान भाव + प्रीमियम')}
+            {gradePremium != null && ` · ${t('Grade standard', 'ग्रेड मानक')} ${heat.grade_code}: ${money(gradePremium)}`}
           </p>
         </div>
+
+        {/* Premium change request: Plant Head asks, Owner decides */}
+        {sheet.premium_requested != null ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/60 bg-amber-950/30 px-4 py-3 text-sm">
+            <p className="text-amber-100">
+              <b>{t('Premium change requested', 'प्रीमियम बदलाव का अनुरोध')}:</b> {money(sheet.premium_per_kg)} → {money(sheet.premium_requested)}
+              {sheet.premium_request_note ? ` · ${sheet.premium_request_note}` : ''}
+            </p>
+            {isOwner ? (
+              <span className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(() => onDecidePremium(sheet, false))}
+                  className="min-h-10 rounded-lg border border-slate-500 px-4 font-semibold text-slate-200 disabled:opacity-50"
+                >
+                  {t('Reject', 'अस्वीकार')}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(() => onDecidePremium(sheet, true))}
+                  className="min-h-10 rounded-lg bg-emerald-500 px-4 font-bold text-on-accent disabled:opacity-50"
+                >
+                  {t('Approve', 'स्वीकृत')}
+                </button>
+              </span>
+            ) : (
+              <span className="font-semibold text-amber-200">{t('Waiting for Owner approval', 'मालिक की स्वीकृति की प्रतीक्षा')}</span>
+            )}
+          </div>
+        ) : (
+          !isOwner &&
+          (sheet.id == null ? (
+            <p className="text-sm text-slate-400">{t('Save the sheet once to request a different premium.', 'अलग प्रीमियम माँगने के लिए पहले शीट सेव करें।')}</p>
+          ) : requestOpen ? (
+            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-600 bg-slate-800/60 px-4 py-3">
+              <label className="space-y-1">
+                <span className="block text-sm font-semibold text-slate-200">{t('Premium you propose (₹/kg)', 'प्रस्तावित प्रीमियम (₹/kg)')}</span>
+                <CostingNumber tone="blue" width="w-28" ariaLabel="Proposed premium" value={requestValue} onChange={setRequestValue} />
+              </label>
+              <input
+                value={requestNote}
+                onChange={(e) => setRequestNote(e.target.value)}
+                placeholder={t('Reason', 'कारण')}
+                className="min-h-11 min-w-48 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 text-sm text-slate-100"
+              />
+              <button
+                type="button"
+                disabled={busy || requestValue == null}
+                onClick={() =>
+                  void run(async () => {
+                    const saved = await onRequestPremium(sheet, requestValue!, requestNote)
+                    if (saved) setRequestOpen(false)
+                    return saved
+                  })
+                }
+                className="min-h-11 rounded-lg bg-emerald-500 px-4 text-sm font-bold text-on-accent disabled:opacity-50"
+              >
+                {t('Send to Owner', 'मालिक को भेजें')}
+              </button>
+              <button type="button" onClick={() => setRequestOpen(false)} className="min-h-11 px-2 text-sm text-slate-400">
+                {t('Cancel', 'रद्द')}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRequestOpen(true)}
+              className="min-h-10 rounded-lg border border-slate-500 px-4 text-sm font-semibold text-slate-200"
+            >
+              {t('Request a different premium', 'अलग प्रीमियम का अनुरोध')}
+            </button>
+          ))
+        )}
       </Card>
 
       {/* Materials */}
