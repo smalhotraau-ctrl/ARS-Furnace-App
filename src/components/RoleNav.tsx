@@ -103,8 +103,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'costing', en: 'Costing', hi: 'कॉस्टिंग', icon: NAV_ICONS.costing },
   ],
   // Raw Material roles use the Raw Material app's own menu (src/rm), never this one.
-  rm_supervisor: [],
-  rm_store: [],
+  rm_gate: [],
   rm_iqc: [],
 }
 

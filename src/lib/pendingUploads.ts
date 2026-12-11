@@ -20,6 +20,8 @@ import { syncOutputQueue } from './outputService'
 import { syncPendingActions as syncPitQueue } from './pitFurnaceService'
 import { getSpectroPendingCount } from './spectroOfflineStore'
 import { syncSpectroQueue } from './spectroService'
+import { getRmPendingCount } from '../rm/lib/rmOfflineStore'
+import { syncRmQueue } from '../rm/lib/rmInwardService'
 
 export function totalPendingUploads(): number {
   return (
@@ -29,7 +31,8 @@ export function totalPendingUploads(): number {
     getSpectroPendingCount() +
     getDispatchPendingCount() +
     getBatchPendingCount() +
-    getPitPendingCount()
+    getPitPendingCount() +
+    getRmPendingCount()
   )
 }
 
@@ -44,6 +47,7 @@ export async function uploadAllPending(user: AppUser): Promise<number> {
       () => syncDispatchQueue(),
       () => syncBatchPendingActions(),
       () => syncPitQueue(user),
+      () => syncRmQueue(),
     ]
     for (const step of steps) {
       await step().catch(() => undefined)

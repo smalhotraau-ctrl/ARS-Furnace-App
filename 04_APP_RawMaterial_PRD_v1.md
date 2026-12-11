@@ -216,3 +216,21 @@ None blocking. Still to collect before go-live (data, not design):
 | 14 | Flag limits | A tab to set limits; flags highlighted on the material |
 | 15 | Leave cover | RM Supervisor and Store person can make each other's entries |
 | 16 | Where to build | Inside the existing Furnace setup (same code, website, database project, login) — but **no data connection** between the two apps at this stage. See `04a_RawMaterial_DevPlan.md`. |
+
+## Simplification — 11 Dec 2026 (supersedes the earlier role and screen plan where they differ)
+
+The owner found the first build confusing and asked for a much simpler app. Clickable mock-up:
+"ARS Raw Material, simple flow" artifact.
+
+| # | Topic | Owner decision |
+|---|---|---|
+| 17 | Floor roles | Two only: **Gate Entry** (bill details only, never the IQC material types) and **IQC Supervisor** (2–3 people may each have a login). RM Supervisor and Store Person are dropped. |
+| 18 | Process line | Gate Entry → IQC → Stock is the front screen. Lists and logins move to the back. |
+| 19 | Weighbridge | Not recorded at the gate. Difference shown is IQC sorted kg vs kg on bill. |
+| 20 | Consumables | Entered by Gate Entry, straight into stock, no IQC. |
+| 21 | Issue to furnace, iron sale | IQC Supervisor for now (who does furnace issue can change later). Round 2. |
+| 22 | New material type at IQC | IQC can add one while sorting and use it at once; Plant Head approves. Plant Head can club two similar types; clubbing goes to Owner. |
+| 23 | IQC report | Plant Head checks each IQC; a printable, proud one-page report is attached to the bill. Stock is added when IQC saves, not held for the check. |
+| 24 | Opening stock | One figure per material from purchase records, entered once by Plant Head. Trial start day = day one. |
+| 25 | Stock screen | Opening, received, issued to furnace, sold/disposed, in stock (last two from Round 2). |
+| 26 | Cut from version 1 | Store person, photos, flag-limit settings, cost per usable kg, monthly count. |

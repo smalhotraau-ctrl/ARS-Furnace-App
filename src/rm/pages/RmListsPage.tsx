@@ -173,7 +173,7 @@ export function RmListsPage() {
               key={bt.code}
               title={t(bt.name, bt.nameHi)}
               rows={data.materialTypes
-                .filter((m) => m.billingTypeCode === bt.code)
+                .filter((m) => m.billingTypeCode === bt.code && !m.clubbedInto)
                 .map((m) => ({ id: m.id, name: m.name, active: m.active, usable: ALUMINIUM_BILLING.has(bt.code) ? m.countsAsUsable : null }))}
               canEdit={isOffice}
               busy={busy}
@@ -189,14 +189,14 @@ export function RmListsPage() {
             />
           ))}
           <ListSection
-            title={t('By-products (sold or disposed)', 'उप-उत्पाद (बिक्री या निपटान)')}
+            title={t('Not aluminium (iron, plastic, dust)', 'एल्युमिनियम नहीं (लोहा, प्लास्टिक, धूल)')}
             rows={data.materialTypes
-              .filter((m) => m.category === 'by_product')
+              .filter((m) => m.category === 'by_product' && !m.clubbedInto)
               .map((m) => ({ id: m.id, name: m.name, active: m.active, usable: null }))}
             canEdit={isOffice}
             busy={busy}
             pendingIds={pendingTargetIds}
-            addLabel={t('Add a by-product', 'नया उप-उत्पाद जोड़ें')}
+            addLabel={t('Add a material', 'नया माल जोड़ें')}
             onAdd={(name) =>
               propose({ target: 'material_type', action: 'add', payload: { name, billing_type_code: null, category: 'by_product' } })
             }
@@ -251,7 +251,7 @@ function describeChange(r: ListChangeRequest, data: Data | null, t: Translate): 
   })()
   const group = (() => {
     if (r.target === 'party') return t('party', 'पार्टी')
-    if (r.payload.category === 'by_product') return t('by-product', 'उप-उत्पाद')
+    if (r.payload.category === 'by_product') return t('material (not aluminium)', 'माल (एल्युमिनियम नहीं)')
     const bt = data?.billingTypes.find((b) => b.code === r.payload.billing_type_code)
     return bt ? t(`material type under ${bt.name}`, `${bt.nameHi} में माल प्रकार`) : t('material type', 'माल प्रकार')
   })()
@@ -266,6 +266,10 @@ function describeChange(r: ListChangeRequest, data: Data | null, t: Translate): 
       return r.payload.counts_as_usable
         ? t(`Count ${itemName} as usable aluminium`, `${itemName} को उपयोगी एल्युमिनियम में गिनें`)
         : t(`Stop counting ${itemName} as usable aluminium`, `${itemName} को उपयोगी एल्युमिनियम में न गिनें`)
+    case 'club': {
+      const into = data?.materialTypes.find((m) => m.id === r.payload.into_id)?.name ?? t('another material', 'दूसरा माल')
+      return t(`Club ${itemName} into ${into}`, `${itemName} को ${into} में मिलाएँ`)
+    }
   }
 }
 

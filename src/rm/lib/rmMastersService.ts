@@ -22,6 +22,26 @@ export interface MaterialType {
   countsAsUsable: boolean
   sortOrder: number
   active: boolean
+  /** 'pending' = added by IQC while sorting, waiting for Plant Head (usable meanwhile). */
+  approval: 'approved' | 'pending'
+  /** Set when Plant Head clubbed this type into another: its kg count under that one. */
+  clubbedInto: string | null
+  createdBy: string | null
+}
+
+/** How the Raw Material screens group materials. */
+export type MaterialGroup = 'aluminium' | 'consumable' | 'not_aluminium'
+
+export function materialGroupOf(m: Pick<MaterialType, 'billingTypeCode' | 'category'>): MaterialGroup {
+  if (m.category === 'by_product') return 'not_aluminium'
+  if (m.billingTypeCode === 'CONSUMABLES') return 'consumable'
+  return 'aluminium'
+}
+
+export const MATERIAL_GROUP_LABELS: Record<MaterialGroup, { en: string; hi: string }> = {
+  aluminium: { en: 'Aluminium', hi: 'एल्युमिनियम' },
+  consumable: { en: 'Consumables', hi: 'उपभोग्य सामग्री' },
+  not_aluminium: { en: 'Not aluminium', hi: 'एल्युमिनियम नहीं' },
 }
 
 export interface Party {
@@ -47,7 +67,7 @@ export async function fetchBillingTypes(): Promise<BillingType[]> {
 export async function fetchMaterialTypes(): Promise<MaterialType[]> {
   const { data, error } = await material()
     .from('material_types')
-    .select('id, code, name, billing_type_code, category, counts_as_usable, sort_order, active')
+    .select('id, code, name, billing_type_code, category, counts_as_usable, sort_order, active, approval, clubbed_into, created_by')
     .order('sort_order')
   if (error) throw error
   return (data ?? []).map((r) => ({
@@ -59,6 +79,9 @@ export async function fetchMaterialTypes(): Promise<MaterialType[]> {
     countsAsUsable: Boolean(r.counts_as_usable),
     sortOrder: Number(r.sort_order),
     active: Boolean(r.active),
+    approval: r.approval === 'pending' ? 'pending' : 'approved',
+    clubbedInto: r.clubbed_into == null ? null : String(r.clubbed_into),
+    createdBy: r.created_by == null ? null : String(r.created_by),
   }))
 }
 
@@ -74,7 +97,7 @@ export async function fetchParties(): Promise<Party[]> {
 // ---------------------------------------------------------------------------
 
 export type ListTarget = 'party' | 'material_type'
-export type ListAction = 'add' | 'switch_off' | 'switch_on' | 'set_usable'
+export type ListAction = 'add' | 'switch_off' | 'switch_on' | 'set_usable' | 'club'
 export type ListChangeStatus = 'pending' | 'approved' | 'rejected'
 
 export interface ListChangeRequest {
@@ -87,6 +110,8 @@ export interface ListChangeRequest {
     billing_type_code?: string | null
     category?: MaterialCategory
     counts_as_usable?: boolean
+    /** For 'club': the material it is counted under from now on. */
+    into_id?: string
   }
   reason: string | null
   requestedBy: string
@@ -143,5 +168,21 @@ export async function decideListChange(requestId: string, approve: boolean, note
     p_approve: approve,
     p_note: note,
   })
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Material types added during IQC (migration 42)
+// ---------------------------------------------------------------------------
+
+/** IQC adds a type while sorting. From IQC it waits for Plant Head; office adds are approved. */
+export async function addMaterialTypeFromIqc(name: string, group: 'aluminium' | 'not_aluminium'): Promise<string> {
+  const { data, error } = await material().rpc('add_material_type_from_iqc', { p_name: name, p_group: group })
+  if (error) throw error
+  return String(data)
+}
+
+export async function approveMaterialType(id: string): Promise<void> {
+  const { error } = await material().rpc('approve_material_type', { p_id: id })
   if (error) throw error
 }
