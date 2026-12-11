@@ -6,6 +6,9 @@ import { floorWorkerPageClass } from '../../lib/pageLayout'
 import { fetchAllUsers } from '../../lib/userManagementService'
 import {
   BUILT_IN_BILLING,
+  GSTIN_PATTERN,
+  cleanGstin,
+  partyLabel,
   decideListChange,
   fetchBillingTypes,
   fetchListChangeRequests,
@@ -226,15 +229,16 @@ export function RmListsPage() {
           <ListSection
             title={t('Parties (Material from)', 'पार्टी (माल किससे)')}
             emptyText={t(
-              'No parties added yet. The real list is entered before go-live.',
-              'अभी कोई पार्टी नहीं जोड़ी गई। असली सूची शुरू होने से पहले डाली जाएगी।',
+              'No parties yet. Gate Entry can also add a party (name + GST number) while entering a bill.',
+              'अभी कोई पार्टी नहीं। गेट एंट्री भी बिल डालते समय पार्टी (नाम + जीएसटी नंबर) जोड़ सकती है।',
             )}
-            rows={data.parties.map((p) => ({ id: p.id, name: p.name, active: p.active, usable: null }))}
+            rows={data.parties.map((p) => ({ id: p.id, name: partyLabel(p), active: p.active, usable: null }))}
+            withGstin
             canEdit={isOffice}
             busy={busy}
             pendingIds={pendingTargetIds}
             addLabel={t('Add a party', 'नई पार्टी जोड़ें')}
-            onAdd={(name) => propose({ target: 'party', action: 'add', payload: { name } })}
+            onAdd={(name, gstin) => propose({ target: 'party', action: 'add', payload: { name, gstin } })}
             onSwitch={(id, on) => propose({ target: 'party', action: on ? 'switch_on' : 'switch_off', targetId: id })}
           />
         </div>
@@ -266,7 +270,7 @@ export function RmListsPage() {
 
 function describeChange(r: ListChangeRequest, data: Data | null, t: Translate): string {
   const itemName = (() => {
-    if (r.action === 'add') return r.payload.name ?? ''
+    if (r.action === 'add') return r.payload.gstin ? `${r.payload.name ?? ''} · ${r.payload.gstin}` : (r.payload.name ?? '')
     if (r.target === 'party') return data?.parties.find((p) => p.id === r.targetId)?.name ?? t('a party', 'एक पार्टी')
     if (r.target === 'billing_type')
       return data?.billingTypes.find((b) => b.id === r.targetId)?.name ?? t('a billed item', 'एक बिल आइटम')
@@ -383,6 +387,7 @@ function ListSection({
   pendingIds,
   addLabel,
   emptyText,
+  withGstin,
   onAdd,
   onSwitch,
   onUsable,
@@ -394,12 +399,16 @@ function ListSection({
   pendingIds: Set<string>
   addLabel: string
   emptyText?: string
-  onAdd: (name: string) => Promise<boolean>
+  /** Parties: also ask for the GST number, which must be valid. */
+  withGstin?: boolean
+  onAdd: (name: string, gstin?: string) => Promise<boolean>
   onSwitch: (id: string, on: boolean) => Promise<boolean>
   onUsable?: (id: string, usable: boolean) => Promise<boolean>
 }) {
   const { t } = useLanguage()
   const [name, setName] = useState('')
+  const [gstin, setGstin] = useState('')
+  const gstOk = !withGstin || GSTIN_PATTERN.test(cleanGstin(gstin))
   const activeCount = rows.filter((r) => r.active).length
 
   return (
@@ -454,12 +463,17 @@ function ListSection({
       </ul>
       {canEdit && (
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const trimmed = name.trim()
-            if (!trimmed) return
-            void onAdd(trimmed).then((ok) => ok && setName(''))
+            if (!trimmed || !gstOk) return
+            void onAdd(trimmed, withGstin ? cleanGstin(gstin) : undefined).then((ok) => {
+              if (ok) {
+                setName('')
+                setGstin('')
+              }
+            })
           }}
         >
           <input
@@ -469,13 +483,27 @@ function ListSection({
             aria-label={addLabel}
             className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-600 bg-slate-900 px-3 text-sm text-slate-100"
           />
+          {withGstin && (
+            <input
+              value={gstin}
+              onChange={(e) => setGstin(e.target.value)}
+              placeholder={t('GST number', 'जीएसटी नंबर')}
+              aria-label={t('GST number', 'जीएसटी नंबर')}
+              className="min-h-11 w-48 rounded-xl border border-slate-600 bg-slate-900 px-3 text-sm uppercase text-slate-100"
+            />
+          )}
           <button
             type="submit"
-            disabled={busy || !name.trim()}
+            disabled={busy || !name.trim() || !gstOk}
             className="min-h-11 rounded-xl bg-sky-500 px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
           >
             {t('Add', 'जोड़ें')}
           </button>
+          {withGstin && gstin.trim() !== '' && !gstOk && (
+            <p className="w-full text-xs text-rose-300">
+              {t('A GST number has 15 characters, like 07ABCDE1234F1Z5.', 'जीएसटी नंबर 15 अक्षरों का होता है, जैसे 07ABCDE1234F1Z5।')}
+            </p>
+          )}
         </form>
       )}
     </section>

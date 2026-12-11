@@ -5,7 +5,7 @@ import { readableError } from '../../lib/errorMessage'
 import { floorWorkerPageClass } from '../../lib/pageLayout'
 import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
 import { entryStatus, fetchRmData, loadMasters, saveBill, type EntryStatus, type InwardEntry, type RmServerData } from '../lib/rmInwardService'
-import { addBilledItem, type NewBilledKind } from '../lib/rmMastersService'
+import { GSTIN_PATTERN, addBilledItem, addParty, cleanGstin, partyLabel, type NewBilledKind } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 
 interface LineDraft {
@@ -40,6 +40,12 @@ export function RmGatePage() {
   const [newName, setNewName] = useState('')
   const [newKind, setNewKind] = useState<NewBilledKind>('sortable')
   const [busy, setBusy] = useState(false)
+  const [partySearch, setPartySearch] = useState('')
+  const [partyOpen, setPartyOpen] = useState(false)
+  const [partyName, setPartyName] = useState('')
+  const [partyGstin, setPartyGstin] = useState('')
+  const [partyMsg, setPartyMsg] = useState<string | null>(null)
+  const [partyError, setPartyError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -70,7 +76,7 @@ export function RmGatePage() {
 
   if (!user) return null
 
-  const partyName = (id: string) => masters?.parties.find((p) => p.id === id)?.name ?? t('Party', 'पार्टी')
+  const partyNameOf = (id: string) => masters?.parties.find((p) => p.id === id)?.name ?? t('Party', 'पार्टी')
   const billedName = (code: string) => {
     const b = masters?.billingTypes.find((x) => x.code === code)
     return b ? (language === 'hi' ? b.nameHi : b.name) : code
@@ -89,8 +95,56 @@ export function RmGatePage() {
     rate: '',
   })
 
+  const q = partySearch.trim().toLowerCase()
+  const shownParties = q
+    ? parties.filter((p) => p.name.toLowerCase().includes(q) || (p.gstin ?? '').toLowerCase().includes(q))
+    : parties
+
+  async function addNewParty() {
+    const name = partyName.trim()
+    const gstin = cleanGstin(partyGstin)
+    if (!GSTIN_PATTERN.test(gstin))
+      return setPartyError(t('The GST number is not valid. It has 15 characters, like 07ABCDE1234F1Z5.', 'जीएसटी नंबर सही नहीं है। यह 15 अक्षरों का होता है, जैसे 07ABCDE1234F1Z5।'))
+    if (!navigator.onLine) return setPartyError(t('Adding a party needs internet. Try again when online.', 'पार्टी जोड़ने के लिए इंटरनेट चाहिए।'))
+    setBusy(true)
+    setPartyError(null)
+    try {
+      const res = await addParty(name, gstin)
+      if (res.existed && !res.active) {
+        setPartyError(
+          t(
+            `This GST number belongs to ${res.name}, which is switched off. Ask Plant Head to switch it back on.`,
+            `यह जीएसटी नंबर ${res.name} का है, जो बंद है। प्लांट प्रमुख से इसे फिर चालू करने को कहें।`,
+          ),
+        )
+        return
+      }
+      setMasters(await loadMasters())
+      setPartyId(res.id)
+      setPartySearch('')
+      setPartyOpen(false)
+      setPartyName('')
+      setPartyGstin('')
+      setPartyMsg(
+        res.existed
+          ? t(`Already in the list as ${res.name}. Selected.`, `पहले से सूची में है: ${res.name}। चुन लिया गया।`)
+          : t(`Party added and selected: ${res.name}.`, `पार्टी जोड़ी और चुनी गई: ${res.name}।`),
+      )
+    } catch (err) {
+      setPartyError(readableError(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function openForm() {
     setPartyId(parties[0]?.id ?? '')
+    setPartySearch('')
+    setPartyOpen(parties.length === 0)
+    setPartyName('')
+    setPartyGstin('')
+    setPartyMsg(null)
+    setPartyError(null)
     setBillNo('')
     setVehicleNo('')
     setLines([newLine()])
@@ -188,7 +242,7 @@ export function RmGatePage() {
               {todays.map((e) => (
                 <Card key={e.id} className="flex items-center justify-between gap-3">
                   <div className="min-w-0 text-sm">
-                    <p className="text-base font-semibold text-slate-100">{partyName(e.partyId)}</p>
+                    <p className="text-base font-semibold text-slate-100">{partyNameOf(e.partyId)}</p>
                     <p className="text-slate-300">{lineText(e)}</p>
                     <p className="text-xs text-slate-400">
                       {formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo}
@@ -210,21 +264,72 @@ export function RmGatePage() {
             }}
           >
             <h2 className="text-lg font-semibold text-slate-100">{t('New truck entry', 'नई गाड़ी एंट्री')}</h2>
-            {parties.length === 0 ? (
-              <ErrorBox>
-                {t('No parties in the list yet. Ask Plant Head to add them under Lists.', 'सूची में अभी कोई पार्टी नहीं है। प्लांट प्रमुख से सूची में जोड़ने को कहें।')}
-              </ErrorBox>
-            ) : (
-              <Field label={t('Party (bill from)', 'पार्टी (बिल किसका)')} htmlFor="g-party">
-                <select id="g-party" className={inputClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-                  {parties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
+            <section className="space-y-2">
+              <p className="text-sm font-semibold text-slate-200">{t('Party (bill from)', 'पार्टी (बिल किसका)')}</p>
+              {parties.length > 0 && (
+                <>
+                  <input
+                    aria-label={t('Search party by name or GST number', 'नाम या जीएसटी नंबर से पार्टी खोजें')}
+                    placeholder={t('Search name or GST number', 'नाम या जीएसटी नंबर खोजें')}
+                    className={inputClass}
+                    value={partySearch}
+                    onChange={(e) => {
+                      setPartySearch(e.target.value)
+                      const q2 = e.target.value.trim().toLowerCase()
+                      const first = parties.find((p) => p.name.toLowerCase().includes(q2) || (p.gstin ?? '').toLowerCase().includes(q2))
+                      if (first) setPartyId(first.id)
+                    }}
+                  />
+                  <select
+                    aria-label={t('Party', 'पार्टी')}
+                    className={inputClass}
+                    value={partyId}
+                    onChange={(e) => {
+                      setPartyId(e.target.value)
+                      setPartyMsg(null)
+                    }}
+                  >
+                    {shownParties.length === 0 && <option value="">{t('No party matches the search', 'खोज से कोई पार्टी नहीं मिली')}</option>}
+                    {shownParties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {partyLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+              {partyMsg && <Notice>{partyMsg}</Notice>}
+              <SmallButton onClick={() => setPartyOpen((v) => !v)}>{t('+ New party', '+ नई पार्टी')}</SmallButton>
+              {partyOpen && (
+                <div className="space-y-3 rounded-xl border border-sky-500/40 bg-sky-950/40 p-3">
+                  {parties.length === 0 && (
+                    <p className="text-sm text-slate-200">{t('No parties in the list yet. Add this one.', 'सूची में अभी कोई पार्टी नहीं। यह पार्टी जोड़ें।')}</p>
+                  )}
+                  <Field label={t('Party name, as on the bill', 'पार्टी का नाम, जैसा बिल पर है')} htmlFor="g-party-name">
+                    <input id="g-party-name" className={inputClass} value={partyName} onChange={(e) => setPartyName(e.target.value)} />
+                  </Field>
+                  <Field label={t('GST number (15 characters)', 'जीएसटी नंबर (15 अक्षर)')} htmlFor="g-party-gst">
+                    <input
+                      id="g-party-gst"
+                      className={`${inputClass} uppercase`}
+                      value={partyGstin}
+                      onChange={(e) => setPartyGstin(e.target.value)}
+                      placeholder="07ABCDE1234F1Z5"
+                    />
+                  </Field>
+                  <p className="text-xs text-slate-300">
+                    {t(
+                      'If this GST number is already in the list, that party is selected instead. Nothing is added twice.',
+                      'अगर यह जीएसटी नंबर पहले से सूची में है, तो वही पार्टी चुन ली जाएगी। कुछ दोबारा नहीं जुड़ेगा।',
+                    )}
+                  </p>
+                  {partyError && <ErrorBox>{partyError}</ErrorBox>}
+                  <SmallButton primary disabled={busy || !partyName.trim() || !partyGstin.trim()} onClick={() => void addNewParty()}>
+                    {t('Add party', 'पार्टी जोड़ें')}
+                  </SmallButton>
+                </div>
+              )}
+            </section>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('Bill number', 'बिल नंबर')} htmlFor="g-bill">
                 <input id="g-bill" className={inputClass} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
@@ -348,7 +453,7 @@ export function RmGatePage() {
             </Card>
 
             {formError && <ErrorBox>{formError}</ErrorBox>}
-            <BigButton type="submit" disabled={parties.length === 0} sub={t('सेव करें', 'Save entry')}>
+            <BigButton type="submit" disabled={!partyId} sub={t('सेव करें', 'Save entry')}>
               {t('Save entry', 'सेव करें')}
             </BigButton>
             <div className="text-center">

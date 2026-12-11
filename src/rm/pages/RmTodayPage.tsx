@@ -376,6 +376,7 @@ export function RmTodayPage() {
           lot={printing.lot}
           entry={printing.entry}
           partyName={partyName(printing.entry.partyId)}
+          partyGstin={data.masters.parties.find((x) => x.id === printing.entry.partyId)?.gstin ?? null}
           billingName={billingName}
           types={data.masters.materialTypes}
           userName={name}
