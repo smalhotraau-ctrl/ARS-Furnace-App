@@ -14,7 +14,7 @@ import {
   type CachedMasters,
 } from './rmOfflineStore'
 
-// Gate Entry and IQC (migration 42). Reads and writes only material.* — never furnace.*.
+// Gate Entry and IQC (migration 44). Reads and writes only material.* — never furnace.*.
 //
 // A bill (inward entry) has one or more billed lines. Consumable lines go straight into stock.
 // The other lines are sorted by IQC in lots: all together (one lot) or line by line (one lot per

@@ -188,7 +188,7 @@ export async function decideListChange(requestId: string, approve: boolean, note
 }
 
 // ---------------------------------------------------------------------------
-// Material types added during IQC (migration 42)
+// Material types added during IQC (migration 44)
 // ---------------------------------------------------------------------------
 
 /** IQC adds a type while sorting. From IQC it waits for Plant Head; office adds are approved. */
@@ -204,7 +204,7 @@ export async function approveMaterialType(id: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Billed items added at the gate (migration 42)
+// Billed items added at the gate (migration 44)
 // ---------------------------------------------------------------------------
 
 export type NewBilledKind = 'sortable' | 'consumable'

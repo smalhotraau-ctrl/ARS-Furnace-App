@@ -50,7 +50,7 @@ screens unchanged:
 
 ## 4a. Simplified build (owner decision, 11 Dec 2026) — replaces the phases below
 
-- **Round 1** (migration 42): roles Gate Entry + IQC Supervisor; Gate screen; IQC screen with new
+- **Round 1** (migration 44): roles Gate Entry + IQC Supervisor; Gate screen; IQC screen with new
   material types (Plant Head approves, clubbing via Owner); Plant Head "Today" with Check and print;
   printable IQC report; opening stock; stock table.
 - **Round 2**: issue to furnace (heat number typed, not linked to the Furnace app) and iron sale /

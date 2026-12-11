@@ -1,4 +1,4 @@
--- Migration 42: Raw Material app — Round 1: Gate Entry, IQC, opening stock
+-- Migration 44: Raw Material app — Round 1: Gate Entry, IQC, opening stock
 --
 -- Plain-language summary (for the owner):
 --   * The Raw Material floor roles become two: Gate Entry (rm_gate) and IQC Supervisor (rm_iqc).
@@ -24,7 +24,7 @@
 --
 -- Safe to run more than once.
 --
--- Apply after: 41_raw_material_list_approvals.sql
+-- Apply after: 41_raw_material_list_approvals.sql (numbered after 42 and 43 from the Furnace app; independent of them)
 
 -- ---------------------------------------------------------------------------
 -- 1. Roles: rm_gate + rm_iqc (rm_supervisor and rm_store removed; no users hold them)
