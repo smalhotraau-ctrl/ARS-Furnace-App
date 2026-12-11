@@ -32,8 +32,8 @@ import {
   acknowledgeYieldFlag,
   fetchHeatOutputsSince,
   fetchOpenYieldFlags,
+  fetchOutputEditsAwaitingAck,
 } from '../lib/outputService'
-import { fetchPitHeats, loadLocalPitHeats } from '../lib/pitFurnaceService'
 import { isCompositionOutOfSpec } from '../lib/spectroCalc'
 import { fetchHeatsForSpectro, fetchSpectroReports } from '../lib/spectroService'
 import { spectroDueState } from '../lib/spectroDue'
@@ -47,8 +47,6 @@ import type { Heat, HeatCancelRequest, HeatNoCorrection } from '../types/heat'
 import { isActiveHeat } from '../types/heat'
 import type { MasterAdminChangeRequest } from '../types/masterAdmin'
 import type { HeatOutput, HeatOutputFlag } from '../types/output'
-import type { PitHeat } from '../types/pitFurnace'
-import { isCompositionComplete } from '../types/pitFurnace'
 import type { SpectroReport } from '../types/spectro'
 import type { UserChangeRequest } from '../types/userManagement'
 
@@ -64,7 +62,6 @@ export function DashboardPage() {
   const [furnaces, setFurnaces] = useState<FurnaceOption[]>([])
   const [reports, setReports] = useState<SpectroReport[]>([])
   const [spectroExceptions, setSpectroExceptions] = useState<SpectroException[]>([])
-  const [pitHeats, setPitHeats] = useState<PitHeat[]>(() => loadLocalPitHeats())
   const [yieldFlags, setYieldFlags] = useState<HeatOutputFlag[]>([])
   const [todaysOutputs, setTodaysOutputs] = useState<HeatOutput[]>([])
   const [dispatches, setDispatches] = useState<Dispatch[]>(() => loadLocalDispatches())
@@ -80,6 +77,7 @@ export function DashboardPage() {
   const [costingStandards, setCostingStandards] = useState<CostingStandards | null>(null)
   const [costingAckRequired, setCostingAckRequired] = useState(true)
   const [exceptionAcks, setExceptionAcks] = useState<Set<string>>(new Set())
+  const [outputEdits, setOutputEdits] = useState<HeatOutput[]>([])
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -98,13 +96,11 @@ export function DashboardPage() {
       }
 
       if (role === 'qa') {
-        const [nextReports, nextPitHeats, nextHeats] = await Promise.all([
+        const [nextReports, nextHeats] = await Promise.all([
           fetchSpectroReports(),
-          navigator.onLine ? fetchPitHeats() : Promise.resolve(loadLocalPitHeats()),
           fetchHeatsForSpectro(),
         ])
         setReports(nextReports)
-        setPitHeats(nextPitHeats)
         setHeats(nextHeats)
         return
       }
@@ -130,6 +126,7 @@ export function DashboardPage() {
         nextCostingStandards,
         nextCostingAck,
         nextAcks,
+        nextOutputEdits,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -153,6 +150,7 @@ export function DashboardPage() {
         fetchCostingStandards().catch(() => null),
         fetchRequiresOwnerApprovalFor('costing_ack').catch(() => true),
         fetchExceptionAcks().catch(() => new Set<string>()),
+        fetchOutputEditsAwaitingAck().catch(() => [] as HeatOutput[]),
       ])
 
       setHeats(nextHeats)
@@ -161,6 +159,7 @@ export function DashboardPage() {
       setCostingStandards(nextCostingStandards)
       setCostingAckRequired(nextCostingAck)
       setExceptionAcks(nextAcks)
+      setOutputEdits(nextOutputEdits)
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
       setTodaysOutputs(nextOutputs)
@@ -201,7 +200,6 @@ export function DashboardPage() {
     .filter((r) => r.composition.some((e) => isCompositionOutOfSpec(e)))
     .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id }))
 
-  const pitQualityPending = pitHeats.filter((h) => !isCompositionComplete(h.composition))
 
   const activeHeatIds = new Set(heats.filter((h) => isActiveHeat(h.status)).map((h) => h.id))
   const spectroQueue = reports
@@ -253,7 +251,6 @@ export function DashboardPage() {
       {!loading && role === 'qa' && (
         <QADashboard
           flaggedReports={flaggedReports}
-          pitQualityPending={pitQualityPending}
           spectroQueue={spectroQueue}
           activeHeatIds={activeHeatIds}
         />
@@ -278,6 +275,7 @@ export function DashboardPage() {
           costingSheets={costingSheets}
           costingStandards={costingStandards}
           costingAckRequired={costingAckRequired}
+          outputEdits={outputEdits}
           onAcknowledgeYieldFlag={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setYieldFlags((prev) => prev.filter((f) => f.id !== flag.id))

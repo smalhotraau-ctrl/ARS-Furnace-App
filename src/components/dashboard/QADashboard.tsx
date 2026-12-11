@@ -1,4 +1,3 @@
-import type { PitHeat } from '../../types/pitFurnace'
 import type { SpectroReport } from '../../types/spectro'
 import { isCompositionOutOfSpec } from '../../lib/spectroCalc'
 import { BilingualText } from '../ui/BilingualText'
@@ -14,13 +13,12 @@ interface FlaggedSpectroReport {
 
 interface QADashboardProps {
   flaggedReports: FlaggedSpectroReport[]
-  pitQualityPending: PitHeat[]
   spectroQueue: FlaggedSpectroReport[]
   /** Heats still running: their report opens on Spectro; a closed heat opens on Heat & Cycle. */
   activeHeatIds: Set<string>
 }
 
-export function QADashboard({ flaggedReports, pitQualityPending, spectroQueue, activeHeatIds }: QADashboardProps) {
+export function QADashboard({ flaggedReports, spectroQueue, activeHeatIds }: QADashboardProps) {
   const { t } = useLanguage()
   const { goTo } = useNavigation()
   const openReport = (heatId: string) =>
@@ -79,36 +77,6 @@ export function QADashboard({ flaggedReports, pitQualityPending, spectroQueue, a
           </ul>
         )}
       </section>
-
-      <StatCard
-        labelEn="Pit quality pending"
-        labelHi="पिट गुणवत्ता लंबित"
-        value={pitQualityPending.length}
-        tone={pitQualityPending.length > 0 ? 'warning' : 'neutral'}
-        onClick={() => goTo('pit')}
-      />
-
-      {pitQualityPending.length > 0 && (
-        <ul className="space-y-2">
-          {pitQualityPending.slice(0, 6).map((heat) => (
-            <li key={heat.id}>
-              <button
-                type="button"
-                onClick={() => goTo('pit')}
-                className="group flex w-full items-center justify-between gap-3 rounded-xl border border-amber-500/50 bg-amber-950/25 px-4 py-3 text-left text-amber-100"
-              >
-                <span>
-                  <span className="block font-bold text-amber-100">{heat.heat_no}</span>
-                  <span className="block text-sm text-amber-200/80">
-                    {heat.date} · {heat.weight_kg.toFixed(0)} kg
-                  </span>
-                </span>
-                <OpenHint />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
 
       <section className="space-y-3">
         <BilingualText as="h2" en="Spectro queue" hi="स्पेक्ट्रो कतार" className="text-lg font-bold text-slate-200" />

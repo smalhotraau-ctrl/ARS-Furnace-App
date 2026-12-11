@@ -78,6 +78,18 @@ export function PitFurnacePage() {
   const role = user.role
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
 
+  // Pit Furnace is inactive for now: only the Owner can open it (owner decision, Dec 2026).
+  const pitOpenTo: string[] = ['admin_owner']
+  if (!pitOpenTo.includes(role)) {
+    return (
+      <div className={floorWorkerPageClass(role)}>
+        <p className="rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-sm text-slate-300">
+          {t('Pit Furnace is not in use yet.', 'पिट फर्नेस अभी उपयोग में नहीं है।')}
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className={floorWorkerPageClass(role)}>
       <header className="space-y-2">

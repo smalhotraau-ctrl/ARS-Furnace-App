@@ -43,6 +43,7 @@ interface PlantDashboardProps {
   costingSheets: CostingSheetRecord[]
   costingStandards: CostingStandards | null
   costingAckRequired: boolean
+  outputEdits: HeatOutput[]
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
   onAcknowledgeException: (kind: ExceptionKind, ref: string, heatId: string | null) => Promise<void>
@@ -69,6 +70,7 @@ export function PlantDashboard({
   costingSheets,
   costingStandards,
   costingAckRequired,
+  outputEdits,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
   onAcknowledgeException,
@@ -98,6 +100,13 @@ export function PlantDashboard({
       label: `${t('Acknowledge costing', 'कॉस्टिंग स्वीकार करें')} · ${heatNo(s.heat_id)} · ${t('final cost', 'अंतिम लागत')} ${money(s.final_cost_per_kg)}/kg`,
       onOpen: () => goTo('costing', { heatId: s.heat_id }),
     })),
+    ...outputEdits
+      .filter((o) => heatIds.has(o.heat_id))
+      .map((o) => ({
+        key: `outedit-${o.id}`,
+        label: `${t('Output corrected by Plant Head', 'प्लांट हेड ने आउटपुट सुधारा')} · ${heatNo(o.heat_id)}`,
+        onOpen: () => goTo('output', { heatId: o.heat_id }),
+      })),
     ...premiumRequests.map((s) => ({
       key: `prem-${s.heat_id}`,
       label: `${t('Premium change', 'प्रीमियम बदलाव')} · ${heatNo(s.heat_id)} · ${money(s.premium_per_kg)} → ${money(s.premium_requested)}`,
