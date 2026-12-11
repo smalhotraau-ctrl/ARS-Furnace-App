@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../context/LanguageContext'
-import type { InwardEntry, IqcLot } from '../lib/rmInwardService'
+import { liveWeighments, lotBilledKg, type InwardEntry, type IqcLot } from '../lib/rmInwardService'
 import { MATERIAL_GROUP_LABELS, materialGroupOf, type MaterialType } from '../lib/rmMastersService'
 import { formatDate, formatKg, formatTime } from './rmUi'
 
@@ -16,18 +16,17 @@ interface Props {
   lot: IqcLot
   entry: InwardEntry
   partyName: string
-  billingName: string
+  billingName: (code: string) => string
   types: MaterialType[]
-  sorterName: string
-  checkerName: string | null
-  lotsSortedThatDay: number | null
+  userName: (id: string | null) => string
+  lotsFinishedThatDay: number | null
   onClose: () => void
 }
 
 // The printed IQC report, stapled to the purchase bill. Always printed light, like paper,
 // whatever the screen theme. Designed to feel like a finished job: lot number, a big
 // "aluminium recovered" ring, the sorter's name and the Plant Head's CHECKED stamp.
-export function IqcReport({ lot, entry, partyName, billingName, types, sorterName, checkerName, lotsSortedThatDay, onClose }: Props) {
+export function IqcReport({ lot, entry, partyName, billingName, types, userName, lotsFinishedThatDay, onClose }: Props) {
   const { t } = useLanguage()
 
   useEffect(() => {
@@ -45,9 +44,16 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
     const m = typeOf(id)
     return m ? materialGroupOf(m) === 'aluminium' : false
   }
+  const ws = liveWeighments(lot)
+  const perType = new Map<string, { kg: number; n: number }>()
+  for (const w of ws) {
+    const p = perType.get(w.materialTypeId) ?? { kg: 0, n: 0 }
+    perType.set(w.materialTypeId, { kg: p.kg + w.kg, n: p.n + 1 })
+  }
   let ai = 0
   let oi = 0
-  const rows = [...lot.lines]
+  const rows = [...perType]
+    .map(([id, p]) => ({ materialTypeId: id, kg: p.kg, n: p.n }))
     .sort((a, b) => Number(isAl(b.materialTypeId)) - Number(isAl(a.materialTypeId)) || b.kg - a.kg)
     .map((l) => ({
       ...l,
@@ -55,10 +61,13 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
       group: typeOf(l.materialTypeId) ? materialGroupOf(typeOf(l.materialTypeId)!) : 'aluminium',
       colour: isAl(l.materialTypeId) ? AL_COLOURS[ai++ % AL_COLOURS.length] : OTHER_COLOURS[oi++ % OTHER_COLOURS.length],
     }))
+  const billedLines = entry.lines.filter((l) => lot.lineIds.includes(l.id))
+  const billed = lotBilledKg(lot, entry)
   const total = rows.reduce((a, r) => a + r.kg, 0)
   const al = rows.filter((r) => r.group === 'aluminium').reduce((a, r) => a + r.kg, 0)
-  const diff = total - entry.billKg
-  const share = entry.billKg > 0 ? Math.min(al / entry.billKg, 1) : 0
+  const diff = total - billed
+  const share = billed > 0 ? Math.min(al / billed, 1) : 0
+  const when = lot.finishedAt ?? lot.openedAt
   const C = 2 * Math.PI * 50
 
   return createPortal(
@@ -81,15 +90,18 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
         </div>
 
         <div className="px-7 py-5">
+          <div className="mb-3 rounded-xl border border-[#e2e8f0] px-4 py-2 text-sm">
+            <span className="text-[#64748b]">{t('Billed on this lot', 'इस लॉट में बिल')}: </span>
+            <b>{billedLines.map((l) => `${billingName(l.billingTypeCode)} ${formatKg(l.kg)}`).join(' + ')}</b>
+          </div>
           <div className="mb-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
               [t('Party', 'पार्टी'), partyName],
               [t('Bill number', 'बिल नंबर'), entry.billNo],
               [t('Vehicle', 'गाड़ी'), entry.vehicleNo ?? '—'],
-              [t('Billed as', 'बिल में'), billingName],
-              [t('Date', 'तारीख'), formatDate(lot.sortedAt)],
-              [t('Kg on bill', 'बिल पर किलो'), formatKg(entry.billKg)],
-              [t('Kg sorted', 'छँटा किलो'), formatKg(total)],
+              [t('Date', 'तारीख'), formatDate(when)],
+              [t('Kg on bill', 'बिल पर किलो'), formatKg(billed)],
+              [t('Kg weighed', 'तौला किलो'), formatKg(total)],
               [t('Difference', 'अंतर'), `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${formatKg(Math.abs(diff))}`],
             ].map(([k, v]) => (
               <div key={k}>
@@ -100,7 +112,7 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
           </div>
 
           <div className="mb-5 grid items-center gap-5 rounded-2xl border border-[#bae6fd] bg-[#f0f9ff] p-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <svg viewBox="0 0 120 120" className="h-[120px] w-[120px]" role="img" aria-label={pct(al, entry.billKg)}>
+            <svg viewBox="0 0 120 120" className="h-[120px] w-[120px]" role="img" aria-label={pct(al, billed)}>
               <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" strokeWidth="14" />
               <circle
                 cx="60"
@@ -114,7 +126,7 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
                 transform="rotate(-90 60 60)"
               />
               <text x="60" y="66" textAnchor="middle" fontSize="22" fontWeight="800" fill="#0f172a">
-                {pct(al, entry.billKg)}
+                {pct(al, billed)}
               </text>
             </svg>
             <div>
@@ -123,8 +135,8 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
               </h3>
               <p className="text-sm text-[#334155]">
                 {t(
-                  `${pct(al, entry.billKg)} of the billed weight. Lot ${lot.lotNo ?? ''} is sorted and in stock.`,
-                  `बिल के वज़न का ${pct(al, entry.billKg)}। लॉट ${lot.lotNo ?? ''} छँट गया और स्टॉक में है।`,
+                  `${pct(al, billed)} of the billed weight. Lot ${lot.lotNo ?? ''} is sorted and in stock.`,
+                  `बिल के वज़न का ${pct(al, billed)}। लॉट ${lot.lotNo ?? ''} छँट गया और स्टॉक में है।`,
                 )}
               </p>
               <div className="mt-3 flex h-[18px] overflow-hidden rounded-full bg-[#e2e8f0]">
@@ -151,34 +163,49 @@ export function IqcReport({ lot, entry, partyName, billingName, types, sorterNam
                   <td className="border-b border-[#e2e8f0] py-2">
                     <span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: r.colour }} />
                     {r.name}
+                    {r.n > 1 && <span className="text-[#64748b]"> ({t(`${r.n} weighments`, `${r.n} बार तौला`)})</span>}
                   </td>
                   <td className="border-b border-[#e2e8f0] py-2">{t(MATERIAL_GROUP_LABELS[r.group].en, MATERIAL_GROUP_LABELS[r.group].hi)}</td>
                   <td className="border-b border-[#e2e8f0] py-2 text-right tabular-nums">{formatKg(r.kg)}</td>
-                  <td className="border-b border-[#e2e8f0] py-2 text-right tabular-nums">{pct(r.kg, entry.billKg)}</td>
+                  <td className="border-b border-[#e2e8f0] py-2 text-right tabular-nums">{pct(r.kg, billed)}</td>
                 </tr>
               ))}
               <tr className="font-bold">
-                <td className="py-2">{t('Total sorted', 'कुल छँटा')}</td>
+                <td className="py-2">{t('Total weighed', 'कुल तौला')}</td>
                 <td />
                 <td className="py-2 text-right tabular-nums">{formatKg(total)}</td>
-                <td className="py-2 text-right tabular-nums">{pct(total, entry.billKg)}</td>
+                <td className="py-2 text-right tabular-nums">{pct(total, billed)}</td>
               </tr>
             </tbody>
           </table>
 
+          <details className="mt-4 text-xs text-[#475569]" open>
+            <summary className="cursor-pointer font-semibold text-[#334155]">
+              {t(`Weighments (${ws.length})`, `वज़न (${ws.length})`)}
+            </summary>
+            <div className="mt-1 columns-2 gap-6">
+              {ws.map((w) => (
+                <p key={w.key} className="break-inside-avoid tabular-nums">
+                  {formatTime(w.createdAt)} · {typeOf(w.materialTypeId)?.name ?? ''} · {formatKg(w.kg)} · {userName(w.createdBy)}
+                </p>
+              ))}
+            </div>
+          </details>
+
           <div className="mt-6 grid grid-cols-2 gap-6 text-sm text-[#475569]">
             <div className="border-t border-[#cbd5e1] pt-2">
-              <b className="block text-[15px] text-[#0f172a]">{sorterName}</b>
-              {t('IQC Supervisor', 'आईक्यूसी सुपरवाइज़र')} · {t('sorted at', 'छँटाई')} {formatTime(lot.sortedAt)}
-              {lotsSortedThatDay != null && lotsSortedThatDay > 0 && (
+              <b className="block text-[15px] text-[#0f172a]">{userName(lot.finishedBy ?? lot.openedBy)}</b>
+              {t('IQC Supervisor', 'आईक्यूसी सुपरवाइज़र')}
+              {lot.finishedAt ? ` · ${t('finished at', 'पूरा')} ${formatTime(lot.finishedAt)}` : ''}
+              {lotsFinishedThatDay != null && lotsFinishedThatDay > 0 && (
                 <>
                   <br />
-                  {t(`Lots sorted that day: ${lotsSortedThatDay}`, `उस दिन छँटे लॉट: ${lotsSortedThatDay}`)}
+                  {t(`Lots finished that day: ${lotsFinishedThatDay}`, `उस दिन पूरे लॉट: ${lotsFinishedThatDay}`)}
                 </>
               )}
             </div>
             <div className="border-t border-[#cbd5e1] pt-2">
-              <b className="block text-[15px] text-[#0f172a]">{checkerName ?? t('Plant Head', 'प्लांट प्रमुख')}</b>
+              <b className="block text-[15px] text-[#0f172a]">{lot.checkedBy ? userName(lot.checkedBy) : t('Plant Head', 'प्लांट प्रमुख')}</b>
               {t('Checked by', 'जाँचकर्ता')}
               {lot.checkedAt ? ` · ${formatDate(lot.checkedAt)}` : ''}
               <br />

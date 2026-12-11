@@ -5,6 +5,7 @@ import { readableError } from '../../lib/errorMessage'
 import { floorWorkerPageClass } from '../../lib/pageLayout'
 import { fetchAllUsers } from '../../lib/userManagementService'
 import {
+  BUILT_IN_BILLING,
   decideListChange,
   fetchBillingTypes,
   fetchListChangeRequests,
@@ -168,7 +169,7 @@ export function RmListsPage() {
 
       {data && (
         <div className="grid gap-6 lg:grid-cols-2">
-          {data.billingTypes.map((bt) => (
+          {data.billingTypes.filter((bt) => BUILT_IN_BILLING.has(bt.code)).map((bt) => (
             <ListSection
               key={bt.code}
               title={t(bt.name, bt.nameHi)}
@@ -202,6 +203,26 @@ export function RmListsPage() {
             }
             onSwitch={(id, on) => propose({ target: 'material_type', action: on ? 'switch_on' : 'switch_off', targetId: id })}
           />
+          {data.billingTypes.some((bt) => !BUILT_IN_BILLING.has(bt.code) && !bt.clubbedInto) && (
+            <section className="space-y-2 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
+              <h2 className="text-base font-semibold text-slate-100">
+                {t('Other billed items (added at the gate)', 'अन्य बिल आइटम (गेट पर जोड़े गए)')}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {t('Approve or club these on the Today screen.', 'इन्हें "आज" स्क्रीन पर स्वीकृत करें या मिलाएँ।')}
+              </p>
+              <ul className="divide-y divide-slate-700/70 text-sm">
+                {data.billingTypes
+                  .filter((bt) => !BUILT_IN_BILLING.has(bt.code) && !bt.clubbedInto)
+                  .map((bt) => (
+                    <li key={bt.code} className="py-2 text-slate-200">
+                      {bt.name}
+                      {bt.approval === 'pending' && <span className="ml-2 text-xs text-amber-300">{t('(waiting for approval)', '(स्वीकृति बाकी)')}</span>}
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
           <ListSection
             title={t('Parties (Material from)', 'पार्टी (माल किससे)')}
             emptyText={t(
@@ -247,6 +268,8 @@ function describeChange(r: ListChangeRequest, data: Data | null, t: Translate): 
   const itemName = (() => {
     if (r.action === 'add') return r.payload.name ?? ''
     if (r.target === 'party') return data?.parties.find((p) => p.id === r.targetId)?.name ?? t('a party', 'एक पार्टी')
+    if (r.target === 'billing_type')
+      return data?.billingTypes.find((b) => b.id === r.targetId)?.name ?? t('a billed item', 'एक बिल आइटम')
     return data?.materialTypes.find((m) => m.id === r.targetId)?.name ?? t('a material type', 'एक माल प्रकार')
   })()
   const group = (() => {
@@ -267,7 +290,10 @@ function describeChange(r: ListChangeRequest, data: Data | null, t: Translate): 
         ? t(`Count ${itemName} as usable aluminium`, `${itemName} को उपयोगी एल्युमिनियम में गिनें`)
         : t(`Stop counting ${itemName} as usable aluminium`, `${itemName} को उपयोगी एल्युमिनियम में न गिनें`)
     case 'club': {
-      const into = data?.materialTypes.find((m) => m.id === r.payload.into_id)?.name ?? t('another material', 'दूसरा माल')
+      const into =
+        (r.payload.into_code
+          ? data?.billingTypes.find((b) => b.code === r.payload.into_code)?.name
+          : data?.materialTypes.find((m) => m.id === r.payload.into_id)?.name) ?? t('another item', 'दूसरा आइटम')
       return t(`Club ${itemName} into ${into}`, `${itemName} को ${into} में मिलाएँ`)
     }
   }

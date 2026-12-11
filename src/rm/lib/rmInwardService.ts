@@ -1,43 +1,33 @@
 import { supabase } from '../../lib/supabaseClient'
 import { createInFlightLock, insertIdempotent, insertManyIdempotent } from '../../lib/offlineQueueSync'
-import {
-  fetchBillingTypes,
-  fetchMaterialTypes,
-  fetchParties,
-  type MaterialType,
-} from './rmMastersService'
+import { fetchBillingTypes, fetchMaterialTypes, fetchParties, type MaterialType } from './rmMastersService'
 import {
   enqueueRmAction,
-  getCachedInward,
+  getCachedData,
   getCachedMasters,
   getRmPendingCount,
   getRmQueue,
+  removeLotActions,
   removeRmQueueAction,
-  repointIqcActions,
-  setCachedInward,
+  setCachedData,
   setCachedMasters,
   type CachedMasters,
 } from './rmOfflineStore'
 
 // Gate Entry and IQC (migration 42). Reads and writes only material.* — never furnace.*.
+//
+// A bill (inward entry) has one or more billed lines. Consumable lines go straight into stock.
+// The other lines are sorted by IQC in lots: all together (one lot) or line by line (one lot per
+// line). A lot gets weighments one at a time and is closed with "Finish IQC".
 const material = () => supabase.schema('material')
 
-export interface IqcLine {
-  materialTypeId: string
-  kg: number
-}
-
-export interface IqcLot {
+export interface InwardLine {
   id: string
-  lotNo: number | null
-  inwardEntryId: string
-  sortedBy: string
-  sortedAt: string
-  checkedBy: string | null
-  checkedAt: string | null
-  lines: IqcLine[]
-  /** Saved on this phone, not yet uploaded. */
-  pending?: boolean
+  lineNo: number
+  billingTypeCode: string
+  consumableTypeId: string | null
+  kg: number
+  ratePerKg: number | null
 }
 
 export interface InwardEntry {
@@ -46,19 +36,82 @@ export interface InwardEntry {
   partyId: string
   billNo: string
   vehicleNo: string | null
-  billingTypeCode: string
-  consumableTypeId: string | null
-  billKg: number
-  ratePerKg: number | null
   enteredBy: string
   enteredAt: string
-  lot: IqcLot | null
+  lines: InwardLine[]
   /** Saved on this phone, not yet uploaded. */
   pending?: boolean
 }
 
-export function isConsumableEntry(e: Pick<InwardEntry, 'billingTypeCode'>): boolean {
-  return e.billingTypeCode === 'CONSUMABLES'
+export interface Weighment {
+  key: string
+  materialTypeId: string
+  kg: number
+  createdBy: string
+  createdAt: string
+  cancelled: boolean
+  pending?: boolean
+}
+
+export interface IqcLot {
+  /** The lot's idempotency key: the one id that exists both on the phone and on the server. */
+  key: string
+  id: string | null
+  lotNo: number | null
+  inwardEntryId: string
+  lineIds: string[]
+  openedBy: string
+  openedAt: string
+  finishedBy: string | null
+  finishedAt: string | null
+  checkedBy: string | null
+  checkedAt: string | null
+  weighments: Weighment[]
+  pending?: boolean
+  finishPending?: boolean
+}
+
+export interface RmServerData {
+  entries: InwardEntry[]
+  lots: IqcLot[]
+}
+
+export function isConsumableLine(l: Pick<InwardLine, 'billingTypeCode'>): boolean {
+  return l.billingTypeCode === 'CONSUMABLES'
+}
+
+export function sortableLines(e: InwardEntry): InwardLine[] {
+  return e.lines.filter((l) => !isConsumableLine(l))
+}
+
+export function liveWeighments(lot: IqcLot): Weighment[] {
+  return lot.weighments.filter((w) => !w.cancelled)
+}
+
+export function isLotFinished(lot: IqcLot): boolean {
+  return lot.finishedAt != null || lot.finishPending === true
+}
+
+/** Lines of this bill not yet taken into any lot. */
+export function unsortedLines(e: InwardEntry, lots: IqcLot[]): InwardLine[] {
+  const taken = new Set(lots.flatMap((l) => l.lineIds))
+  return sortableLines(e).filter((l) => !taken.has(l.id))
+}
+
+export type EntryStatus = 'upload' | 'waiting' | 'in_progress' | 'sorted' | 'stock'
+
+export function entryStatus(e: InwardEntry, lots: IqcLot[]): EntryStatus {
+  if (e.pending) return 'upload'
+  const sortable = sortableLines(e)
+  if (sortable.length === 0) return 'stock'
+  if (unsortedLines(e, lots).length > 0) return 'waiting'
+  const mine = lots.filter((l) => l.inwardEntryId === e.id)
+  return mine.every(isLotFinished) ? 'sorted' : 'in_progress'
+}
+
+export function lotBilledKg(lot: IqcLot, entry: InwardEntry | undefined): number {
+  if (!entry) return 0
+  return entry.lines.filter((l) => lot.lineIds.includes(l.id)).reduce((a, l) => a + l.kg, 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -71,11 +124,7 @@ export async function loadMasters(): Promise<CachedMasters> {
     if (cached) return cached
   }
   try {
-    const [billingTypes, materialTypes, parties] = await Promise.all([
-      fetchBillingTypes(),
-      fetchMaterialTypes(),
-      fetchParties(),
-    ])
+    const [billingTypes, materialTypes, parties] = await Promise.all([fetchBillingTypes(), fetchMaterialTypes(), fetchParties()])
     const m = { billingTypes, materialTypes, parties }
     setCachedMasters(m)
     return m
@@ -92,118 +141,172 @@ export function sortableTypes(types: MaterialType[]): MaterialType[] {
 }
 
 // ---------------------------------------------------------------------------
-// Reading entries
+// Reading
 // ---------------------------------------------------------------------------
 
 function num(v: unknown): number {
   return v == null ? 0 : Number(v)
 }
 
-function rowToLot(r: Record<string, unknown>): IqcLot {
-  const lines = (Array.isArray(r.iqc_lines) ? r.iqc_lines : []) as Record<string, unknown>[]
+function str(v: unknown): string | null {
+  return v == null ? null : String(v)
+}
+
+function rowToLine(r: Record<string, unknown>): InwardLine {
   return {
     id: String(r.id),
-    lotNo: r.lot_no == null ? null : Number(r.lot_no),
-    inwardEntryId: String(r.inward_entry_id),
-    sortedBy: String(r.sorted_by),
-    sortedAt: String(r.sorted_at),
-    checkedBy: r.checked_by == null ? null : String(r.checked_by),
-    checkedAt: r.checked_at == null ? null : String(r.checked_at),
-    lines: lines.map((l) => ({ materialTypeId: String(l.material_type_id), kg: num(l.kg) })),
+    lineNo: num(r.line_no),
+    billingTypeCode: String(r.billing_type_code),
+    consumableTypeId: str(r.consumable_type_id),
+    kg: num(r.kg),
+    ratePerKg: r.rate_per_kg == null ? null : num(r.rate_per_kg),
   }
 }
 
 function rowToEntry(r: Record<string, unknown>): InwardEntry {
-  // A one-to-one embed comes back as an object; be safe if it comes back as a list.
-  const rawLot = Array.isArray(r.iqc_lots) ? r.iqc_lots[0] : r.iqc_lots
+  const lines = (Array.isArray(r.inward_lines) ? r.inward_lines : []) as Record<string, unknown>[]
   return {
     id: String(r.id),
     entryDate: String(r.entry_date),
     partyId: String(r.party_id),
     billNo: String(r.bill_no),
-    vehicleNo: r.vehicle_no == null ? null : String(r.vehicle_no),
-    billingTypeCode: String(r.billing_type_code),
-    consumableTypeId: r.consumable_type_id == null ? null : String(r.consumable_type_id),
-    billKg: num(r.bill_kg),
-    ratePerKg: r.rate_per_kg == null ? null : num(r.rate_per_kg),
+    vehicleNo: str(r.vehicle_no),
     enteredBy: String(r.entered_by),
     enteredAt: String(r.entered_at),
-    lot: rawLot ? rowToLot(rawLot as Record<string, unknown>) : null,
+    lines: lines.map(rowToLine).sort((a, b) => a.lineNo - b.lineNo),
   }
 }
 
-const ENTRY_SELECT = '*, iqc_lots(*, iqc_lines(material_type_id, kg))'
+function rowToLot(r: Record<string, unknown>): IqcLot {
+  const lotLines = (Array.isArray(r.iqc_lot_lines) ? r.iqc_lot_lines : []) as Record<string, unknown>[]
+  const ws = (Array.isArray(r.iqc_weighments) ? r.iqc_weighments : []) as Record<string, unknown>[]
+  return {
+    key: String(r.idempotency_key),
+    id: String(r.id),
+    lotNo: r.lot_no == null ? null : num(r.lot_no),
+    inwardEntryId: String(r.inward_entry_id),
+    lineIds: lotLines.map((x) => String(x.inward_line_id)),
+    openedBy: String(r.opened_by),
+    openedAt: String(r.opened_at),
+    finishedBy: str(r.finished_by),
+    finishedAt: str(r.finished_at),
+    checkedBy: str(r.checked_by),
+    checkedAt: str(r.checked_at),
+    weighments: ws
+      .map((w) => ({
+        key: String(w.idempotency_key),
+        materialTypeId: String(w.material_type_id),
+        kg: num(w.kg),
+        createdBy: String(w.created_by),
+        createdAt: String(w.created_at),
+        cancelled: w.cancelled_at != null,
+      }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  }
+}
 
-/** Trucks of the last `days` days, newest first, with their IQC lot. Cached for offline. */
-async function fetchServerInward(days: number): Promise<InwardEntry[]> {
+async function fetchServerData(days: number): Promise<RmServerData> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-  const { data, error } = await material()
-    .from('inward_entries')
-    .select(ENTRY_SELECT)
-    .gte('entered_at', since)
-    .order('entered_at', { ascending: false })
-    .limit(500)
-  if (error) throw error
-  return (data ?? []).map((r) => rowToEntry(r as Record<string, unknown>))
+  const [entriesRes, lotsRes] = await Promise.all([
+    material()
+      .from('inward_entries')
+      .select('*, inward_lines(*)')
+      .gte('entered_at', since)
+      .order('entered_at', { ascending: false })
+      .limit(500),
+    material()
+      .from('iqc_lots')
+      .select('*, iqc_lot_lines(inward_line_id), iqc_weighments(*), inward_entries(*, inward_lines(*))')
+      // Open lots and lots not yet checked are always shown, however old; the rest by date.
+      .or(`finished_at.is.null,checked_at.is.null,opened_at.gte.${since}`)
+      .order('opened_at', { ascending: false })
+      .limit(500),
+  ])
+  if (entriesRes.error) throw entriesRes.error
+  if (lotsRes.error) throw lotsRes.error
+  const entries = new Map<string, InwardEntry>()
+  for (const r of entriesRes.data ?? []) {
+    const e = rowToEntry(r as Record<string, unknown>)
+    entries.set(e.id, e)
+  }
+  const lots: IqcLot[] = []
+  for (const r of (lotsRes.data ?? []) as Record<string, unknown>[]) {
+    const lot = rowToLot(r)
+    // A lot that never got its bill lines (two phones raced for the same line) is ignored.
+    if (lot.lineIds.length === 0) continue
+    lots.push(lot)
+    const embedded = Array.isArray(r.inward_entries) ? r.inward_entries[0] : r.inward_entries
+    if (embedded && !entries.has(lot.inwardEntryId)) entries.set(lot.inwardEntryId, rowToEntry(embedded as Record<string, unknown>))
+  }
+  return { entries: [...entries.values()].sort((a, b) => b.enteredAt.localeCompare(a.enteredAt)), lots }
 }
 
-/** Server entries plus anything still waiting on this phone, so a save shows at once. */
-function mergeWithQueue(server: InwardEntry[]): InwardEntry[] {
-  const queue = getRmQueue()
-  const pendingEntries: InwardEntry[] = []
-  for (const a of queue) {
-    if (a.kind !== 'inward_insert') continue
-    const p = a.payload
-    pendingEntries.push({
-      id: a.localId,
-      entryDate: String(p.entry_date ?? ''),
-      partyId: String(p.party_id),
-      billNo: String(p.bill_no),
-      vehicleNo: p.vehicle_no == null ? null : String(p.vehicle_no),
-      billingTypeCode: String(p.billing_type_code),
-      consumableTypeId: p.consumable_type_id == null ? null : String(p.consumable_type_id),
-      billKg: num(p.bill_kg),
-      ratePerKg: p.rate_per_kg == null ? null : num(p.rate_per_kg),
-      enteredBy: String(p.entered_by),
-      enteredAt: a.queuedAt,
-      lot: null,
-      pending: true,
-    })
-  }
-  const serverKeys = new Set(server.map((e) => e.id))
-  const all = [...pendingEntries.filter((e) => !serverKeys.has(e.id)), ...server]
-  for (const a of queue) {
-    if (a.kind !== 'iqc_insert') continue
-    const entry = all.find((e) => e.id === a.inwardEntryId)
-    if (entry && !entry.lot) {
-      entry.lot = {
-        id: String(a.lot.idempotency_key),
+/** Server data plus everything still waiting on this phone, so a save shows at once. */
+function mergeWithQueue(server: RmServerData): RmServerData {
+  const entries = server.entries.map((e) => ({ ...e }))
+  const lots = server.lots.map((l) => ({ ...l, weighments: l.weighments.map((w) => ({ ...w })) }))
+  const byKey = new Map(lots.map((l) => [l.key, l]))
+  for (const a of getRmQueue()) {
+    if (a.kind === 'inward_insert') {
+      if (entries.some((e) => e.id === a.localId)) continue
+      entries.unshift({
+        ...rowToEntry({ ...a.entry, id: a.localId, entered_at: a.queuedAt, inward_lines: a.lines.map((l) => ({ ...l, id: l.idempotency_key })) }),
+        pending: true,
+      })
+    } else if (a.kind === 'lot_open') {
+      if (byKey.has(a.lotKey)) continue
+      const lot: IqcLot = {
+        key: a.lotKey,
+        id: null,
         lotNo: null,
-        inwardEntryId: a.inwardEntryId,
-        sortedBy: String(a.lot.sorted_by),
-        sortedAt: a.queuedAt,
+        inwardEntryId: String(a.lot.inward_entry_id),
+        lineIds: a.lotLines.map((x) => String(x.inward_line_id)),
+        openedBy: String(a.lot.opened_by),
+        openedAt: a.queuedAt,
+        finishedBy: null,
+        finishedAt: null,
         checkedBy: null,
         checkedAt: null,
-        lines: a.lines.map((l) => ({ materialTypeId: String(l.material_type_id), kg: num(l.kg) })),
+        weighments: [],
         pending: true,
       }
+      lots.unshift(lot)
+      byKey.set(a.lotKey, lot)
+    } else if (a.kind === 'weighment') {
+      const lot = byKey.get(a.lotKey)
+      const p = a.payload
+      if (lot && !lot.weighments.some((w) => w.key === p.idempotency_key))
+        lot.weighments.push({
+          key: String(p.idempotency_key),
+          materialTypeId: String(p.material_type_id),
+          kg: num(p.kg),
+          createdBy: String(p.created_by),
+          createdAt: a.queuedAt,
+          cancelled: false,
+          pending: true,
+        })
+    } else if (a.kind === 'weighment_cancel') {
+      for (const lot of lots) for (const w of lot.weighments) if (w.key === a.weighmentKey) w.cancelled = true
+    } else if (a.kind === 'lot_finish') {
+      const lot = byKey.get(a.lotKey)
+      if (lot && !lot.finishedAt) lot.finishPending = true
     }
   }
-  return all
+  return { entries, lots }
 }
 
-export async function fetchRecentInward(days = 30): Promise<InwardEntry[]> {
+export async function fetchRmData(days = 30): Promise<RmServerData> {
   if (navigator.onLine) {
     await syncRmQueue().catch(() => undefined)
     try {
-      const server = await fetchServerInward(days)
-      setCachedInward(server)
+      const server = await fetchServerData(days)
+      setCachedData(server)
       return mergeWithQueue(server)
     } catch (err) {
-      if (getCachedInward().length === 0) throw err
+      if (!getCachedData()) throw err
     }
   }
-  return mergeWithQueue(getCachedInward())
+  return mergeWithQueue(getCachedData() ?? { entries: [], lots: [] })
 }
 
 // ---------------------------------------------------------------------------
@@ -214,51 +317,83 @@ function todayIst(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
 }
 
-export interface NewInwardEntry {
-  partyId: string
-  billNo: string
-  vehicleNo: string
+export interface NewBillLine {
   billingTypeCode: string
   consumableTypeId: string | null
-  billKg: number
+  kg: number
   ratePerKg: number | null
 }
 
-export function saveInwardEntry(userId: string, input: NewInwardEntry): void {
+export interface NewBill {
+  partyId: string
+  billNo: string
+  vehicleNo: string
+  lines: NewBillLine[]
+}
+
+function kick() {
+  if (navigator.onLine) void syncRmQueue()
+}
+
+export function saveBill(userId: string, bill: NewBill): void {
   const key = crypto.randomUUID()
   enqueueRmAction({
     kind: 'inward_insert',
     localId: key,
-    payload: {
+    entry: {
       idempotency_key: key,
       entry_date: todayIst(),
-      party_id: input.partyId,
-      bill_no: input.billNo.trim(),
-      vehicle_no: input.vehicleNo.trim() || null,
-      billing_type_code: input.billingTypeCode,
-      consumable_type_id: input.billingTypeCode === 'CONSUMABLES' ? input.consumableTypeId : null,
-      bill_kg: input.billKg,
-      rate_per_kg: input.ratePerKg,
+      party_id: bill.partyId,
+      bill_no: bill.billNo.trim(),
+      vehicle_no: bill.vehicleNo.trim() || null,
       entered_by: userId,
     },
-  })
-  if (navigator.onLine) void syncRmQueue()
-}
-
-export function saveIqcLot(userId: string, inwardEntryId: string, lines: IqcLine[]): void {
-  const lotKey = crypto.randomUUID()
-  enqueueRmAction({
-    kind: 'iqc_insert',
-    inwardEntryId,
-    lot: { idempotency_key: lotKey, inward_entry_id: inwardEntryId, sorted_by: userId },
-    lines: lines.map((l) => ({
+    lines: bill.lines.map((l, i) => ({
       idempotency_key: crypto.randomUUID(),
-      material_type_id: l.materialTypeId,
+      line_no: i + 1,
+      billing_type_code: l.billingTypeCode,
+      consumable_type_id: l.billingTypeCode === 'CONSUMABLES' ? l.consumableTypeId : null,
       kg: l.kg,
-      created_by: userId,
+      rate_per_kg: l.ratePerKg,
+      entered_by: userId,
     })),
   })
-  if (navigator.onLine) void syncRmQueue()
+  kick()
+}
+
+/** Opens one lot over the given billed lines. Returns the lot's key. */
+export function openLot(userId: string, inwardEntryId: string, lineIds: string[]): string {
+  const lotKey = crypto.randomUUID()
+  enqueueRmAction({
+    kind: 'lot_open',
+    lotKey,
+    lot: { idempotency_key: lotKey, inward_entry_id: inwardEntryId, opened_by: userId },
+    lotLines: lineIds.map((id) => ({ idempotency_key: crypto.randomUUID(), inward_line_id: id, created_by: userId })),
+  })
+  kick()
+  return lotKey
+}
+
+export function addWeighment(userId: string, lotKey: string, materialTypeId: string, kg: number): void {
+  enqueueRmAction({
+    kind: 'weighment',
+    lotKey,
+    payload: { idempotency_key: crypto.randomUUID(), material_type_id: materialTypeId, kg, created_by: userId },
+  })
+  kick()
+}
+
+/** A weighment still on the phone is simply removed; an uploaded one is marked cancelled. */
+export function cancelWeighment(weighmentKey: string): void {
+  const queued = getRmQueue().find((a) => a.kind === 'weighment' && a.payload.idempotency_key === weighmentKey)
+  if (queued) removeRmQueueAction(queued.queueId)
+  else enqueueRmAction({ kind: 'weighment_cancel', weighmentKey })
+  kick()
+}
+
+export function finishLot(lotKey: string): void {
+  enqueueRmAction({ kind: 'lot_finish', lotKey })
+  kick()
 }
 
 const withRmSyncLock = createInFlightLock<number>()
@@ -267,48 +402,95 @@ export function syncRmQueue(): Promise<number> {
   return withRmSyncLock(runRmQueueSync)
 }
 
-/** Messages for saves the server can never accept (e.g. another IQC person sorted the truck first). */
-const droppedNotices: string[] = []
+/** Lots this phone opened that another phone had already started on the same bill lines. */
+const droppedLots: string[] = []
 
-export function takeDroppedNotices(): string[] {
-  return droppedNotices.splice(0, droppedNotices.length)
+export function takeDroppedLots(): string[] {
+  return droppedLots.splice(0, droppedLots.length)
+}
+
+async function lotIdForKey(lotKey: string, cache: Map<string, string>): Promise<string | null> {
+  if (cache.has(lotKey)) return cache.get(lotKey)!
+  const { data } = await material().from('iqc_lots').select('id').eq('idempotency_key', lotKey).maybeSingle()
+  if (!data) return null
+  cache.set(lotKey, String(data.id))
+  return String(data.id)
 }
 
 async function runRmQueueSync(): Promise<number> {
   if (!navigator.onLine) return getRmPendingCount()
+  const lotIds = new Map<string, string>()
 
-  // Gate entries first: an IQC save on this phone can refer to a truck still waiting to upload.
-  const queue = [...getRmQueue()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'inward_insert' ? -1 : 1))
+  for (const action of [...getRmQueue()]) {
+    // Skip anything removed by an earlier step of this same pass.
+    if (!getRmQueue().some((a) => a.queueId === action.queueId)) continue
+    const earlier = getRmQueue().slice(0, getRmQueue().findIndex((a) => a.queueId === action.queueId))
 
-  for (const action of queue) {
     if (action.kind === 'inward_insert') {
-      const { row, error } = await insertIdempotent(material, 'inward_entries', action.payload)
+      const { row, error } = await insertIdempotent(material, 'inward_entries', action.entry)
       if (error || !row) continue
-      // An IQC save made against the not-yet-uploaded truck now points at its real id.
-      repointIqcActions(action.localId, String(row.id))
+      const lines = action.lines.map((l) => ({ ...l, inward_entry_id: String(row.id) }))
+      const res = await insertManyIdempotent(material, 'inward_lines', lines)
+      if (res.error) continue
       removeRmQueueAction(action.queueId)
       continue
     }
 
-    if (action.kind === 'iqc_insert') {
-      // Re-read: the truck it belongs to may have just uploaded and given it a real id.
-      const fresh = getRmQueue().find((a) => a.queueId === action.queueId)
-      if (!fresh || fresh.kind !== 'iqc_insert') continue
-      Object.assign(action, fresh)
-      if (getRmQueue().some((a) => a.kind === 'inward_insert' && a.localId === action.inwardEntryId)) continue
-      const { row, error } = await insertIdempotent(material, 'iqc_lots', action.lot, {
-        sameRecordKeys: ['inward_entry_id'],
+    if (action.kind === 'lot_open') {
+      // Another phone may already have taken one of these lines into its own lot.
+      const lineIds = action.lotLines.map((x) => String(x.inward_line_id))
+      const { data: taken, error: takenErr } = await material()
+        .from('iqc_lot_lines')
+        .select('inward_line_id, iqc_lots!inner(idempotency_key)')
+        .in('inward_line_id', lineIds)
+      if (takenErr) continue
+      const byOther = (taken ?? []).some((t) => {
+        const lot = (Array.isArray(t.iqc_lots) ? t.iqc_lots[0] : t.iqc_lots) as { idempotency_key?: string } | null
+        return lot?.idempotency_key !== action.lotKey
       })
-      if (error || !row) continue
-      if (String(row.idempotency_key) !== String(action.lot.idempotency_key)) {
-        // Someone else already saved the IQC for this truck. Ours can never be accepted.
-        droppedNotices.push(String(action.inwardEntryId))
-        removeRmQueueAction(action.queueId)
+      if (byOther) {
+        droppedLots.push(action.lotKey)
+        removeLotActions(action.lotKey)
         continue
       }
-      const lines = action.lines.map((l) => ({ ...l, lot_id: String(row.id) }))
-      const { error: linesError } = await insertManyIdempotent(material, 'iqc_lines', lines)
-      if (linesError) continue
+      const { row, error } = await insertIdempotent(material, 'iqc_lots', action.lot)
+      if (error || !row) continue
+      lotIds.set(action.lotKey, String(row.id))
+      const res = await insertManyIdempotent(
+        material,
+        'iqc_lot_lines',
+        action.lotLines.map((x) => ({ ...x, lot_id: String(row.id) })),
+      )
+      if (res.error) continue
+      removeRmQueueAction(action.queueId)
+      continue
+    }
+
+    if (action.kind === 'weighment') {
+      if (earlier.some((a) => a.kind === 'lot_open' && a.lotKey === action.lotKey)) continue
+      const lotId = await lotIdForKey(action.lotKey, lotIds)
+      if (!lotId) continue
+      const { row, error } = await insertIdempotent(material, 'iqc_weighments', { ...action.payload, lot_id: lotId })
+      if (error || !row) continue
+      removeRmQueueAction(action.queueId)
+      continue
+    }
+
+    if (action.kind === 'weighment_cancel') {
+      const { error } = await material().rpc('cancel_weighment', { p_idempotency_key: action.weighmentKey })
+      if (error) continue
+      removeRmQueueAction(action.queueId)
+      continue
+    }
+
+    if (action.kind === 'lot_finish') {
+      // Every weighment and cancel of this lot must be on the server before it is closed.
+      const blocked = earlier.some(
+        (a) => (a.kind === 'lot_open' || a.kind === 'weighment') && a.lotKey === action.lotKey,
+      ) || earlier.some((a) => a.kind === 'weighment_cancel')
+      if (blocked) continue
+      const { error } = await material().rpc('finish_iqc_lot', { p_lot_key: action.lotKey })
+      if (error) continue
       removeRmQueueAction(action.queueId)
     }
   }
@@ -319,47 +501,22 @@ async function runRmQueueSync(): Promise<number> {
 // Office: checking lots, opening stock, stock
 // ---------------------------------------------------------------------------
 
-export interface LotWithEntry {
-  lot: IqcLot
-  entry: InwardEntry
-}
-
-export async function fetchLotsForOffice(): Promise<{ toCheck: LotWithEntry[]; recentChecked: LotWithEntry[] }> {
-  const sel = '*, iqc_lines(material_type_id, kg), inward_entries(*)'
-  const [a, b] = await Promise.all([
-    material().from('iqc_lots').select(sel).is('checked_at', null).order('sorted_at').limit(200),
-    material().from('iqc_lots').select(sel).not('checked_at', 'is', null).order('checked_at', { ascending: false }).limit(20),
-  ])
-  if (a.error) throw a.error
-  if (b.error) throw b.error
-  const map = (rows: Record<string, unknown>[]) =>
-    rows.map((r) => {
-      const e = (Array.isArray(r.inward_entries) ? r.inward_entries[0] : r.inward_entries) as Record<string, unknown>
-      return { lot: rowToLot(r), entry: rowToEntry({ ...e, iqc_lots: null }) }
-    })
-  return {
-    // A lot whose lines have not reached the server yet cannot be checked: hide until complete.
-    toCheck: map((a.data ?? []) as Record<string, unknown>[]).filter((x) => x.lot.lines.length > 0),
-    recentChecked: map((b.data ?? []) as Record<string, unknown>[]),
-  }
-}
-
 export async function checkIqcLot(lotId: string): Promise<void> {
   const { error } = await material().rpc('check_iqc_lot', { p_lot_id: lotId })
   if (error) throw error
 }
 
-/** How many lots this person sorted on the same day (IST) as `sortedAt` — for the report. */
-export async function countLotsSortedSameDay(userId: string, sortedAt: string): Promise<number | null> {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(sortedAt))
+/** How many lots this person finished on the same day (IST) — for the report. */
+export async function countLotsFinishedSameDay(userId: string, finishedAt: string): Promise<number | null> {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(finishedAt))
   const start = new Date(`${day}T00:00:00+05:30`).toISOString()
   const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000).toISOString()
   const { count, error } = await material()
     .from('iqc_lots')
     .select('id', { count: 'exact', head: true })
-    .eq('sorted_by', userId)
-    .gte('sorted_at', start)
-    .lt('sorted_at', end)
+    .eq('finished_by', userId)
+    .gte('finished_at', start)
+    .lt('finished_at', end)
   if (error) return null
   return count ?? 0
 }

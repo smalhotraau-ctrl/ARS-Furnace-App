@@ -234,3 +234,6 @@ The owner found the first build confusing and asked for a much simpler app. Clic
 | 24 | Opening stock | One figure per material from purchase records, entered once by Plant Head. Trial start day = day one. |
 | 25 | Stock screen | Opening, received, issued to furnace, sold/disposed, in stock (last two from Round 2). |
 | 26 | Cut from version 1 | Store person, photos, flag-limit settings, cost per usable kg, monthly count. |
+| 27 | Several billed items per bill | One truck entry = one bill with one line per billed item (kg, rate). Consumable lines straight to stock. |
+| 28 | New billed item | Gate can add one while entering a bill ("needs sorting" or "consumable, straight to stock"); usable at once, Plant Head approves; duplicates clubbed via Owner. |
+| 29 | Sorting and weighing | IQC chooses per bill: sort all together (one lot) or line by line (one lot per line). Each lot has one or more weighments, saved one by one, can be continued later; "Finish IQC" closes it. A wrong weighment can be cancelled while the lot is open. Each weighment counts in stock when saved. |

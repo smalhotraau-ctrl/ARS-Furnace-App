@@ -1,27 +1,48 @@
-// Raw Material offline storage: the upload queue for Gate Entry and IQC saves, and cached lists
+// Raw Material offline storage: the upload queue for Gate Entry and IQC saves, and cached data
 // so the phone screens still open on a weak network. Same pattern as the Furnace queues
 // (src/lib/*OfflineStore.ts); listed in src/lib/pendingUploads.ts so Sign out uploads it first.
 import type { BillingType, MaterialType, Party } from './rmMastersService'
-import type { InwardEntry } from './rmInwardService'
+import type { RmServerData } from './rmInwardService'
 
 const QUEUE_KEY = 'rm:queue'
 const MASTERS_KEY = 'rm:masters'
-const INWARD_KEY = 'rm:inward'
+const DATA_KEY = 'rm:data'
 
+/** A bill and its billed lines. */
 export interface PendingInwardInsert {
   kind: 'inward_insert'
   localId: string
-  payload: Record<string, unknown>
-}
-
-export interface PendingIqcInsert {
-  kind: 'iqc_insert'
-  inwardEntryId: string
-  lot: Record<string, unknown>
+  entry: Record<string, unknown>
   lines: Record<string, unknown>[]
 }
 
-export type RmQueueAction = (PendingInwardInsert | PendingIqcInsert) & { queueId: string; queuedAt: string }
+/** IQC opens a lot over one or more billed lines. */
+export interface PendingLotOpen {
+  kind: 'lot_open'
+  lotKey: string
+  lot: Record<string, unknown>
+  lotLines: Record<string, unknown>[]
+}
+
+/** One weighment on a lot (the lot may itself still be waiting to upload). */
+export interface PendingWeighment {
+  kind: 'weighment'
+  lotKey: string
+  payload: Record<string, unknown>
+}
+
+export interface PendingWeighmentCancel {
+  kind: 'weighment_cancel'
+  weighmentKey: string
+}
+
+export interface PendingLotFinish {
+  kind: 'lot_finish'
+  lotKey: string
+}
+
+export type RmAction = PendingInwardInsert | PendingLotOpen | PendingWeighment | PendingWeighmentCancel | PendingLotFinish
+export type RmQueueAction = RmAction & { queueId: string; queuedAt: string }
 
 export interface CachedMasters {
   billingTypes: BillingType[]
@@ -54,7 +75,7 @@ function setRmQueue(queue: RmQueueAction[]) {
   writeJson(QUEUE_KEY, queue)
 }
 
-export function enqueueRmAction(action: PendingInwardInsert | PendingIqcInsert) {
+export function enqueueRmAction(action: RmAction) {
   setRmQueue([...getRmQueue(), { ...action, queueId: crypto.randomUUID(), queuedAt: new Date().toISOString() }])
 }
 
@@ -62,15 +83,9 @@ export function removeRmQueueAction(queueId: string) {
   setRmQueue(getRmQueue().filter((a) => a.queueId !== queueId))
 }
 
-/** After a truck uploads, IQC saves made against its phone-only id now use the server id. */
-export function repointIqcActions(localId: string, serverId: string) {
-  setRmQueue(
-    getRmQueue().map((a) =>
-      a.kind === 'iqc_insert' && a.inwardEntryId === localId
-        ? { ...a, inwardEntryId: serverId, lot: { ...a.lot, inward_entry_id: serverId } }
-        : a,
-    ),
-  )
+/** Drops every queued action for a lot (used when another phone already sorted those lines). */
+export function removeLotActions(lotKey: string) {
+  setRmQueue(getRmQueue().filter((a) => !('lotKey' in a) || a.lotKey !== lotKey))
 }
 
 export function getRmPendingCount(): number {
@@ -85,10 +100,10 @@ export function setCachedMasters(m: CachedMasters) {
   writeJson(MASTERS_KEY, m)
 }
 
-export function getCachedInward(): InwardEntry[] {
-  return readJson<InwardEntry[]>(INWARD_KEY, [])
+export function getCachedData(): RmServerData | null {
+  return readJson<RmServerData | null>(DATA_KEY, null)
 }
 
-export function setCachedInward(rows: InwardEntry[]) {
-  writeJson(INWARD_KEY, rows)
+export function setCachedData(d: RmServerData) {
+  writeJson(DATA_KEY, d)
 }

@@ -5,11 +5,20 @@ import { supabase } from '../../lib/supabaseClient'
 const material = () => supabase.schema('material')
 
 export interface BillingType {
+  id: string
   code: string
   name: string
   nameHi: string
   sortOrder: number
+  /** 'pending' = added at the gate, waiting for Plant Head (usable meanwhile). */
+  approval: 'approved' | 'pending'
+  active: boolean
+  clubbedInto: string | null
+  createdBy: string | null
 }
+
+/** The three billed items every bill can use; they cannot be clubbed away. */
+export const BUILT_IN_BILLING = new Set(['AL_SCRAP', 'AL_INGOT', 'CONSUMABLES'])
 
 export type MaterialCategory = 'furnace' | 'by_product'
 
@@ -53,14 +62,19 @@ export interface Party {
 export async function fetchBillingTypes(): Promise<BillingType[]> {
   const { data, error } = await material()
     .from('billing_types')
-    .select('code, name, name_hi, sort_order')
+    .select('id, code, name, name_hi, sort_order, approval, active, clubbed_into, created_by')
     .order('sort_order')
   if (error) throw error
   return (data ?? []).map((r) => ({
+    id: String(r.id),
     code: String(r.code),
     name: String(r.name),
     nameHi: String(r.name_hi),
     sortOrder: Number(r.sort_order),
+    approval: r.approval === 'pending' ? 'pending' : 'approved',
+    active: r.active !== false,
+    clubbedInto: r.clubbed_into == null ? null : String(r.clubbed_into),
+    createdBy: r.created_by == null ? null : String(r.created_by),
   }))
 }
 
@@ -96,7 +110,7 @@ export async function fetchParties(): Promise<Party[]> {
 // applied at once. All changes go through database functions, never direct table writes.
 // ---------------------------------------------------------------------------
 
-export type ListTarget = 'party' | 'material_type'
+export type ListTarget = 'party' | 'material_type' | 'billing_type'
 export type ListAction = 'add' | 'switch_off' | 'switch_on' | 'set_usable' | 'club'
 export type ListChangeStatus = 'pending' | 'approved' | 'rejected'
 
@@ -110,8 +124,10 @@ export interface ListChangeRequest {
     billing_type_code?: string | null
     category?: MaterialCategory
     counts_as_usable?: boolean
-    /** For 'club': the material it is counted under from now on. */
+    /** For 'club' of a material type: the material it is counted under from now on. */
     into_id?: string
+    /** For 'club' of a billed item: the billed item it is shown as from now on. */
+    into_code?: string
   }
   reason: string | null
   requestedBy: string
@@ -130,7 +146,7 @@ export async function fetchListChangeRequests(): Promise<ListChangeRequest[]> {
   if (error) throw error
   return (data ?? []).map((r) => ({
     id: String(r.id),
-    target: r.target === 'party' ? 'party' : 'material_type',
+    target: r.target === 'party' ? 'party' : r.target === 'billing_type' ? 'billing_type' : 'material_type',
     action: r.action as ListAction,
     targetId: r.target_id == null ? null : String(r.target_id),
     payload: (r.payload ?? {}) as ListChangeRequest['payload'],
@@ -184,5 +200,23 @@ export async function addMaterialTypeFromIqc(name: string, group: 'aluminium' | 
 
 export async function approveMaterialType(id: string): Promise<void> {
   const { error } = await material().rpc('approve_material_type', { p_id: id })
+  if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Billed items added at the gate (migration 42)
+// ---------------------------------------------------------------------------
+
+export type NewBilledKind = 'sortable' | 'consumable'
+
+/** Returns the new billed item's code (sortable) or the new consumable's material id. */
+export async function addBilledItem(name: string, kind: NewBilledKind): Promise<string> {
+  const { data, error } = await material().rpc('add_billed_item', { p_name: name, p_kind: kind })
+  if (error) throw error
+  return String(data)
+}
+
+export async function approveBillingType(code: string): Promise<void> {
+  const { error } = await material().rpc('approve_billing_type', { p_code: code })
   if (error) throw error
 }
