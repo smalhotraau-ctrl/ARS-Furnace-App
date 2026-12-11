@@ -92,6 +92,7 @@ export function HeatChargingPage() {
   const [tab, setTab] = useState<'charge' | 'cycle'>('charge')
   const [fuelPrompt, setFuelPrompt] = useState(false)
   const [showStartForm, setShowStartForm] = useState(false)
+  const [startFurnace, setStartFurnace] = useState('')
   // How often each material has been charged across all heats — tiles show most-used first.
   const [usage, setUsage] = useState<Map<string, number>>(new Map())
 
@@ -269,6 +270,10 @@ export function HeatChargingPage() {
   // Opened from a dashboard item: select that heat (from history if it is closed).
   useEffect(() => {
     if (loading || !navTarget) return
+    if (navTarget.startFurnace) {
+      setStartFurnace(navTarget.startFurnace)
+      setShowStartForm(true)
+    }
     const heat = navTarget.heatId ? heats.find((h) => h.id === navTarget.heatId) : undefined
     if (heat) {
       if (!isActiveHeat(heat.status)) setShowHistory(true)
@@ -350,6 +355,8 @@ export function HeatChargingPage() {
           {canStartAndCharge &&
             (activeHeats.length === 0 || showStartForm ? (
               <StartHeatForm
+                key={startFurnace}
+                initialFurnace={startFurnace}
                 furnaces={furnaces}
                 batchPlans={batchPlans}
                 gradeCodes={gradeCodes}

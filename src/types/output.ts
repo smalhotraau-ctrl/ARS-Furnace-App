@@ -29,6 +29,20 @@ export interface HeatOutput {
   verified_at: string | null
   recorded_by: string
   recorded_at: string
+  // Plant Head correction at verification (migration 43); the Owner acknowledges it.
+  edited_by?: string | null
+  edited_at?: string | null
+  edit_note?: string | null
+  original_values?: {
+    ingot_kg: number
+    dross_kg: number
+    rejection_kg: number
+    iron_kg: number
+    exceptional_kg: number | null
+    exceptional_label: string | null
+  } | null
+  edit_acknowledged_by?: string | null
+  edit_acknowledged_at?: string | null
   _localId?: string
   _pending?: boolean
 }

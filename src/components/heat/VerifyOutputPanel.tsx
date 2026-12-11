@@ -5,6 +5,8 @@ import type { HeatOutput, MaterialYieldStandardRow } from '../../types/output'
 import { YIELD_METRIC_LABELS } from '../../types/output'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
+import { OutputEntryForm } from './OutputEntryForm'
+import { readableError } from '../../lib/errorMessage'
 
 interface VerifyOutputPanelProps {
   output: HeatOutput
@@ -12,14 +14,29 @@ interface VerifyOutputPanelProps {
   yieldStandards: MaterialYieldStandardRow[]
   showFlagPreview: boolean
   onVerify: () => Promise<void>
+  /** Plant Head only: correct the figures before verifying (the Owner acknowledges it). */
+  canCorrect?: boolean
+  chargedNetKg?: number
+  onCorrect?: (values: Parameters<Parameters<typeof OutputEntryForm>[0]['onSubmit']>[0], note: string) => Promise<void>
 }
 
 // QA or Plant Head verification (either one, not both) — moves the heat to Closed and posts
 // fg_stock. The yield-exceptions preview here is only ever shown to Plant Head, never QA,
 // matching the Yield Exceptions panel visibility rule in 03b/03f §4.
-export function VerifyOutputPanel({ output, chargeLines, yieldStandards, showFlagPreview, onVerify }: VerifyOutputPanelProps) {
+export function VerifyOutputPanel({
+  output,
+  chargeLines,
+  yieldStandards,
+  showFlagPreview,
+  onVerify,
+  canCorrect = false,
+  chargedNetKg = 0,
+  onCorrect,
+}: VerifyOutputPanelProps) {
   const { t } = useLanguage()
   const [submitting, setSubmitting] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const flagCandidates = useMemo(() => {
     if (!showFlagPreview) return []
@@ -42,6 +59,28 @@ export function VerifyOutputPanel({ output, chargeLines, yieldStandards, showFla
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (correcting && onCorrect) {
+    return (
+      <div className="space-y-2">
+        <OutputEntryForm
+          chargedNetKg={chargedNetKg}
+          initial={output}
+          onCancel={() => setCorrecting(false)}
+          onSubmit={async (values, note) => {
+            setError(null)
+            try {
+              await onCorrect(values, note)
+              setCorrecting(false)
+            } catch (err) {
+              setError(readableError(err, t))
+            }
+          }}
+        />
+        {error && <p className="rounded-xl border border-red-500/40 bg-red-950/30 px-4 py-2 text-sm text-red-200">{error}</p>}
+      </div>
+    )
   }
 
   return (
@@ -84,6 +123,16 @@ export function VerifyOutputPanel({ output, chargeLines, yieldStandards, showFla
       >
         {t('Verify & Close', 'सत्यापित करें व बंद करें')}
       </button>
+      {canCorrect && onCorrect && (
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => setCorrecting(true)}
+          className="min-h-12 w-full rounded-xl border border-purple-400/60 text-base font-semibold text-purple-100 disabled:opacity-50"
+        >
+          {t('Figures wrong? Correct them first', 'आंकड़े गलत? पहले सुधारें')}
+        </button>
+      )}
     </section>
   )
 }

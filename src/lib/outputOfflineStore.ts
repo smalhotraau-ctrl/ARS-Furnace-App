@@ -153,6 +153,12 @@ export function rowToHeatOutput(row: Record<string, unknown>): HeatOutput {
     verified_at: row.verified_at ? String(row.verified_at) : null,
     recorded_by: String(row.recorded_by),
     recorded_at: String(row.recorded_at),
+    edited_by: row.edited_by ? String(row.edited_by) : null,
+    edited_at: row.edited_at ? String(row.edited_at) : null,
+    edit_note: row.edit_note ? String(row.edit_note) : null,
+    original_values: (row.original_values as HeatOutput['original_values']) ?? null,
+    edit_acknowledged_by: row.edit_acknowledged_by ? String(row.edit_acknowledged_by) : null,
+    edit_acknowledged_at: row.edit_acknowledged_at ? String(row.edit_acknowledged_at) : null,
   }
 }
 

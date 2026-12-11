@@ -38,6 +38,10 @@ person both entering and closing output.
   that's a correction to `heat_output` itself before verifying, not a formal reject step.
   (Flag back to product owner if a reject-and-return-to-Supervisor flow turns out to be
   needed in practice.)
+- **Correction at verification (owner decision, Dec 2026):** the Plant Head may correct the
+  output figures before Verify & Close, with a reason. The Supervisor's original figures are kept,
+  and the correction waits for the Owner's acknowledgement (dashboard "Waiting for you"). It never
+  blocks closing. After the heat is closed, only the Owner can change the figures (migration 43).
 
 ## 3. Recovery breakdown
 

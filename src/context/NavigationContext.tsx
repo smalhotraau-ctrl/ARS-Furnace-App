@@ -8,6 +8,8 @@ export interface NavTarget {
   heatTab?: 'charge' | 'cycle'
   /** Heat page: stay at the top, where the Owner's approval queue is. */
   heatApprovals?: boolean
+  /** Heat page: open the start form with this (idle) furnace picked. */
+  startFurnace?: string
   adminTab?: 'approvals' | 'users'
   dispatchId?: string
   planId?: string
