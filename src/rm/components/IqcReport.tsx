@@ -16,6 +16,7 @@ interface Props {
   lot: IqcLot
   entry: InwardEntry
   partyName: string
+  partyGstin?: string | null
   billingName: (code: string) => string
   types: MaterialType[]
   userName: (id: string | null) => string
@@ -26,7 +27,7 @@ interface Props {
 // The printed IQC report, stapled to the purchase bill. Always printed light, like paper,
 // whatever the screen theme. Designed to feel like a finished job: lot number, a big
 // "aluminium recovered" ring, the sorter's name and the Plant Head's CHECKED stamp.
-export function IqcReport({ lot, entry, partyName, billingName, types, userName, lotsFinishedThatDay, onClose }: Props) {
+export function IqcReport({ lot, entry, partyName, partyGstin, billingName, types, userName, lotsFinishedThatDay, onClose }: Props) {
   const { t } = useLanguage()
 
   useEffect(() => {
@@ -96,7 +97,7 @@ export function IqcReport({ lot, entry, partyName, billingName, types, userName,
           </div>
           <div className="mb-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
-              [t('Party', 'पार्टी'), partyName],
+              [t('Party', 'पार्टी'), partyGstin ? `${partyName} · GST ${partyGstin}` : partyName],
               [t('Bill number', 'बिल नंबर'), entry.billNo],
               [t('Vehicle', 'गाड़ी'), entry.vehicleNo ?? '—'],
               [t('Date', 'तारीख'), formatDate(when)],

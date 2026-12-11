@@ -56,7 +56,20 @@ export const MATERIAL_GROUP_LABELS: Record<MaterialGroup, { en: string; hi: stri
 export interface Party {
   id: string
   name: string
+  /** GST number: what makes a party unique (migration 45). Older rows may have none. */
+  gstin: string | null
   active: boolean
+}
+
+/** Indian GSTIN: 15 characters, e.g. 07ABCDE1234F1Z5. Same rule as the database. */
+export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+
+export function cleanGstin(v: string): string {
+  return v.replace(/\s/g, '').toUpperCase()
+}
+
+export function partyLabel(p: Pick<Party, 'name' | 'gstin'>): string {
+  return p.gstin ? `${p.name} · ${p.gstin}` : p.name
 }
 
 export async function fetchBillingTypes(): Promise<BillingType[]> {
@@ -100,9 +113,14 @@ export async function fetchMaterialTypes(): Promise<MaterialType[]> {
 }
 
 export async function fetchParties(): Promise<Party[]> {
-  const { data, error } = await material().from('parties').select('id, name, active').order('name')
+  const { data, error } = await material().from('parties').select('id, name, gstin, active').order('name')
   if (error) throw error
-  return (data ?? []).map((r) => ({ id: String(r.id), name: String(r.name), active: Boolean(r.active) }))
+  return (data ?? []).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    gstin: r.gstin == null ? null : String(r.gstin),
+    active: Boolean(r.active),
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +146,8 @@ export interface ListChangeRequest {
     into_id?: string
     /** For 'club' of a billed item: the billed item it is shown as from now on. */
     into_code?: string
+    /** For adding a party: its GST number. */
+    gstin?: string
   }
   reason: string | null
   requestedBy: string
@@ -219,4 +239,23 @@ export async function addBilledItem(name: string, kind: NewBilledKind): Promise<
 export async function approveBillingType(code: string): Promise<void> {
   const { error } = await material().rpc('approve_billing_type', { p_code: code })
   if (error) throw error
+}
+
+// ---------------------------------------------------------------------------
+// Parties added at the gate (migration 45)
+// ---------------------------------------------------------------------------
+
+export interface AddPartyResult {
+  id: string
+  name: string
+  /** True when a party with this GST number was already in the list (nothing new created). */
+  existed: boolean
+  active: boolean
+}
+
+export async function addParty(name: string, gstin: string): Promise<AddPartyResult> {
+  const { data, error } = await material().rpc('add_party', { p_name: name, p_gstin: cleanGstin(gstin) })
+  if (error) throw error
+  const r = (data ?? {}) as Record<string, unknown>
+  return { id: String(r.id), name: String(r.name), existed: r.existed === true, active: r.active !== false }
 }
