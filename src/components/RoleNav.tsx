@@ -53,6 +53,7 @@ const NAV_ICONS: Record<AppScreen, string> = {
   costing: '💰',
 }
 
+// Pit Furnace is inactive for now: only the Owner sees it (owner decision, Dec 2026).
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   supervisor: [
     { id: 'dashboard', en: 'Dashboard', hi: 'डैशबोर्ड', icon: NAV_ICONS.dashboard },
@@ -62,7 +63,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'output', en: 'Output & Close', hi: 'आउटपुट व समापन', icon: NAV_ICONS.output },
     { id: 'bundling', en: 'Bundling', hi: 'बंडलिंग', icon: NAV_ICONS.bundling },
     { id: 'dispatch', en: 'Dispatch', hi: 'डिस्पैच', icon: NAV_ICONS.dispatch },
-    { id: 'pit', en: 'Pit Furnace', hi: 'पिट', icon: NAV_ICONS.pit },
     { id: 'reports', en: 'Reports', hi: 'रिपोर्ट', icon: NAV_ICONS.reports },
   ],
   qa: [
@@ -73,7 +73,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'output', en: 'Output & Close', hi: 'आउटपुट व समापन', icon: NAV_ICONS.output },
     { id: 'bundling', en: 'Bundling', hi: 'बंडलिंग', icon: NAV_ICONS.bundling },
     { id: 'dispatch', en: 'Dispatch', hi: 'डिस्पैच', icon: NAV_ICONS.dispatch },
-    { id: 'pit', en: 'Pit Furnace', hi: 'पिट', icon: NAV_ICONS.pit },
     { id: 'reports', en: 'Reports', hi: 'रिपोर्ट', icon: NAV_ICONS.reports },
   ],
   plant_head: [
@@ -84,7 +83,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'output', en: 'Output & Close', hi: 'आउटपुट व समापन', icon: NAV_ICONS.output },
     { id: 'bundling', en: 'Bundling', hi: 'बंडलिंग', icon: NAV_ICONS.bundling },
     { id: 'dispatch', en: 'Dispatch', hi: 'डिस्पैच', icon: NAV_ICONS.dispatch },
-    { id: 'pit', en: 'Pit Furnace', hi: 'पिट', icon: NAV_ICONS.pit },
     { id: 'reports', en: 'Reports', hi: 'रिपोर्ट', icon: NAV_ICONS.reports },
     { id: 'master_admin', en: 'Master Admin', hi: 'मास्टर एडमिन', icon: NAV_ICONS.master_admin },
     { id: 'costing', en: 'Costing', hi: 'कॉस्टिंग', icon: NAV_ICONS.costing },

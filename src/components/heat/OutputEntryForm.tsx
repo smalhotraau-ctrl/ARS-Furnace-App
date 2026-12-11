@@ -6,6 +6,9 @@ import { useLanguage } from '../../context/LanguageContext'
 
 interface OutputEntryFormProps {
   chargedNetKg: number
+  /** Correction mode (Plant Head at verification): start from the saved figures, ask for a reason. */
+  initial?: { ingot_kg: number; dross_kg: number; rejection_kg: number; iron_kg: number; exceptional_label: string | null; exceptional_kg: number | null }
+  onCancel?: () => void
   onSubmit: (values: {
     ingot_kg: number
     dross_kg: number
@@ -13,20 +16,23 @@ interface OutputEntryFormProps {
     iron_kg: number
     exceptional_label: string | null
     exceptional_kg: number | null
-  }) => Promise<void>
+  }, note: string) => Promise<void>
 }
 
 // Supervisor's output entry — numeric only, burn loss always derived, never entered (03f §1).
 // Iron is a fourth core field, equally weighted with Ingot/Dross/Rejection — required, never
 // folded into Dross.
-export function OutputEntryForm({ chargedNetKg, onSubmit }: OutputEntryFormProps) {
+export function OutputEntryForm({ chargedNetKg, initial, onCancel, onSubmit }: OutputEntryFormProps) {
   const { t } = useLanguage()
-  const [ingotKg, setIngotKg] = useState('')
-  const [drossKg, setDrossKg] = useState('')
-  const [rejectionKg, setRejectionKg] = useState('')
-  const [ironKg, setIronKg] = useState('')
-  const [exceptionalLabel, setExceptionalLabel] = useState('')
-  const [exceptionalKg, setExceptionalKg] = useState('')
+  const correcting = Boolean(initial)
+  const str = (v: number | null | undefined) => (v == null ? '' : String(v))
+  const [ingotKg, setIngotKg] = useState(str(initial?.ingot_kg))
+  const [drossKg, setDrossKg] = useState(str(initial?.dross_kg))
+  const [rejectionKg, setRejectionKg] = useState(str(initial?.rejection_kg))
+  const [ironKg, setIronKg] = useState(str(initial?.iron_kg))
+  const [exceptionalLabel, setExceptionalLabel] = useState(initial?.exceptional_label ?? '')
+  const [exceptionalKg, setExceptionalKg] = useState(str(initial?.exceptional_kg))
+  const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const parsed = useMemo(() => {
@@ -44,7 +50,7 @@ export function OutputEntryForm({ chargedNetKg, onSubmit }: OutputEntryFormProps
     return computeRecoveryBreakdown(chargedNetKg, parsed.ingot, parsed.dross, parsed.rejection, parsed.iron, parsed.exceptional)
   }, [parsed, chargedNetKg])
 
-  const canSubmit = Boolean(parsed) && chargedNetKg > 0 && !submitting
+  const canSubmit = Boolean(parsed) && chargedNetKg > 0 && !submitting && (!correcting || note.trim().length > 0)
 
   async function handleSave() {
     if (!parsed) return
@@ -57,7 +63,7 @@ export function OutputEntryForm({ chargedNetKg, onSubmit }: OutputEntryFormProps
         iron_kg: parsed.iron,
         exceptional_label: exceptionalLabel.trim() || null,
         exceptional_kg: exceptionalLabel.trim() ? parsed.exceptional : null,
-      })
+      }, note)
       setIngotKg('')
       setDrossKg('')
       setRejectionKg('')
@@ -71,7 +77,19 @@ export function OutputEntryForm({ chargedNetKg, onSubmit }: OutputEntryFormProps
 
   return (
     <section className="space-y-4 rounded-2xl border border-slate-700 bg-slate-800/60 p-5">
-      <BilingualText as="h3" en="Enter Output" hi="आउटपुट दर्ज करें" className="text-lg font-bold" />
+      {correcting ? (
+        <BilingualText as="h3" en="Correct output figures" hi="आउटपुट आंकड़े सुधारें" className="text-lg font-bold" />
+      ) : (
+        <BilingualText as="h3" en="Enter Output" hi="आउटपुट दर्ज करें" className="text-lg font-bold" />
+      )}
+      {correcting && (
+        <p className="text-sm text-amber-200">
+          {t(
+            'The Owner will see the original and corrected figures and acknowledge the change.',
+            'मालिक मूल और सुधरे आंकड़े देखकर बदलाव स्वीकार करेंगे।',
+          )}
+        </p>
+      )}
 
       <div className="rounded-xl bg-slate-900/60 px-4 py-3">
         <p className="text-sm text-slate-400">{t('Charged net kg', 'चार्ज नेट किग्रा')}</p>
@@ -129,17 +147,35 @@ export function OutputEntryForm({ chargedNetKg, onSubmit }: OutputEntryFormProps
         </div>
       )}
 
+      {correcting && (
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-slate-200">{t('Reason for the correction *', 'सुधार का कारण *')}</span>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t('e.g. dross re-weighed', 'जैसे ड्रॉस दोबारा तौला')}
+            className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 text-base text-slate-100"
+          />
+        </label>
+      )}
+
       <button
         type="button"
         disabled={!canSubmit}
         onClick={() => void handleSave()}
         className="min-h-14 w-full rounded-xl bg-emerald-500 text-lg font-semibold text-on-accent disabled:opacity-50"
       >
-        {t('Save Output', 'आउटपुट सहेजें')}
+        {correcting ? t('Save correction', 'सुधार सेव करें') : t('Save Output', 'आउटपुट सहेजें')}
       </button>
-      <p className="text-center text-xs text-slate-500">
-        {t('This does not close the heat — QA or Plant Head must verify.', 'यह हीट बंद नहीं करता — QA या प्लांट प्रमुख को सत्यापित करना होगा।')}
-      </p>
+      {correcting ? (
+        <button type="button" onClick={onCancel} className="min-h-11 w-full rounded-xl border border-slate-600 text-sm font-semibold text-slate-300">
+          {t('Cancel', 'रद्द')}
+        </button>
+      ) : (
+        <p className="text-center text-xs text-slate-500">
+          {t('This does not close the heat — QA or Plant Head must verify.', 'यह हीट बंद नहीं करता — QA या प्लांट प्रमुख को सत्यापित करना होगा।')}
+        </p>
+      )}
     </section>
   )
 }

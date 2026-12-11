@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { BatchPlan } from '../../types/batchPlan'
 import type { Dispatch } from '../../types/dispatch'
 import type { Heat, HeatCancelRequest, HeatNoCorrection } from '../../types/heat'
@@ -6,22 +6,23 @@ import { isActiveHeat } from '../../types/heat'
 import type { MasterAdminChangeRequest } from '../../types/masterAdmin'
 import { MASTER_ADMIN_TABLE_LABELS } from '../../types/masterAdmin'
 import type { HeatOutput, HeatOutputFlag } from '../../types/output'
+import { YIELD_METRIC_LABELS } from '../../types/output'
 import type { UserChangeRequest } from '../../types/userManagement'
 import { aggregateRecovery } from '../../lib/dashboardService'
 import type { PlanVarianceFlag } from '../../lib/heatService'
-import { CycleTimeExceptionsPanel } from '../heat/CycleTimeExceptionsPanel'
-import { PlanVarianceExceptionsPanel } from '../heat/PlanVarianceExceptionsPanel'
-import { SpectroExceptionsPanel, type SpectroException } from '../heat/SpectroExceptionsPanel'
-import { YieldExceptionsPanel } from '../heat/YieldExceptionsPanel'
+import { CYCLE_STAGE_META } from '../../lib/heatLabels'
+import type { SpectroException } from '../heat/SpectroExceptionsPanel'
 import type { CycleStageTimeFlag } from '../../types/cycleTime'
 import { HeatStatusBadge } from '../heat/HeatStatusBadge'
 import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
 import { CostingDashboardPanel } from './CostingDashboardPanel'
 import { costingStage, type CostingSheetRecord, type CostingStandards } from '../../lib/costingSheetService'
+import type { ExceptionKind } from '../../lib/exceptionAckService'
 import { money } from '../costing/CostingInputs'
 import { useLanguage } from '../../context/LanguageContext'
 import { scrollToId, useNavigation } from '../../context/NavigationContext'
+import { readableError } from '../../lib/errorMessage'
 import { OpenHint } from '../ui/OpenHint'
 
 interface PlantDashboardProps {
@@ -42,20 +43,22 @@ interface PlantDashboardProps {
   costingSheets: CostingSheetRecord[]
   costingStandards: CostingStandards | null
   costingAckRequired: boolean
+  outputEdits: HeatOutput[]
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
+  onAcknowledgeException: (kind: ExceptionKind, ref: string, heatId: string | null) => Promise<void>
 }
 
-function heatNoFor(heatId: string, heats: Heat[]): string {
-  return heats.find((h) => h.id === heatId)?.heat_no ?? heatId
-}
-
+// Plant Head / Owner dashboard, top to bottom: four summary boxes, what waits for a decision,
+// exceptions (each can be acknowledged right here), the floor today, then batch costing.
+// Sections with nothing in them collapse to one quiet line.
 export function PlantDashboard({
   role,
   heats,
   yieldFlags,
   cycleTimeFlags,
   planVarianceFlags,
+  spectroExceptions,
   todaysOutputs,
   dispatchShortages,
   batchPlansAwaitingReview,
@@ -67,75 +70,96 @@ export function PlantDashboard({
   costingSheets,
   costingStandards,
   costingAckRequired,
+  outputEdits,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
-  spectroExceptions,
+  onAcknowledgeException,
 }: PlantDashboardProps) {
   const { t } = useLanguage()
   const isOwner = role === 'admin_owner'
   const { goTo } = useNavigation()
-
-  // Every dashboard item opens the screen where it is handled, with that heat / request selected.
-  function openHeat(heatId: string, heatTab?: 'charge' | 'cycle') {
-    goTo('heat', { heatId, heatTab })
-  }
-  const itemButton =
-    'group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:brightness-125'
+  const openHeat = (heatId: string, heatTab?: 'charge' | 'cycle') => goTo('heat', { heatId, heatTab })
+  const heatNo = (heatId: string) => heats.find((h) => h.id === heatId)?.heat_no ?? ''
 
   const activeHeats = heats.filter((h) => isActiveHeat(h.status))
   const recovery = aggregateRecovery(todaysOutputs)
 
+  // ---- Waiting for a decision ----
   const pendingCancels = cancelRequests.filter((r) => r.status === 'pending')
   const pendingCorrections = heatNoCorrections.filter((r) => r.status === 'pending')
   const pendingChanges = changeRequests.filter((r) => r.status === 'pending')
-  const pendingUserChanges = userChangeRequests.filter((r) => r.status === 'pending')
-  const pendingMasterAdmin = pendingChanges.filter((r) => r.target_table !== 'rate_master' && r.target_table !== 'heat_costing')
-  const pendingRateOverrides = pendingChanges.filter((r) => r.target_table === 'rate_master' || r.target_table === 'heat_costing')
-
+  const pendingUserChanges = isOwner ? userChangeRequests.filter((r) => r.status === 'pending') : []
   const heatIds = new Set(heats.map((h) => h.id))
   const costingToAck = costingSheets.filter((s) => heatIds.has(s.heat_id) && costingStage(s, costingAckRequired) === 'waiting_owner')
   const premiumRequests = costingSheets.filter((s) => heatIds.has(s.heat_id) && s.premium_requested != null)
+  const plansToReview = isOwner ? batchPlansAwaitingReview : []
 
-  const totalPendingApprovals =
-    pendingCancels.length +
-    pendingCorrections.length +
-    pendingChanges.length +
-    (isOwner ? pendingUserChanges.length : 0) +
-    costingToAck.length +
-    premiumRequests.length
+  const waiting: Array<{ key: string; label: string; onOpen: () => void }> = [
+    ...costingToAck.map((s) => ({
+      key: `ack-${s.heat_id}`,
+      label: `${t('Acknowledge costing', 'कॉस्टिंग स्वीकार करें')} · ${heatNo(s.heat_id)} · ${t('final cost', 'अंतिम लागत')} ${money(s.final_cost_per_kg)}/kg`,
+      onOpen: () => goTo('costing', { heatId: s.heat_id }),
+    })),
+    ...outputEdits
+      .filter((o) => heatIds.has(o.heat_id))
+      .map((o) => ({
+        key: `outedit-${o.id}`,
+        label: `${t('Output corrected by Plant Head', 'प्लांट हेड ने आउटपुट सुधारा')} · ${heatNo(o.heat_id)}`,
+        onOpen: () => goTo('output', { heatId: o.heat_id }),
+      })),
+    ...premiumRequests.map((s) => ({
+      key: `prem-${s.heat_id}`,
+      label: `${t('Premium change', 'प्रीमियम बदलाव')} · ${heatNo(s.heat_id)} · ${money(s.premium_per_kg)} → ${money(s.premium_requested)}`,
+      onOpen: () => goTo('costing', { heatId: s.heat_id }),
+    })),
+    ...pendingCancels.map((r) => ({
+      key: `cancel-${r.id}`,
+      label: `${t('Heat cancellation', 'हीट रद्दीकरण')} · ${heatNo(r.heat_id)}`,
+      onOpen: () => goTo('heat', { heatId: r.heat_id, heatApprovals: true }),
+    })),
+    ...pendingCorrections.map((r) => ({
+      key: `corr-${r.id}`,
+      label: `${t('Heat no. correction', 'हीट नं. सुधार')} · ${r.original_heat_no} → ${r.requested_heat_no}`,
+      onOpen: () => goTo('heat', { heatId: r.heat_id, heatApprovals: true }),
+    })),
+    ...pendingChanges.map((r) => ({
+      key: `ma-${r.id}`,
+      label: `${t('Master Admin change', 'मास्टर एडमिन बदलाव')} · ${t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}`,
+      onOpen: () => goTo('master_admin', { adminTab: 'approvals' }),
+    })),
+    ...pendingUserChanges.map((r) => ({
+      key: `user-${r.id}`,
+      label: r.action === 'revoke' ? t('Remove a login', 'लॉगिन हटाना') : t('New login request', 'नया लॉगिन अनुरोध'),
+      onOpen: () => goTo('master_admin', { adminTab: 'users' }),
+    })),
+    ...plansToReview.map((p) => ({
+      key: `plan-${p.id}`,
+      label: `${t('Batch plan to review', 'बैच योजना समीक्षा')} · ${p.grade_code} · ${p.plan_date}`,
+      onOpen: () => goTo('batch', { planId: p.id }),
+    })),
+  ]
+
+  // ---- Exceptions (each acknowledged here) ----
+  const exceptionCount =
+    yieldFlags.length + cycleTimeFlags.length + spectroExceptions.length + planVarianceFlags.length + dispatchShortages.length
 
   return (
     <div className="space-y-6">
-      <YieldExceptionsPanel
-        variant="hero"
-        flags={yieldFlags}
-        heats={heats}
-        onAcknowledge={onAcknowledgeYieldFlag}
-        onOpen={(flag) => goTo('output', { heatId: flag.heat_id })}
-      />
-
-      <PlanVarianceExceptionsPanel
-        flags={planVarianceFlags}
-        materialNames={materialNames}
-        onOpen={(flag) => openHeat(flag.heat_id, 'charge')}
-      />
-
-      <SpectroExceptionsPanel
-        items={spectroExceptions}
-        onOpen={(item) =>
-          // Spectro screen lists heats still in progress; a closed heat opens on the heat page.
-          isActiveHeat(item.status as Heat['status']) ? goTo('spectro', { heatId: item.heat_id }) : openHeat(item.heat_id)
-        }
-      />
-
-      <CycleTimeExceptionsPanel
-        flags={cycleTimeFlags}
-        heats={heats}
-        onAcknowledge={onAcknowledgeCycleTimeFlag}
-        onOpen={(flag) => openHeat(flag.heat_id, 'cycle')}
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          labelEn={isOwner ? 'Waiting for you' : 'Waiting for Owner'}
+          labelHi={isOwner ? 'आपकी प्रतीक्षा' : 'मालिक की प्रतीक्षा'}
+          value={waiting.length}
+          tone={waiting.length > 0 ? 'warning' : 'neutral'}
+          onClick={() => scrollToId('dash-waiting')}
+        />
+        <StatCard
+          labelEn="Open exceptions"
+          labelHi="खुले अपवाद"
+          value={exceptionCount}
+          tone={exceptionCount > 0 ? 'danger' : 'success'}
+          onClick={() => scrollToId('dash-exceptions')}
+        />
         <StatCard
           labelEn="Heats in progress"
           labelHi="प्रगति में हीट"
@@ -147,92 +171,160 @@ export function PlantDashboard({
           labelEn="Outputs recorded today"
           labelHi="आज दर्ज आउटपुट"
           value={todaysOutputs.length}
-          tone="success"
+          tone="neutral"
           onClick={() => scrollToId('dash-recovery')}
-        />
-        <StatCard
-          labelEn="Dispatch shortages"
-          labelHi="डिस्पैच कमी"
-          value={dispatchShortages.length}
-          tone={dispatchShortages.length > 0 ? 'warning' : 'neutral'}
-          onClick={() => scrollToId('dash-shortages')}
-        />
-        <StatCard
-          labelEn="Pending approvals"
-          labelHi="लंबित स्वीकृतियाँ"
-          value={totalPendingApprovals}
-          tone={totalPendingApprovals > 0 ? 'warning' : 'neutral'}
-          onClick={() => scrollToId('dash-approvals')}
         />
       </div>
 
-      <CostingDashboardPanel
-        heats={heats}
-        sheets={costingSheets}
-        standards={costingStandards}
-        ackRequired={costingAckRequired}
-        isOwner={isOwner}
-      />
+      {/* Waiting for a decision */}
+      <Panel
+        id="dash-waiting"
+        title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Owner approval', 'मालिक की स्वीकृति की प्रतीक्षा')}
+        count={waiting.length}
+        tone="amber"
+        empty={t('Nothing waiting.', 'कुछ भी प्रतीक्षा में नहीं।')}
+      >
+        <ul className="space-y-2">
+          {waiting.map((w) => (
+            <Row key={w.key} onOpen={w.onOpen}>
+              <span className="font-semibold text-slate-100">{w.label}</span>
+            </Row>
+          ))}
+        </ul>
+      </Panel>
 
+      {/* Exceptions */}
+      <Panel
+        id="dash-exceptions"
+        title={t('Exceptions', 'अपवाद')}
+        count={exceptionCount}
+        tone="red"
+        empty={t('No open exceptions — all clear.', 'कोई खुला अपवाद नहीं — सब ठीक।')}
+        note={t('Reminders only, the floor is never stopped. Acknowledge once you have looked at it.', 'केवल याद दिलाने के लिए, काम नहीं रुकता। देखने के बाद स्वीकार करें।')}
+      >
+        <Group title={t('Yield', 'यील्ड')} count={yieldFlags.length}>
+          {yieldFlags.map((f) => (
+            <Row
+              key={f.id}
+              onOpen={() => goTo('output', { heatId: f.heat_id })}
+              onAcknowledge={() => onAcknowledgeYieldFlag(f, null)}
+            >
+              <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span>
+              <span className="text-sm text-slate-300">
+                {t(YIELD_METRIC_LABELS[f.metric].en, YIELD_METRIC_LABELS[f.metric].hi)} {f.actual_pct.toFixed(1)}% ·{' '}
+                {t('expected', 'अनुमानित')} {f.expected_min_pct.toFixed(1)}–{f.expected_max_pct.toFixed(1)}%
+              </span>
+            </Row>
+          ))}
+        </Group>
+        <Group title={t('Cycle time', 'साइकिल समय')} count={cycleTimeFlags.length}>
+          {cycleTimeFlags.map((f) => {
+            const meta = CYCLE_STAGE_META[f.stage]
+            return (
+              <Row
+                key={f.id}
+                onOpen={() => openHeat(f.heat_id, 'cycle')}
+                onAcknowledge={() => onAcknowledgeCycleTimeFlag(f, null)}
+              >
+                <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span>
+                <span className="text-sm text-slate-300">
+                  {t(meta.en, meta.hi)} {f.actual_minutes.toFixed(0)} {t('min', 'मिन')} · {t('target', 'लक्ष्य')} {f.target_minutes}{' '}
+                  {t('min', 'मिन')}
+                </span>
+              </Row>
+            )
+          })}
+        </Group>
+        <Group title={t('Spectro', 'स्पेक्ट्रो')} count={spectroExceptions.length}>
+          {spectroExceptions.map((s) => (
+            <Row
+              key={s.heat_id}
+              onOpen={() =>
+                isActiveHeat(s.status as Heat['status']) ? goTo('spectro', { heatId: s.heat_id }) : openHeat(s.heat_id)
+              }
+              onAcknowledge={() => onAcknowledgeException('spectro_final', s.heat_id, s.heat_id)}
+            >
+              <span className="font-semibold text-slate-100">
+                {s.heat_no} · {s.grade_code}
+              </span>
+              <span className="text-sm text-slate-300">
+                {t('No Final report before casting', 'कास्टिंग से पहले फाइनल रिपोर्ट नहीं')}
+                {s.has_process ? '' : ` · ${t('no Process report either', 'प्रोसेस रिपोर्ट भी नहीं')}`}
+              </span>
+            </Row>
+          ))}
+        </Group>
+        <Group title={t('Plan vs actual', 'योजना बनाम वास्तविक')} count={planVarianceFlags.length}>
+          {planVarianceFlags.map((f) => (
+            <Row
+              key={`${f.heat_id}-${f.material_code}`}
+              onOpen={() => openHeat(f.heat_id, 'charge')}
+              onAcknowledge={() => onAcknowledgeException('plan_variance', `${f.heat_id}:${f.material_code}`, f.heat_id)}
+            >
+              <span className="font-semibold text-slate-100">
+                {f.heat_no} · {materialNames.get(f.material_code) ?? f.material_code}
+              </span>
+              <span className="text-sm text-slate-300">
+                {t('Plan', 'योजना')} {f.planned_kg} kg · {t('Actual', 'वास्तविक')} {f.actual_kg.toFixed(0)} kg
+              </span>
+            </Row>
+          ))}
+        </Group>
+        <Group title={t('Dispatch shortages', 'डिस्पैच कमी')} count={dispatchShortages.length}>
+          {dispatchShortages.map((d) => (
+            <Row
+              key={d.id}
+              onOpen={() => goTo('dispatch', { dispatchId: d.id })}
+              onAcknowledge={() => onAcknowledgeException('dispatch_shortage', d.id, null)}
+            >
+              <span className="font-semibold text-slate-100">{d.party_name}</span>
+              <span className="text-sm text-slate-300">
+                {t('Invoice', 'इनवॉइस')} {d.invoice_no} · {t('short', 'कमी')} {d.shortage_kg?.toFixed(0)} kg
+                {d.shortage_reported_date ? ` · ${d.shortage_reported_date}` : ''}
+              </span>
+            </Row>
+          ))}
+        </Group>
+      </Panel>
+
+      {/* The floor today */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section id="dash-heats" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
-          <BilingualText
-            as="h2"
-            en="Heats in progress"
-            hi="प्रगति में हीट"
-            className="text-lg font-bold text-slate-100"
-          />
+          <BilingualText as="h2" en="Heats in progress" hi="प्रगति में हीट" className="text-lg font-bold text-slate-100" />
           {activeHeats.length === 0 ? (
             <p className="text-sm text-slate-400">{t('No active heats.', 'कोई सक्रिय हीट नहीं।')}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-700 text-slate-400">
-                    <th className="py-2 pr-3 font-semibold">{t('Heat', 'हीट')}</th>
-                    <th className="py-2 pr-3 font-semibold">{t('Furnace', 'फर्नेस')}</th>
-                    <th className="py-2 pr-3 font-semibold">{t('Grade', 'ग्रेड')}</th>
-                    <th className="py-2 pr-3 font-semibold">{t('Status', 'स्थिति')}</th>
-                    <th className="py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeHeats.map((heat) => (
-                    <tr
-                      key={heat.id}
-                      onClick={() => openHeat(heat.id)}
-                      className="cursor-pointer border-b border-slate-800/80 hover:bg-slate-700/30"
-                    >
-                      <td className="py-2 pr-3 font-semibold text-slate-100">{heat.heat_no}</td>
-                      <td className="py-2 pr-3 text-slate-300">{heat.furnace_code}</td>
-                      <td className="py-2 pr-3 text-slate-300">{heat.grade_code}</td>
-                      <td className="py-2">
-                        <HeatStatusBadge status={heat.status} />
-                      </td>
-                      <td className="py-2 text-right text-slate-300">
-                        <OpenHint />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="space-y-2">
+              {activeHeats.map((heat) => (
+                <li key={heat.id}>
+                  <button
+                    type="button"
+                    onClick={() => openHeat(heat.id)}
+                    className="group flex w-full items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-2 text-left text-slate-300 hover:bg-slate-800"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-semibold text-slate-100">{heat.heat_no}</span>
+                      <span className="text-sm">
+                        {heat.furnace_code} · {heat.grade_code}
+                      </span>
+                      <HeatStatusBadge status={heat.status} />
+                    </span>
+                    <OpenHint />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 
         <section id="dash-recovery" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
-          <BilingualText
-            as="h2"
-            en="Today's recovery"
-            hi="आज की रिकवरी"
-            className="text-lg font-bold text-slate-100"
-          />
+          <BilingualText as="h2" en="Today's recovery" hi="आज की रिकवरी" className="text-lg font-bold text-slate-100" />
           {!recovery ? (
             <p className="text-sm text-slate-400">{t('No outputs recorded today yet.', 'आज अभी कोई आउटपुट दर्ज नहीं।')}</p>
           ) : (
             <>
               <p className="text-sm text-slate-400">
-                {recovery.heatCount} {t('heats', 'हीट')}
+                {recovery.heatCount} {recovery.heatCount === 1 ? t('heat', 'हीट') : t('heats', 'हीट')}
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {(
@@ -247,7 +339,7 @@ export function PlantDashboard({
                   <div key={en} className="rounded-lg bg-slate-900/60 p-2 text-center">
                     <p className="text-xs text-slate-400">{t(en, hi)}</p>
                     <p className="font-bold text-slate-100">{kg.toFixed(0)} kg</p>
-                    <p className="text-xs text-emerald-400">{pct.toFixed(1)}%</p>
+                    <p className="text-xs text-slate-300">{pct.toFixed(1)}%</p>
                   </div>
                 ))}
               </div>
@@ -256,145 +348,101 @@ export function PlantDashboard({
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section id="dash-shortages" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
-          <BilingualText
-            as="h2"
-            en="Pending dispatch shortages"
-            hi="लंबित डिस्पैच कमी"
-            className="text-lg font-bold text-slate-100"
-          />
-          {dispatchShortages.length === 0 ? (
-            <p className="text-sm text-slate-400">{t('No shortages reported.', 'कोई कमी दर्ज नहीं।')}</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {dispatchShortages.slice(0, 10).map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    onClick={() => goTo('dispatch', { dispatchId: d.id })}
-                    className={`${itemButton} border border-amber-500/40 bg-amber-950/20 text-amber-200`}
-                  >
-                    <div>
-                      <p className="font-semibold text-amber-100">{d.party_name}</p>
-                      <p className="text-amber-200/80">
-                        {t('Invoice', 'इनवॉइस')} {d.invoice_no} · {t('short', 'कमी')} {d.shortage_kg?.toFixed(0)} kg
-                        {d.shortage_reported_date ? ` (${d.shortage_reported_date})` : ''}
-                      </p>
-                    </div>
-                    <OpenHint />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section id="dash-approvals" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
-          <BilingualText
-            as="h2"
-            en="Open approval requests"
-            hi="खुले स्वीकृति अनुरोध"
-            className="text-lg font-bold text-slate-100"
-          />
-          {totalPendingApprovals === 0 ? (
-            <p className="text-sm text-slate-400">{t('No pending approvals.', 'कोई लंबित स्वीकृति नहीं।')}</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {costingToAck.map((s) => (
-                <ApprovalItem key={`ack-${s.heat_id}`} onOpen={() => goTo('costing', { heatId: s.heat_id })}>
-                  {t('Costing to acknowledge', 'कॉस्टिंग स्वीकृति')} · {heatNoFor(s.heat_id, heats)}
-                </ApprovalItem>
-              ))}
-              {premiumRequests.map((s) => (
-                <ApprovalItem key={`prem-${s.heat_id}`} onOpen={() => goTo('costing', { heatId: s.heat_id })}>
-                  {t('Premium change', 'प्रीमियम बदलाव')} · {heatNoFor(s.heat_id, heats)} · {money(s.premium_per_kg)} →{' '}
-                  {money(s.premium_requested)}
-                </ApprovalItem>
-              ))}
-              {pendingCancels.map((r) => (
-                <ApprovalItem key={r.id} onOpen={() => goTo('heat', { heatId: r.heat_id, heatApprovals: true })}>
-                  {t('Heat cancellation', 'हीट रद्दीकरण')} · {heatNoFor(r.heat_id, heats)}
-                </ApprovalItem>
-              ))}
-              {pendingCorrections.map((r) => (
-                <ApprovalItem key={r.id} onOpen={() => goTo('heat', { heatId: r.heat_id, heatApprovals: true })}>
-                  {t('Heat no. correction', 'हीट नं. सुधार')} · {r.original_heat_no} → {r.requested_heat_no}
-                </ApprovalItem>
-              ))}
-              {pendingRateOverrides.map((r) => (
-                <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'approvals' })}>
-                  {t('Rate override', 'रेट ओवरराइड')} ·{' '}
-                  {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
-                </ApprovalItem>
-              ))}
-              {pendingMasterAdmin.map((r) => (
-                <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'approvals' })}>
-                  {t('Master Admin change', 'मास्टर एडमिन बदलाव')} ·{' '}
-                  {t(MASTER_ADMIN_TABLE_LABELS[r.target_table].en, MASTER_ADMIN_TABLE_LABELS[r.target_table].hi)}
-                </ApprovalItem>
-              ))}
-              {isOwner &&
-                pendingUserChanges.map((r) => (
-                  <ApprovalItem key={r.id} onOpen={() => goTo('master_admin', { adminTab: 'users' })}>
-                    {r.action === 'revoke'
-                      ? t('Remove a login', 'लॉगिन हटाना')
-                      : t('New login request', 'नया लॉगिन अनुरोध')}
-                  </ApprovalItem>
-                ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {isOwner && (
-        <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
-          <BilingualText
-            as="h2"
-            en="Batch plans awaiting review"
-            hi="समीक्षा प्रतीक्षित बैच योजनाएँ"
-            className="text-lg font-bold text-slate-100"
-          />
-          {batchPlansAwaitingReview.length === 0 ? (
-            <p className="text-sm text-slate-400">{t('All batch plans reviewed.', 'सभी बैच योजनाएँ समीक्षित।')}</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {batchPlansAwaitingReview.map((plan) => (
-                <li key={plan.id}>
-                  <button
-                    type="button"
-                    onClick={() => goTo('batch', { planId: plan.id })}
-                    className={`${itemButton} border border-purple-500/40 bg-purple-950/20 text-purple-200`}
-                  >
-                    <div>
-                      <p className="font-semibold text-purple-100">
-                        {plan.grade_code} · {plan.plan_date}
-                      </p>
-                      <p className="text-purple-200/70">{new Date(plan.created_at).toLocaleDateString()}</p>
-                    </div>
-                    <OpenHint />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      <CostingDashboardPanel
+        heats={heats}
+        sheets={costingSheets}
+        standards={costingStandards}
+        ackRequired={costingAckRequired}
+        isOwner={isOwner}
+        showWaiting={false}
+      />
     </div>
   )
 }
 
-function ApprovalItem({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+function Panel({
+  id,
+  title,
+  count,
+  tone,
+  empty,
+  note,
+  children,
+}: {
+  id: string
+  title: string
+  count: number
+  tone: 'amber' | 'red'
+  empty: string
+  note?: string
+  children: ReactNode
+}) {
+  const active = count > 0
+  const border = !active ? 'border-slate-700' : tone === 'amber' ? 'border-amber-500/60' : 'border-red-500/60'
+  const badge = tone === 'amber' ? 'bg-amber-500 text-on-accent' : 'bg-red-500 text-white'
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="group flex w-full items-center justify-between gap-3 rounded-lg border border-slate-600 bg-slate-900/50 px-3 py-2 text-left text-slate-300 hover:bg-slate-800"
-      >
-        <p className="font-semibold text-slate-100">{children}</p>
-        <OpenHint />
-      </button>
+    <section id={id} className={`scroll-mt-24 space-y-3 rounded-2xl border bg-slate-800/40 p-4 ${border}`}>
+      <div className="flex items-center gap-3">
+        <h2 className="text-lg font-bold text-slate-100">{title}</h2>
+        {active && <span className={`rounded-full px-2.5 py-0.5 text-sm font-extrabold ${badge}`}>{count}</span>}
+      </div>
+      {!active ? (
+        <p className="text-sm text-slate-400">✓ {empty}</p>
+      ) : (
+        <>
+          {note && <p className="text-sm text-slate-400">{note}</p>}
+          <div className="space-y-4">{children}</div>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  if (count === 0) return null
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-bold text-slate-300">
+        {title} <span className="font-semibold text-slate-400">({count})</span>
+      </h3>
+      <ul className="space-y-2">{children}</ul>
+    </div>
+  )
+}
+
+// One line per item: what it is, then Acknowledge (where it applies) and Open.
+function Row({ onOpen, onAcknowledge, children }: { onOpen: () => void; onAcknowledge?: () => Promise<void>; children: ReactNode }) {
+  const { t } = useLanguage()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <li className="rounded-lg border border-slate-700 bg-slate-900/50">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <button type="button" onClick={onOpen} className="group flex min-w-0 flex-1 items-center justify-between gap-3 text-left text-slate-300">
+          <span className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">{children}</span>
+          <OpenHint />
+        </button>
+        {onAcknowledge && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              setError(null)
+              try {
+                await onAcknowledge()
+              } catch (err) {
+                setError(readableError(err, t))
+                setBusy(false)
+              }
+            }}
+            className="min-h-10 shrink-0 rounded-lg border border-slate-500 px-3 text-sm font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+          >
+            {busy ? t('Saving…', 'सेव हो रहा है…') : t('Acknowledge', 'स्वीकार करें')}
+          </button>
+        )}
+      </div>
+      {error && <p className="px-3 pb-2 text-sm text-red-300">{error}</p>}
     </li>
   )
 }

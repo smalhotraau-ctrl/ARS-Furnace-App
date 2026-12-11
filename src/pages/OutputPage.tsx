@@ -5,6 +5,7 @@ import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { BilingualText } from '../components/ui/BilingualText'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { HeatClosedBanner } from '../components/heat/HeatClosedBanner'
+import { OutputEditNotice } from '../components/heat/OutputEditNotice'
 import { HeatDetailHeader } from '../components/heat/HeatDetailHeader'
 import { HeatList } from '../components/heat/HeatList'
 import { OutputEntryForm } from '../components/heat/OutputEntryForm'
@@ -15,7 +16,9 @@ import { floorWorkerPageClass } from '../lib/pageLayout'
 import { computeChargedNetKg } from '../lib/outputCalc'
 import { fetchChargeLines, fetchHeats, loadLocalHeats, syncHeatQueue } from '../lib/heatService'
 import {
+  acknowledgeOutputEdit,
   acknowledgeYieldFlag,
+  correctHeatOutput,
   fetchHeatOutput,
   fetchOpenYieldFlags,
   fetchYieldStandards,
@@ -169,6 +172,17 @@ export function OutputPage() {
           <div id="output-detail" className="scroll-mt-24" />
           <HeatDetailHeader heat={selectedHeat} />
 
+          {heatOutput && (role === 'plant_head' || role === 'admin_owner') && (
+            <OutputEditNotice
+              output={heatOutput}
+              isOwner={role === 'admin_owner'}
+              onAcknowledge={async () => {
+                setHeatOutput(await acknowledgeOutputEdit(user!, heatOutput))
+                showSaved()
+              }}
+            />
+          )}
+
           {selectedHeat.status === 'Closed' && heatOutput ? (
             <HeatClosedBanner heat={selectedHeat} output={heatOutput} />
           ) : heatOutput ? (
@@ -181,6 +195,12 @@ export function OutputPage() {
                   chargeLines={chargeLines}
                   yieldStandards={yieldStandards}
                   showFlagPreview={canSeeYieldFlags}
+                  canCorrect={role === 'plant_head'}
+                  chargedNetKg={chargedNetKg}
+                  onCorrect={async (values, note) => {
+                    setHeatOutput(await correctHeatOutput(heatOutput, values, chargedNetKg, note))
+                    showSaved()
+                  }}
                   onVerify={async () => {
                     const { output } = await verifyAndCloseHeatOutput(user!, selectedHeat, heatOutput, chargeLines, yieldStandards)
                     setHeatOutput(output)

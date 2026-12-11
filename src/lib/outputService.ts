@@ -170,6 +170,76 @@ export async function saveHeatOutput(
   return localOutput
 }
 
+// Plant Head corrects the Supervisor's figures before verifying (online only). The database keeps
+// the original figures and marks the correction as waiting for the Owner (migration 43).
+export async function correctHeatOutput(
+  output: HeatOutput,
+  values: {
+    ingot_kg: number
+    dross_kg: number
+    rejection_kg: number
+    iron_kg: number
+    exceptional_label: string | null
+    exceptional_kg: number | null
+  },
+  chargedNetKg: number,
+  note: string,
+): Promise<HeatOutput> {
+  if (!navigator.onLine) throw new Error('Correcting output needs an internet connection.')
+  if (output._pending) throw new Error('This output is still uploading. Try again in a moment.')
+  const recovery = computeRecoveryBreakdown(
+    chargedNetKg,
+    values.ingot_kg,
+    values.dross_kg,
+    values.rejection_kg,
+    values.iron_kg,
+    values.exceptional_kg ?? 0,
+  )
+  const { data, error } = await furnace()
+    .from('heat_output')
+    .update({
+      ...values,
+      burn_loss_kg: recovery.burn_loss_kg,
+      ingot_pct: recovery.ingot_pct,
+      dross_pct: recovery.dross_pct,
+      rejection_pct: recovery.rejection_pct,
+      iron_pct: recovery.iron_pct,
+      burn_loss_pct: recovery.burn_loss_pct,
+      edit_note: note.trim() || null,
+    })
+    .eq('id', output.id)
+    .select('*')
+    .single()
+  if (error) throw error
+  const saved = rowToHeatOutput(data as Record<string, unknown>)
+  updateLocalHeatOutput(output.id, saved)
+  return saved
+}
+
+// Owner only: acknowledge a Plant Head correction.
+export async function acknowledgeOutputEdit(user: AppUser, output: HeatOutput): Promise<HeatOutput> {
+  const { data, error } = await furnace()
+    .from('heat_output')
+    .update({ edit_acknowledged_by: user.id, edit_acknowledged_at: new Date().toISOString() })
+    .eq('id', output.id)
+    .select('*')
+    .single()
+  if (error) throw error
+  const saved = rowToHeatOutput(data as Record<string, unknown>)
+  updateLocalHeatOutput(output.id, saved)
+  return saved
+}
+
+export async function fetchOutputEditsAwaitingAck(): Promise<HeatOutput[]> {
+  const { data, error } = await furnace()
+    .from('heat_output')
+    .select('*')
+    .not('edited_at', 'is', null)
+    .is('edit_acknowledged_at', null)
+  if (error) throw error
+  return (data ?? []).map((r) => rowToHeatOutput(r as Record<string, unknown>))
+}
+
 // QA or Plant Head verification — either role, not both. Closes the heat, posts fg_stock,
 // and writes any out-of-range yield flags, all in one action. Never blocks on flags — 03f §2/§4.
 export async function verifyAndCloseHeatOutput(

@@ -26,13 +26,14 @@ import {
   syncCycleTimeQueue,
 } from '../lib/cycleTimeService'
 import { fetchChangeRequests, fetchRequiresOwnerApprovalFor } from '../lib/masterAdminService'
+import { acknowledgeException, ackKey, fetchExceptionAcks } from '../lib/exceptionAckService'
 import { fetchCostingSheets, fetchCostingStandards, type CostingSheetRecord, type CostingStandards } from '../lib/costingSheetService'
 import {
   acknowledgeYieldFlag,
   fetchHeatOutputsSince,
   fetchOpenYieldFlags,
+  fetchOutputEditsAwaitingAck,
 } from '../lib/outputService'
-import { fetchPitHeats, loadLocalPitHeats } from '../lib/pitFurnaceService'
 import { isCompositionOutOfSpec } from '../lib/spectroCalc'
 import { fetchHeatsForSpectro, fetchSpectroReports } from '../lib/spectroService'
 import { spectroDueState } from '../lib/spectroDue'
@@ -46,8 +47,6 @@ import type { Heat, HeatCancelRequest, HeatNoCorrection } from '../types/heat'
 import { isActiveHeat } from '../types/heat'
 import type { MasterAdminChangeRequest } from '../types/masterAdmin'
 import type { HeatOutput, HeatOutputFlag } from '../types/output'
-import type { PitHeat } from '../types/pitFurnace'
-import { isCompositionComplete } from '../types/pitFurnace'
 import type { SpectroReport } from '../types/spectro'
 import type { UserChangeRequest } from '../types/userManagement'
 
@@ -63,7 +62,6 @@ export function DashboardPage() {
   const [furnaces, setFurnaces] = useState<FurnaceOption[]>([])
   const [reports, setReports] = useState<SpectroReport[]>([])
   const [spectroExceptions, setSpectroExceptions] = useState<SpectroException[]>([])
-  const [pitHeats, setPitHeats] = useState<PitHeat[]>(() => loadLocalPitHeats())
   const [yieldFlags, setYieldFlags] = useState<HeatOutputFlag[]>([])
   const [todaysOutputs, setTodaysOutputs] = useState<HeatOutput[]>([])
   const [dispatches, setDispatches] = useState<Dispatch[]>(() => loadLocalDispatches())
@@ -78,6 +76,8 @@ export function DashboardPage() {
   const [costingSheets, setCostingSheets] = useState<CostingSheetRecord[]>([])
   const [costingStandards, setCostingStandards] = useState<CostingStandards | null>(null)
   const [costingAckRequired, setCostingAckRequired] = useState(true)
+  const [exceptionAcks, setExceptionAcks] = useState<Set<string>>(new Set())
+  const [outputEdits, setOutputEdits] = useState<HeatOutput[]>([])
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -96,13 +96,11 @@ export function DashboardPage() {
       }
 
       if (role === 'qa') {
-        const [nextReports, nextPitHeats, nextHeats] = await Promise.all([
+        const [nextReports, nextHeats] = await Promise.all([
           fetchSpectroReports(),
-          navigator.onLine ? fetchPitHeats() : Promise.resolve(loadLocalPitHeats()),
           fetchHeatsForSpectro(),
         ])
         setReports(nextReports)
-        setPitHeats(nextPitHeats)
         setHeats(nextHeats)
         return
       }
@@ -127,6 +125,8 @@ export function DashboardPage() {
         nextCostingSheets,
         nextCostingStandards,
         nextCostingAck,
+        nextAcks,
+        nextOutputEdits,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -149,6 +149,8 @@ export function DashboardPage() {
         navigator.onLine ? fetchCostingSheets().catch(() => [] as CostingSheetRecord[]) : Promise.resolve([] as CostingSheetRecord[]),
         fetchCostingStandards().catch(() => null),
         fetchRequiresOwnerApprovalFor('costing_ack').catch(() => true),
+        fetchExceptionAcks().catch(() => new Set<string>()),
+        fetchOutputEditsAwaitingAck().catch(() => [] as HeatOutput[]),
       ])
 
       setHeats(nextHeats)
@@ -156,6 +158,8 @@ export function DashboardPage() {
       setCostingSheets(nextCostingSheets)
       setCostingStandards(nextCostingStandards)
       setCostingAckRequired(nextCostingAck)
+      setExceptionAcks(nextAcks)
+      setOutputEdits(nextOutputEdits)
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
       setTodaysOutputs(nextOutputs)
@@ -196,14 +200,20 @@ export function DashboardPage() {
     .filter((r) => r.composition.some((e) => isCompositionOutOfSpec(e)))
     .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id }))
 
-  const pitQualityPending = pitHeats.filter((h) => !isCompositionComplete(h.composition))
 
   const activeHeatIds = new Set(heats.filter((h) => isActiveHeat(h.status)).map((h) => h.id))
   const spectroQueue = reports
     .filter((r) => activeHeatIds.has(r.heat_id))
     .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id }))
 
-  const dispatchShortages = dispatches.filter((d) => d.shortage_kg != null && d.shortage_kg > 0)
+  // Acknowledged on the dashboard (migration 42) → no longer shown.
+  const dispatchShortages = dispatches.filter(
+    (d) => d.shortage_kg != null && d.shortage_kg > 0 && !exceptionAcks.has(ackKey('dispatch_shortage', d.id)),
+  )
+  const openSpectroExceptions = spectroExceptions.filter((s) => !exceptionAcks.has(ackKey('spectro_final', s.heat_id)))
+  const openPlanVarianceFlags = planVarianceFlags.filter(
+    (f) => !exceptionAcks.has(ackKey('plan_variance', `${f.heat_id}:${f.material_code}`)),
+  )
   const batchPlansAwaitingReview = batchPlans.filter((p) => !p.owner_reviewed)
 
   const isPlantRole = role === 'plant_head' || role === 'admin_owner'
@@ -239,7 +249,11 @@ export function DashboardPage() {
       {!loading && role === 'supervisor' && <SupervisorDashboard furnaces={furnaces} heats={heats} />}
 
       {!loading && role === 'qa' && (
-        <QADashboard flaggedReports={flaggedReports} pitQualityPending={pitQualityPending} spectroQueue={spectroQueue} />
+        <QADashboard
+          flaggedReports={flaggedReports}
+          spectroQueue={spectroQueue}
+          activeHeatIds={activeHeatIds}
+        />
       )}
 
       {!loading && isPlantRole && (
@@ -248,8 +262,8 @@ export function DashboardPage() {
           heats={heats}
           yieldFlags={yieldFlags}
           cycleTimeFlags={cycleTimeFlags}
-          planVarianceFlags={planVarianceFlags}
-          spectroExceptions={spectroExceptions}
+          planVarianceFlags={openPlanVarianceFlags}
+          spectroExceptions={openSpectroExceptions}
           todaysOutputs={todaysOutputs}
           dispatchShortages={dispatchShortages}
           batchPlansAwaitingReview={batchPlansAwaitingReview}
@@ -261,9 +275,14 @@ export function DashboardPage() {
           costingSheets={costingSheets}
           costingStandards={costingStandards}
           costingAckRequired={costingAckRequired}
+          outputEdits={outputEdits}
           onAcknowledgeYieldFlag={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setYieldFlags((prev) => prev.filter((f) => f.id !== flag.id))
+          }}
+          onAcknowledgeException={async (kind, ref, heatId) => {
+            await acknowledgeException(user!, kind, ref, heatId)
+            setExceptionAcks((prev) => new Set(prev).add(ackKey(kind, ref)))
           }}
           onAcknowledgeCycleTimeFlag={async (flag, note) => {
             await acknowledgeCycleStageTimeFlag(user!, flag, note)

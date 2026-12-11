@@ -33,6 +33,8 @@
 | Dispatch | Enter | Enter | Enter | View |
 | Pit Furnace — production | Enter | View | View | View |
 | Pit Furnace — quality check | View | Enter composition (record only, no flag) | View | View |
+
+> **Pit Furnace is inactive (owner decision, Dec 2026):** only the Owner sees the Pit Furnace screen until it is reactivated. The rows above apply again from then.
 | Costing (view) | **No access** | **No access** | Full | Full |
 | Rate override | No access | No access | Maker | Checker; sets auto-approve rules |
 | Master Admin (rate master, grade specs, furnace master, material std comp, yield standards) | No access | No access | Maker (proposes) | Full edit; checker |
