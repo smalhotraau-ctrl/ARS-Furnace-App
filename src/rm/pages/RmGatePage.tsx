@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { useLanguage } from '../../context/LanguageContext'
+import { readableError } from '../../lib/errorMessage'
+import { floorWorkerPageClass } from '../../lib/pageLayout'
+import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
+import { entryStatus, fetchRmData, loadMasters, saveBill, type EntryStatus, type InwardEntry, type RmServerData } from '../lib/rmInwardService'
+import { addBilledItem, type NewBilledKind } from '../lib/rmMastersService'
+import type { CachedMasters } from '../lib/rmOfflineStore'
+
+interface LineDraft {
+  key: string
+  billing: string
+  consumableId: string
+  kg: string
+  rate: string
+}
+
+function formatRupees(n: number): string {
+  return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+}
+
+// Step 1 — Gate Entry. Records only what is on the bill: party, bill number, vehicle, and one
+// line per billed item. Never shows the IQC material types: sorting is the IQC Supervisor's job.
+export function RmGatePage() {
+  const { user } = useAuth()
+  const { t, language } = useLanguage()
+  const [masters, setMasters] = useState<CachedMasters | null>(null)
+  const [data, setData] = useState<RmServerData>({ entries: [], lots: [] })
+  const [view, setView] = useState<'home' | 'form'>('home')
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const [partyId, setPartyId] = useState('')
+  const [billNo, setBillNo] = useState('')
+  const [vehicleNo, setVehicleNo] = useState('')
+  const [lines, setLines] = useState<LineDraft[]>([])
+  const [formError, setFormError] = useState<string | null>(null)
+  const [newOpen, setNewOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newKind, setNewKind] = useState<NewBilledKind>('sortable')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const [m, d] = await Promise.all([loadMasters(), fetchRmData(3)])
+      setMasters(m)
+      setData(d)
+      setError(null)
+    } catch (err) {
+      setError(readableError(err, t))
+    }
+  }, [t])
+
+  useEffect(() => {
+    void load()
+    const onOnline = () => void load()
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [load])
+
+  const parties = useMemo(() => masters?.parties.filter((p) => p.active) ?? [], [masters])
+  const billedItems = useMemo(() => masters?.billingTypes.filter((b) => b.active && !b.clubbedInto) ?? [], [masters])
+  const consumables = useMemo(
+    () => masters?.materialTypes.filter((m) => m.active && !m.clubbedInto && m.billingTypeCode === 'CONSUMABLES') ?? [],
+    [masters],
+  )
+  const today = todayIst()
+  const todays = data.entries.filter((e) => e.pending || e.entryDate === today)
+
+  if (!user) return null
+
+  const partyName = (id: string) => masters?.parties.find((p) => p.id === id)?.name ?? t('Party', 'पार्टी')
+  const billedName = (code: string) => {
+    const b = masters?.billingTypes.find((x) => x.code === code)
+    return b ? (language === 'hi' ? b.nameHi : b.name) : code
+  }
+  const typeName = (id: string | null) => masters?.materialTypes.find((m) => m.id === id)?.name ?? ''
+  const lineText = (e: InwardEntry) =>
+    e.lines
+      .map((l) => `${l.billingTypeCode === 'CONSUMABLES' ? typeName(l.consumableTypeId) : billedName(l.billingTypeCode)} ${formatKg(l.kg)}`)
+      .join(' + ')
+
+  const newLine = (): LineDraft => ({
+    key: crypto.randomUUID(),
+    billing: 'AL_SCRAP',
+    consumableId: consumables[0]?.id ?? '',
+    kg: '',
+    rate: '',
+  })
+
+  function openForm() {
+    setPartyId(parties[0]?.id ?? '')
+    setBillNo('')
+    setVehicleNo('')
+    setLines([newLine()])
+    setFormError(null)
+    setNotice(null)
+    setNewOpen(false)
+    setView('form')
+  }
+
+  function setLine(key: string, patch: Partial<LineDraft>) {
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  }
+
+  async function addNewItem() {
+    const name = newName.trim()
+    if (!name) return setFormError(t('Type the name as written on the bill.', 'बिल पर लिखा नाम लिखें।'))
+    if (!navigator.onLine) return setFormError(t('A new billed item needs internet. Try again when online.', 'नया बिल आइटम जोड़ने के लिए इंटरनेट चाहिए।'))
+    setBusy(true)
+    setFormError(null)
+    try {
+      const value = await addBilledItem(name, newKind)
+      const m = await loadMasters()
+      setMasters(m)
+      const patch: Partial<LineDraft> =
+        newKind === 'sortable' ? { billing: value } : { billing: 'CONSUMABLES', consumableId: value }
+      setLines((ls) => {
+        const last = ls[ls.length - 1]
+        if (last && last.kg.trim() === '') return ls.map((l) => (l.key === last.key ? { ...l, ...patch } : l))
+        return [...ls, { ...newLine(), ...patch }]
+      })
+      setNewOpen(false)
+      setNewName('')
+    } catch (err) {
+      setFormError(readableError(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function save() {
+    if (!partyId) return setFormError(t('Choose the party.', 'पार्टी चुनें।'))
+    if (!billNo.trim()) return setFormError(t('Enter the bill number.', 'बिल नंबर डालें।'))
+    const out = []
+    for (const [i, l] of lines.entries()) {
+      const kg = Number(l.kg)
+      const rate = l.rate.trim() === '' ? null : Number(l.rate)
+      if (!(kg > 0)) return setFormError(t(`Line ${i + 1}: enter the kg on the bill.`, `लाइन ${i + 1}: बिल पर लिखा किलो डालें।`))
+      if (rate != null && !(rate >= 0)) return setFormError(t(`Line ${i + 1}: rate must be a number.`, `लाइन ${i + 1}: रेट एक संख्या हो।`))
+      if (l.billing === 'CONSUMABLES' && !l.consumableId)
+        return setFormError(t(`Line ${i + 1}: choose which consumable.`, `लाइन ${i + 1}: कौन सा सामान, चुनें।`))
+      out.push({ billingTypeCode: l.billing, consumableTypeId: l.billing === 'CONSUMABLES' ? l.consumableId : null, kg, ratePerKg: rate })
+    }
+    if (out.length === 0) return setFormError(t('Add at least one line.', 'कम से कम एक लाइन जोड़ें।'))
+    saveBill(user!.id, { partyId, billNo, vehicleNo, lines: out })
+    const anySortable = out.some((l) => l.billingTypeCode !== 'CONSUMABLES')
+    setNotice(
+      anySortable
+        ? t('Saved. Sent to IQC.', 'सेव हो गया। आईक्यूसी को भेजा गया।')
+        : t('Saved. Added to stock.', 'सेव हो गया। स्टॉक में जुड़ गया।'),
+    )
+    setView('home')
+    void load()
+  }
+
+  const totalKg = lines.reduce((a, l) => a + (Number(l.kg) > 0 ? Number(l.kg) : 0), 0)
+  const value = lines.reduce((a, l) => a + (Number(l.kg) > 0 && Number(l.rate) > 0 ? Number(l.kg) * Number(l.rate) : 0), 0)
+
+  const chip = (s: EntryStatus) =>
+    ({
+      upload: <Chip tone="upload">{t('Waiting to upload', 'अपलोड बाकी')}</Chip>,
+      waiting: <Chip tone="wait">{t('Waiting for IQC', 'आईक्यूसी बाकी')}</Chip>,
+      in_progress: <Chip tone="info">{t('IQC in progress', 'आईक्यूसी चल रही')}</Chip>,
+      sorted: <Chip tone="done">{t('Sorted', 'छँट गया')}</Chip>,
+      stock: <Chip tone="done">{t('In stock', 'स्टॉक में')}</Chip>,
+    })[s]
+
+  return (
+    <main className={floorWorkerPageClass(user.role)}>
+      <div className="mx-auto max-w-md space-y-5">
+        {error && <ErrorBox>{error}</ErrorBox>}
+
+        {view === 'home' && (
+          <>
+            {notice && <Notice>{notice}</Notice>}
+            <BigButton onClick={openForm} sub={t('नई गाड़ी एंट्री', 'New truck entry')}>
+              {t('New truck entry', 'नई गाड़ी एंट्री')}
+            </BigButton>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold text-slate-100">
+                {t(`Today's trucks (${todays.length})`, `आज की गाड़ियाँ (${todays.length})`)}
+              </h2>
+              {todays.length === 0 && (
+                <p className="text-sm text-slate-400">{t('No trucks entered today yet.', 'आज अभी कोई गाड़ी दर्ज नहीं हुई।')}</p>
+              )}
+              {todays.map((e) => (
+                <Card key={e.id} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 text-sm">
+                    <p className="text-base font-semibold text-slate-100">{partyName(e.partyId)}</p>
+                    <p className="text-slate-300">{lineText(e)}</p>
+                    <p className="text-xs text-slate-400">
+                      {formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo}
+                    </p>
+                  </div>
+                  {chip(entryStatus(e, data.lots))}
+                </Card>
+              ))}
+            </section>
+          </>
+        )}
+
+        {view === 'form' && masters && (
+          <form
+            className="space-y-4"
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              save()
+            }}
+          >
+            <h2 className="text-lg font-semibold text-slate-100">{t('New truck entry', 'नई गाड़ी एंट्री')}</h2>
+            {parties.length === 0 ? (
+              <ErrorBox>
+                {t('No parties in the list yet. Ask Plant Head to add them under Lists.', 'सूची में अभी कोई पार्टी नहीं है। प्लांट प्रमुख से सूची में जोड़ने को कहें।')}
+              </ErrorBox>
+            ) : (
+              <Field label={t('Party (bill from)', 'पार्टी (बिल किसका)')} htmlFor="g-party">
+                <select id="g-party" className={inputClass} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t('Bill number', 'बिल नंबर')} htmlFor="g-bill">
+                <input id="g-bill" className={inputClass} value={billNo} onChange={(e) => setBillNo(e.target.value)} />
+              </Field>
+              <Field label={t('Vehicle number', 'गाड़ी नंबर')} htmlFor="g-veh">
+                <input id="g-veh" className={inputClass} value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} />
+              </Field>
+            </div>
+
+            <p className="text-sm font-semibold text-slate-300">{t('Items on the bill', 'बिल में आइटम')}</p>
+            {lines.map((l, i) => (
+              <div key={l.key} className="space-y-2 rounded-xl border border-slate-700 bg-slate-800/60 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-400">{t(`Line ${i + 1}`, `लाइन ${i + 1}`)}</span>
+                  {lines.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                      className="min-h-9 rounded-lg px-2 text-sm font-semibold text-rose-300"
+                    >
+                      {t('Remove', 'हटाएँ')}
+                    </button>
+                  )}
+                </div>
+                <select
+                  aria-label={t(`Billed as, line ${i + 1}`, `बिल में, लाइन ${i + 1}`)}
+                  className={inputClass}
+                  value={l.billing}
+                  onChange={(e) => setLine(l.key, { billing: e.target.value })}
+                >
+                  {billedItems.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {language === 'hi' ? b.nameHi : b.name}
+                      {b.approval === 'pending' ? ` (${t('new', 'नया')})` : ''}
+                    </option>
+                  ))}
+                </select>
+                {l.billing === 'CONSUMABLES' && (
+                  <select
+                    aria-label={t(`Which consumable, line ${i + 1}`, `कौन सा सामान, लाइन ${i + 1}`)}
+                    className={inputClass}
+                    value={l.consumableId}
+                    onChange={(e) => setLine(l.key, { consumableId: e.target.value })}
+                  >
+                    {consumables.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.approval === 'pending' ? ` (${t('new', 'नया')})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-400">
+                  <span>{t('Kg on bill', 'बिल पर किलो')}</span>
+                  <span>{t('Rate ₹ per kg', 'रेट ₹ प्रति किलो')}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    aria-label={t(`Kg on bill, line ${i + 1}`, `बिल पर किलो, लाइन ${i + 1}`)}
+                    placeholder={t('Kg on bill', 'बिल पर किलो')}
+                    inputMode="decimal"
+                    className={inputClass}
+                    value={l.kg}
+                    onChange={(e) => setLine(l.key, { kg: e.target.value })}
+                  />
+                  <input
+                    aria-label={t(`Rate per kg, line ${i + 1}`, `रेट प्रति किलो, लाइन ${i + 1}`)}
+                    placeholder={t('Rate ₹/kg', 'रेट ₹/किलो')}
+                    inputMode="decimal"
+                    className={inputClass}
+                    value={l.rate}
+                    onChange={(e) => setLine(l.key, { rate: e.target.value })}
+                  />
+                </div>
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-2">
+              <SmallButton onClick={() => setLines((ls) => [...ls, newLine()])}>{t('+ Add another line', '+ एक और लाइन')}</SmallButton>
+              <SmallButton onClick={() => setNewOpen((v) => !v)}>{t('+ New billed item', '+ नया बिल आइटम')}</SmallButton>
+            </div>
+
+            {newOpen && (
+              <div className="space-y-3 rounded-xl border border-sky-500/40 bg-sky-950/40 p-3">
+                <Field label={t('Name, as written on the bill', 'नाम, जैसा बिल पर लिखा है')} htmlFor="g-new-name">
+                  <input id="g-new-name" className={inputClass} value={newName} onChange={(e) => setNewName(e.target.value)} />
+                </Field>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-semibold text-slate-200">{t('Where does it go?', 'यह कहाँ जाएगा?')}</legend>
+                  {(
+                    [
+                      ['sortable', t('Needs sorting at IQC', 'आईक्यूसी पर छँटाई होगी')],
+                      ['consumable', t('Consumable, straight to stock', 'उपभोग्य, सीधे स्टॉक में')],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <label key={k} className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-600 bg-slate-900 px-3 text-sm text-slate-100">
+                      <input type="radio" name="g-new-kind" checked={newKind === k} onChange={() => setNewKind(k)} />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="text-xs text-slate-300">
+                  {t('You can use it straight away. Plant Head approves it.', 'आप इसे तुरंत इस्तेमाल कर सकते हैं। प्लांट प्रमुख इसे स्वीकृत करेंगे।')}
+                </p>
+                <SmallButton primary disabled={busy} onClick={() => void addNewItem()}>
+                  {t('Add and use', 'जोड़ें और इस्तेमाल करें')}
+                </SmallButton>
+              </div>
+            )}
+
+            <Card className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-300">{t('Total kg on bill', 'बिल पर कुल किलो')}</span>
+                <b className="tabular-nums text-slate-100">{formatKg(totalKg)}</b>
+              </div>
+              {value > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-300">{t('Bill value (kg × rate)', 'बिल मूल्य (किलो × रेट)')}</span>
+                  <span className="tabular-nums text-slate-200">{formatRupees(value)}</span>
+                </div>
+              )}
+            </Card>
+
+            {formError && <ErrorBox>{formError}</ErrorBox>}
+            <BigButton type="submit" disabled={parties.length === 0} sub={t('सेव करें', 'Save entry')}>
+              {t('Save entry', 'सेव करें')}
+            </BigButton>
+            <div className="text-center">
+              <SmallButton onClick={() => setView('home')}>{t('Cancel', 'रद्द करें')}</SmallButton>
+            </div>
+          </form>
+        )}
+      </div>
+    </main>
+  )
+}

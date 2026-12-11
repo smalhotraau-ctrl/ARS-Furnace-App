@@ -268,3 +268,32 @@ button.bg-red-600\/80:active {
   stroke-dashoffset: 28;
   animation: check-draw 0.35s 0.12s ease-out forwards;
 }
+
+/* Raw Material: printing the IQC report (src/rm/components/IqcReport.tsx) prints only the report. */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body.rm-printing #root {
+    display: none !important;
+  }
+  body.rm-printing .rm-print-root {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.rm-printing .rm-print-actions {
+    display: none !important;
+  }
+  body.rm-printing .rm-paper {
+    box-shadow: none !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+  }
+  body.rm-printing * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

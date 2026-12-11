@@ -1,8 +1,8 @@
 // Furnace roles and Raw Material (RM) roles share one login list (common.users).
-// Plant Head and Owner are shared; the three rm_* roles belong to the Raw Material app only and
+// Plant Head and Owner are shared; the two rm_* roles belong to the Raw Material app only and
 // have no access to Furnace data (Furnace database rules name their roles explicitly).
 export type FurnaceFloorRole = 'supervisor' | 'qa'
-export type RmFloorRole = 'rm_supervisor' | 'rm_store' | 'rm_iqc'
+export type RmFloorRole = 'rm_gate' | 'rm_iqc'
 export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole
 
 export const ALL_USER_ROLES: UserRole[] = [
@@ -10,8 +10,7 @@ export const ALL_USER_ROLES: UserRole[] = [
   'qa',
   'plant_head',
   'admin_owner',
-  'rm_supervisor',
-  'rm_store',
+  'rm_gate',
   'rm_iqc',
 ]
 
@@ -20,7 +19,7 @@ export function isUserRole(value: string): value is UserRole {
 }
 
 export function isRmFloorRole(role: UserRole): role is RmFloorRole {
-  return role === 'rm_supervisor' || role === 'rm_store' || role === 'rm_iqc'
+  return role === 'rm_gate' || role === 'rm_iqc'
 }
 
 export interface AppUser {
@@ -36,7 +35,6 @@ export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = {
   qa: { en: 'QA', hi: 'गुणवत्ता जांच' },
   plant_head: { en: 'Plant Head', hi: 'प्लांट प्रमुख' },
   admin_owner: { en: 'Owner', hi: 'मालिक' },
-  rm_supervisor: { en: 'RM Supervisor', hi: 'कच्चा माल सुपरवाइज़र' },
-  rm_store: { en: 'Store Person', hi: 'स्टोर कर्मचारी' },
-  rm_iqc: { en: 'IQC', hi: 'आवक गुणवत्ता जांच' },
+  rm_gate: { en: 'Gate Entry', hi: 'गेट एंट्री' },
+  rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
 }

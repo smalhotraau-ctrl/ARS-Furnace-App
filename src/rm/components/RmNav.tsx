@@ -9,24 +9,35 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'lists' | 'logins'
+export type RmScreen = 'today' | 'gate' | 'iqc' | 'stock' | 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
   en: string
   hi: string
-  officeOnly?: boolean
+  roles: UserRole[]
 }
 
-// Phase 1: lists and logins. Later phases add Inward, IQC, Issue, Store, Stock, Ledger, Flag limits.
+const OFFICE: UserRole[] = ['plant_head', 'admin_owner']
+
+// One job per person: Gate Entry sees only the gate screen, IQC Supervisor only IQC.
+// Plant Head and Owner see everything, starting on Today.
 const RM_NAV: RmNavItem[] = [
-  { id: 'lists', en: 'Lists', hi: 'सूचियाँ' },
-  { id: 'logins', en: 'Logins', hi: 'लॉगिन', officeOnly: true },
+  { id: 'today', en: 'Today', hi: 'आज', roles: OFFICE },
+  {
+    id: 'gate',
+    en: 'Gate entry',
+    hi: 'गेट एंट्री',
+    roles: ['rm_gate', ...OFFICE],
+  },
+  { id: 'iqc', en: 'IQC', hi: 'आईक्यूसी', roles: ['rm_iqc', ...OFFICE] },
+  { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },
+  { id: 'lists', en: 'Lists', hi: 'सूचियाँ', roles: OFFICE },
+  { id: 'logins', en: 'Logins', hi: 'लॉगिन', roles: OFFICE },
 ]
 
 export function rmScreensFor(role: UserRole): RmScreen[] {
-  const office = role === 'plant_head' || role === 'admin_owner'
-  return RM_NAV.filter((item) => office || !item.officeOnly).map((item) => item.id)
+  return RM_NAV.filter((item) => item.roles.includes(role)).map((item) => item.id)
 }
 
 interface RmNavProps {
@@ -64,8 +75,11 @@ export function RmNav({ role, activeScreen, onNavigate, onSwitchApp }: RmNavProp
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium text-slate-200">{ROLE_LABELS[role].en}</p>
+            <div className="text-right">
+              <p className="text-sm font-medium text-slate-200">
+                {ROLE_LABELS[role].en}
+                {user ? ` · ${user.username}` : ''}
+              </p>
               <p className="text-xs text-slate-400">{ROLE_LABELS[role].hi}</p>
             </div>
             {user && <DevRoleSwitcher user={user} />}
@@ -80,27 +94,31 @@ export function RmNav({ role, activeScreen, onNavigate, onSwitchApp }: RmNavProp
           </div>
         </div>
 
-        <div className="-mx-1 overflow-x-auto pb-0.5">
-          <ul className="flex min-w-max items-stretch gap-1 px-1">
-            {RM_NAV.filter((item) => rmScreensFor(role).includes(item.id)).map((item) => {
-              const active = activeScreen === item.id
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.id)}
-                    className={`relative inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm font-medium sm:px-4 ${
-                      active ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {t(item.en, item.hi)}
-                    {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-sky-500" aria-hidden />}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        {rmScreensFor(role).length > 1 && (
+          <div className="-mx-1 overflow-x-auto pb-0.5">
+            <ul className="flex min-w-max items-stretch gap-1 px-1">
+              {RM_NAV.filter((item) => rmScreensFor(role).includes(item.id)).map((item) => {
+                const active = activeScreen === item.id
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      className={`relative inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm font-medium sm:px-4 ${
+                        active ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {t(item.en, item.hi)}
+                      {active && (
+                        <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-sky-500" aria-hidden />
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </div>
       {dialog}
     </nav>

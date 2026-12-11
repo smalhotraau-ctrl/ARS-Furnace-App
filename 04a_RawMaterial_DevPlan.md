@@ -48,6 +48,15 @@ screens unchanged:
 5. **Photo storage**: a new Supabase Storage bucket for bill, weighbridge-slip and IQC photos.
    This is new to the setup; the Furnace app has no photos today.
 
+## 4a. Simplified build (owner decision, 11 Dec 2026) — replaces the phases below
+
+- **Round 1** (migration 44): roles Gate Entry + IQC Supervisor; Gate screen; IQC screen with new
+  material types (Plant Head approves, clubbing via Owner); Plant Head "Today" with Check and print;
+  printable IQC report; opening stock; stock table.
+- **Round 2**: issue to furnace (heat number typed, not linked to the Furnace app) and iron sale /
+  waste disposal, both subtracted on the stock table.
+- Later, only if wanted: photos, flag limits, cost per usable kg, monthly physical count.
+
 ## 4. Build phases
 
 Each phase is a small, separate change: built, checked in light and dark mode,
