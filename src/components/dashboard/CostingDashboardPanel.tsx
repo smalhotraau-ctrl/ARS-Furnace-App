@@ -16,12 +16,15 @@ export function CostingDashboardPanel({
   standards,
   ackRequired,
   isOwner,
+  showWaiting = true,
 }: {
   heats: Heat[]
   sheets: CostingSheetRecord[]
   standards: CostingStandards | null
   ackRequired: boolean
   isOwner: boolean
+  /** The dashboard lists costing decisions under 'Waiting for you' already. */
+  showWaiting?: boolean
 }) {
   const { t } = useLanguage()
   const { goTo } = useNavigation()
@@ -56,9 +59,9 @@ export function CostingDashboardPanel({
   }
 
   return (
-    <section id="dash-costing" className="scroll-mt-24 space-y-4 rounded-2xl border-2 border-emerald-500/60 bg-slate-800/40 p-5">
+    <section id="dash-costing" className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-700 bg-slate-800/40 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <BilingualText as="h2" en="Batch costing" hi="बैच कॉस्टिंग" className="text-xl font-bold text-slate-100" />
+        <BilingualText as="h2" en="Batch costing" hi="बैच कॉस्टिंग" className="text-lg font-bold text-slate-100" />
         <p className="text-sm text-slate-400">
           {t('Last 30 days', 'पिछले 30 दिन')}: {recent.length} {recent.length === 1 ? t('sheet', 'शीट') : t('sheets', 'शीट')}
           {avgCost != null && ` · ${t('avg final cost', 'औसत अंतिम लागत')} ${money(avgCost)}/kg`}
@@ -66,7 +69,7 @@ export function CostingDashboardPanel({
         </p>
       </div>
 
-      {waiting.length > 0 && (
+      {showWaiting && waiting.length > 0 && (
         <Group
           title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Owner', 'मालिक की प्रतीक्षा')}
           count={waiting.length}
@@ -94,7 +97,7 @@ export function CostingDashboardPanel({
 
       {notCosted.length > 0 && (
         <Group title={t('Not costed yet', 'कॉस्टिंग बाकी')} count={notCosted.length} tone="slate">
-          {notCosted.slice(0, 8).map((h) => (
+          {notCosted.slice(0, 3).map((h) => (
             <Row key={h.id} onOpen={() => open(h.id)} tone="slate">
               <span className="font-semibold text-slate-100">
                 {h.heat_no} · {h.grade_code}
@@ -105,9 +108,9 @@ export function CostingDashboardPanel({
               </span>
             </Row>
           ))}
-          {notCosted.length > 8 && (
+          {notCosted.length > 3 && (
             <p className="px-1 text-sm text-slate-400">
-              + {notCosted.length - 8} {t('more in Costing → Batch Costing', 'और, कॉस्टिंग → बैच कॉस्टिंग में')}
+              + {notCosted.length - 3} {t('more in Costing → Batch Costing', 'और, कॉस्टिंग → बैच कॉस्टिंग में')}
             </p>
           )}
         </Group>
@@ -117,7 +120,7 @@ export function CostingDashboardPanel({
         {recent.length === 0 ? (
           <p className="px-1 text-sm text-slate-400">{t('No completed costing sheets in the last 30 days.', 'पिछले 30 दिन में कोई पूर्ण शीट नहीं।')}</p>
         ) : (
-          recent.slice(0, 8).map((s) => {
+          recent.slice(0, 5).map((s) => {
             const alerts = standards ? costingAlerts(s, standards) : []
             const st = costingStage(s, ackRequired)
             return (
