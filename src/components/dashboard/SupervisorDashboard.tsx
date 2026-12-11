@@ -7,6 +7,8 @@ import { HeatStatusBadge } from '../heat/HeatStatusBadge'
 import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
 import { useLanguage } from '../../context/LanguageContext'
+import { scrollToId, useNavigation } from '../../context/NavigationContext'
+import { OpenHint } from '../ui/OpenHint'
 
 interface SupervisorDashboardProps {
   furnaces: FurnaceOption[]
@@ -15,6 +17,7 @@ interface SupervisorDashboardProps {
 
 export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProps) {
   const { t } = useLanguage()
+  const { goTo } = useNavigation()
 
   const activeHeats = heats.filter((h) => isActiveHeat(h.status))
   const chargingNow = heats.filter((h) => ['Charging', 'Melting', 'Casting'].includes(h.status))
@@ -30,9 +33,10 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
         tone="info"
         sublabelEn={`${chargingNow.length} charging / melting / casting`}
         sublabelHi={`${chargingNow.length} चार्जिंग / मेल्टिंग / कास्टिंग`}
+        onClick={() => scrollToId('sup-furnaces')}
       />
 
-      <section className="space-y-3">
+      <section id="sup-furnaces" className="scroll-mt-24 space-y-3">
         <BilingualText
           as="h2"
           en="Your furnaces"
@@ -43,9 +47,12 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
           {furnaces.map((furnace) => {
             const active = getActiveHeatForFurnace(furnace.code, heats)
             return (
-              <div
+              // Tap a furnace: its running heat opens; an idle furnace opens Heat & Cycle to start one.
+              <button
+                type="button"
                 key={furnace.code}
-                className={`rounded-2xl border-2 p-4 ${
+                onClick={() => goTo('heat', active ? { heatId: active.id } : { startFurnace: furnace.code })}
+                className={`group block w-full rounded-2xl border-2 p-4 text-left ${
                   active ? 'border-sky-500/70 bg-sky-950/30' : 'border-slate-700 bg-slate-800/50'
                 }`}
               >
@@ -68,7 +75,10 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
                 ) : (
                   <p className="mt-3 text-lg font-semibold text-slate-500">{t('Idle', 'खाली')}</p>
                 )}
-              </div>
+                <p className="mt-3 text-right text-slate-200">
+                  {active ? <OpenHint /> : <span className="text-sm font-bold">{t('Start a heat', 'हीट शुरू करें')} →</span>}
+                </p>
+              </button>
             )
           })}
         </div>
@@ -77,14 +87,27 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
       <section className="space-y-3">
         <BilingualText as="h2" en="Today" hi="आज" className="text-lg font-bold text-slate-200" />
         <div className="grid gap-3 sm:grid-cols-3">
-          <StatCard labelEn="Charging now" labelHi="अभी चार्जिंग" value={chargingNow.length} tone="info" />
+          <StatCard
+            labelEn="Charging now"
+            labelHi="अभी चार्जिंग"
+            value={chargingNow.length}
+            tone="info"
+            onClick={() => scrollToId('sup-furnaces')}
+          />
           <StatCard
             labelEn="Awaiting output"
             labelHi="आउटपुट प्रतीक्षित"
             value={awaitingOutput.length}
             tone="warning"
+            onClick={() => goTo('output', awaitingOutput[0] ? { heatId: awaitingOutput[0].id } : undefined)}
           />
-          <StatCard labelEn="Closed today" labelHi="आज बंद" value={closedToday.length} tone="success" />
+          <StatCard
+            labelEn="Closed today"
+            labelHi="आज बंद"
+            value={closedToday.length}
+            tone="success"
+            onClick={() => goTo('output', closedToday[0] ? { heatId: closedToday[0].id } : undefined)}
+          />
         </div>
       </section>
     </div>

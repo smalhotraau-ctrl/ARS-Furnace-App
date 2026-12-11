@@ -251,7 +251,12 @@ export function DashboardPage() {
       {!loading && role === 'supervisor' && <SupervisorDashboard furnaces={furnaces} heats={heats} />}
 
       {!loading && role === 'qa' && (
-        <QADashboard flaggedReports={flaggedReports} pitQualityPending={pitQualityPending} spectroQueue={spectroQueue} />
+        <QADashboard
+          flaggedReports={flaggedReports}
+          pitQualityPending={pitQualityPending}
+          spectroQueue={spectroQueue}
+          activeHeatIds={activeHeatIds}
+        />
       )}
 
       {!loading && isPlantRole && (

@@ -12,6 +12,8 @@ interface StartHeatFormProps {
   // furnace code → heat no of the heat still running on it (only one active heat per furnace)
   busyFurnaces: Map<string, string>
   disabled?: boolean
+  /** Furnace picked already (e.g. tapped on the dashboard). */
+  initialFurnace?: string
   onStart: (values: {
     furnace_code: string
     grade_code: string
@@ -22,9 +24,17 @@ interface StartHeatFormProps {
   }) => Promise<{ error?: string }>
 }
 
-export function StartHeatForm({ furnaces, batchPlans, gradeCodes, busyFurnaces, disabled = false, onStart }: StartHeatFormProps) {
+export function StartHeatForm({
+  furnaces,
+  batchPlans,
+  gradeCodes,
+  busyFurnaces,
+  disabled = false,
+  initialFurnace = '',
+  onStart,
+}: StartHeatFormProps) {
   const { t } = useLanguage()
-  const [furnaceCode, setFurnaceCode] = useState('')
+  const [furnaceCode, setFurnaceCode] = useState(initialFurnace)
   const [batchPlanId, setBatchPlanId] = useState('')
   const [gradeCode, setGradeCode] = useState('')
   const [customer, setCustomer] = useState('')
