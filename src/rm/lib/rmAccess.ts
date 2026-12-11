@@ -4,15 +4,13 @@ export type ActiveApp = 'furnace' | 'rm'
 
 // Who can open which app. The two apps share logins but no data (owner decision, 09 Dec 2026).
 //
-// Raw Material is visible to its three floor roles and, while it is being built, to the Owner
-// only. Plant Head is added here at go-live (Dev Plan phase 8) — a one-line change.
-// Until then the Owner's own login can still open it while acting as Plant Head in test mode
-// (canSwitchRole), to try the approval flow from both sides.
-const RM_OFFICE_ROLES: UserRole[] = ['admin_owner']
+// Raw Material is visible to its two floor roles (Gate Entry, IQC Supervisor) and to Plant Head
+// and Owner, who switch between the two apps from the top bar. Plant Head was opened for the
+// trial on 11 Dec 2026 (owner decision), so they can check and print IQC reports.
+const RM_OFFICE_ROLES: UserRole[] = ['plant_head', 'admin_owner']
 
 export function canOpenRmApp(user: AppUser): boolean {
-  if (isRmFloorRole(user.role) || RM_OFFICE_ROLES.includes(user.role)) return true
-  return user.role === 'plant_head' && user.canSwitchRole === true
+  return isRmFloorRole(user.role) || RM_OFFICE_ROLES.includes(user.role)
 }
 
 export function canOpenFurnaceApp(role: UserRole): boolean {
