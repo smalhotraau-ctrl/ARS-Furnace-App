@@ -10,6 +10,8 @@ import { BatchCostingSheet } from '../components/costing/BatchCostingSheet'
 import { MaterialStandardsSection } from '../components/costing/MaterialStandardsSection'
 import { CostingStandardsSection } from '../components/costing/CostingStandardsSection'
 import { GradePremiumsSection } from '../components/costing/GradePremiumsSection'
+import { WeighmentWindowSetting } from '../components/costing/WeighmentWindowSetting'
+import { cachedWeighmentHours, fetchWeighmentHours, saveWeighmentHours } from '../lib/weighment'
 import { useNavigation } from '../context/NavigationContext'
 import {
   fetchAllApprovalSettings,
@@ -77,6 +79,7 @@ export function CostingPage() {
   const [savedVisible, setSavedVisible] = useState(false)
   const [gradePremiums, setGradePremiums] = useState<Map<string, number>>(new Map())
   const [ackRequired, setAckRequired] = useState(true)
+  const [weighmentHours, setWeighmentHours] = useState(() => cachedWeighmentHours())
   const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
   const isOwner = role === 'admin_owner'
 
@@ -102,7 +105,10 @@ export function CostingPage() {
       setCostingStandards(nextStandards)
       setMaterialStandards(nextMaterials)
       setGradeSpecs(nextSpecs)
-      if (role === 'admin_owner') setApprovalSettings(await fetchAllApprovalSettings())
+      if (role === 'admin_owner') {
+        setApprovalSettings(await fetchAllApprovalSettings())
+        setWeighmentHours(await fetchWeighmentHours())
+      }
       setError(null)
     } catch (err) {
       setError(readableError(err, t))
@@ -305,6 +311,17 @@ export function CostingPage() {
                 }
               }
               await updateCostingStandards(user, clean)
+            })
+          }
+        />
+      )}
+
+      {!loading && !open && tab === 'approval_settings' && role === 'admin_owner' && (
+        <WeighmentWindowSetting
+          hours={weighmentHours}
+          onSave={(hours) =>
+            guarded(async () => {
+              await saveWeighmentHours(user, hours)
             })
           }
         />

@@ -9,13 +9,15 @@ import { StatCard } from './StatCard'
 import { useLanguage } from '../../context/LanguageContext'
 import { scrollToId, useNavigation } from '../../context/NavigationContext'
 import { OpenHint } from '../ui/OpenHint'
+import { WeightsPendingList } from './WeightsPendingList'
 
 interface SupervisorDashboardProps {
   furnaces: FurnaceOption[]
   heats: Heat[]
+  weighmentHours: number
 }
 
-export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProps) {
+export function SupervisorDashboard({ furnaces, heats, weighmentHours }: SupervisorDashboardProps) {
   const { t } = useLanguage()
   const { goTo } = useNavigation()
 
@@ -26,6 +28,8 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
 
   return (
     <div className="space-y-6">
+      <WeightsPendingList heats={heats} hours={weighmentHours} />
+
       <StatCard
         labelEn="Heats in progress"
         labelHi="प्रगति में हीट"
@@ -95,8 +99,8 @@ export function SupervisorDashboard({ furnaces, heats }: SupervisorDashboardProp
             onClick={() => scrollToId('sup-furnaces')}
           />
           <StatCard
-            labelEn="Awaiting output"
-            labelHi="आउटपुट प्रतीक्षित"
+            labelEn="Awaiting verification"
+            labelHi="सत्यापन प्रतीक्षित"
             value={awaitingOutput.length}
             tone="warning"
             onClick={() => goTo('output', awaitingOutput[0] ? { heatId: awaitingOutput[0].id } : undefined)}

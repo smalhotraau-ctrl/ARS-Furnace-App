@@ -5,6 +5,7 @@ const STATUS_ORDER: HeatStatus[] = [
   'Charging',
   'Melting',
   'Casting',
+  'Awaiting Weighment',
   'Output Entered',
   'Closed',
   'Cancelled',
@@ -53,6 +54,10 @@ export function deriveHeatStatus(
     if (statusRank(fromStage) > statusRank(derived)) {
       derived = fromStage
     }
+  }
+  // Cleaning finished = cycle complete: the heat now waits for its weights.
+  if (cycleEntries.some((e) => e.stage === 'cleaning' && e.finish_ts) && statusRank('Awaiting Weighment') > statusRank(derived)) {
+    derived = 'Awaiting Weighment'
   }
 
   return derived

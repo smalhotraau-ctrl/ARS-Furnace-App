@@ -26,6 +26,7 @@ import {
   syncCycleTimeQueue,
 } from '../lib/cycleTimeService'
 import { fetchChangeRequests, fetchRequiresOwnerApprovalFor } from '../lib/masterAdminService'
+import { cachedWeighmentHours, fetchWeighmentHours } from '../lib/weighment'
 import { acknowledgeException, ackKey, fetchExceptionAcks } from '../lib/exceptionAckService'
 import { fetchCostingSheets, fetchCostingStandards, type CostingSheetRecord, type CostingStandards } from '../lib/costingSheetService'
 import {
@@ -78,6 +79,7 @@ export function DashboardPage() {
   const [costingAckRequired, setCostingAckRequired] = useState(true)
   const [exceptionAcks, setExceptionAcks] = useState<Set<string>>(new Set())
   const [outputEdits, setOutputEdits] = useState<HeatOutput[]>([])
+  const [weighmentHours, setWeighmentHours] = useState(() => cachedWeighmentHours())
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -86,12 +88,14 @@ export function DashboardPage() {
       const todayStart = startOfTodayIso()
 
       if (role === 'supervisor') {
-        const [nextHeats, nextFurnaces] = await Promise.all([
+        const [nextHeats, nextFurnaces, nextHours] = await Promise.all([
           navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
           fetchMainFurnacesForHeat(),
+          fetchWeighmentHours(),
         ])
         setHeats(nextHeats)
         setFurnaces(nextFurnaces)
+        setWeighmentHours(nextHours)
         return
       }
 
@@ -127,6 +131,7 @@ export function DashboardPage() {
         nextCostingAck,
         nextAcks,
         nextOutputEdits,
+        nextHours,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -151,6 +156,7 @@ export function DashboardPage() {
         fetchRequiresOwnerApprovalFor('costing_ack').catch(() => true),
         fetchExceptionAcks().catch(() => new Set<string>()),
         fetchOutputEditsAwaitingAck().catch(() => [] as HeatOutput[]),
+        fetchWeighmentHours(),
       ])
 
       setHeats(nextHeats)
@@ -160,6 +166,7 @@ export function DashboardPage() {
       setCostingAckRequired(nextCostingAck)
       setExceptionAcks(nextAcks)
       setOutputEdits(nextOutputEdits)
+      setWeighmentHours(nextHours)
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
       setTodaysOutputs(nextOutputs)
@@ -246,7 +253,7 @@ export function DashboardPage() {
 
       {loading && <p className="text-center text-slate-400">{t('Loading…', 'लोड हो रहा है…')}</p>}
 
-      {!loading && role === 'supervisor' && <SupervisorDashboard furnaces={furnaces} heats={heats} />}
+      {!loading && role === 'supervisor' && <SupervisorDashboard furnaces={furnaces} heats={heats} weighmentHours={weighmentHours} />}
 
       {!loading && role === 'qa' && (
         <QADashboard
@@ -276,6 +283,8 @@ export function DashboardPage() {
           costingStandards={costingStandards}
           costingAckRequired={costingAckRequired}
           outputEdits={outputEdits}
+          weighmentHours={weighmentHours}
+          weighmentAcks={exceptionAcks}
           onAcknowledgeYieldFlag={async (flag, note) => {
             await acknowledgeYieldFlag(user!, flag, note)
             setYieldFlags((prev) => prev.filter((f) => f.id !== flag.id))

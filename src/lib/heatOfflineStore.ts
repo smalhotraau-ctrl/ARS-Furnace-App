@@ -218,6 +218,7 @@ export function rowToHeat(row: Record<string, unknown>): Heat {
     png_start_reading: row.png_start_reading != null ? Number(row.png_start_reading) : null,
     png_end_reading: row.png_end_reading != null ? Number(row.png_end_reading) : null,
     fuel_recorded_at: row.fuel_recorded_at ? String(row.fuel_recorded_at) : null,
+    cycle_completed_at: row.cycle_completed_at ? String(row.cycle_completed_at) : null,
   }
 }
 
