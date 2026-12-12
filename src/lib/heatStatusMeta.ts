@@ -34,6 +34,12 @@ export const HEAT_STATUS_META: Record<HeatStatus, HeatStatusMeta> = {
     badgeClass: 'bg-orange-500 text-on-accent ring-2 ring-orange-300',
     dotClass: 'bg-orange-200',
   },
+  'Awaiting Weighment': {
+    en: 'Weights pending',
+    hi: 'वज़न बाकी',
+    badgeClass: 'bg-yellow-400 text-on-accent ring-2 ring-yellow-200',
+    dotClass: 'bg-yellow-100',
+  },
   'Output Entered': {
     en: 'Awaiting Verification',
     hi: 'सत्यापन प्रतीक्षित',
@@ -59,6 +65,7 @@ export const HEAT_STATUS_ICON: Record<HeatStatus, string> = {
   Charging: '📥',
   Melting: '🌡️',
   Casting: '🏭',
+  'Awaiting Weighment': '⚖️',
   'Output Entered': '⏳',
   Closed: '✅',
   Cancelled: '🚫',

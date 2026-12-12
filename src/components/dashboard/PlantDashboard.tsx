@@ -18,7 +18,8 @@ import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
 import { CostingDashboardPanel } from './CostingDashboardPanel'
 import { costingStage, type CostingSheetRecord, type CostingStandards } from '../../lib/costingSheetService'
-import type { ExceptionKind } from '../../lib/exceptionAckService'
+import { ackKey, type ExceptionKind } from '../../lib/exceptionAckService'
+import { awaitingWeighment, hoursMinutes, weighmentClock } from '../../lib/weighment'
 import { money } from '../costing/CostingInputs'
 import { useLanguage } from '../../context/LanguageContext'
 import { scrollToId, useNavigation } from '../../context/NavigationContext'
@@ -44,6 +45,9 @@ interface PlantDashboardProps {
   costingStandards: CostingStandards | null
   costingAckRequired: boolean
   outputEdits: HeatOutput[]
+  weighmentHours: number
+  /** Acknowledged dashboard exceptions (to hide overdue weighments already seen). */
+  weighmentAcks: Set<string>
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
   onAcknowledgeException: (kind: ExceptionKind, ref: string, heatId: string | null) => Promise<void>
@@ -71,6 +75,8 @@ export function PlantDashboard({
   costingStandards,
   costingAckRequired,
   outputEdits,
+  weighmentHours,
+  weighmentAcks,
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
   onAcknowledgeException,
@@ -140,8 +146,18 @@ export function PlantDashboard({
   ]
 
   // ---- Exceptions (each acknowledged here) ----
+  const now = Date.now()
+  const overdueWeighments = awaitingWeighment(heats)
+    .map((h) => ({ heat: h, clock: weighmentClock(h, weighmentHours, now) }))
+    .filter((w) => w.clock.overdue && !weighmentAcks.has(ackKey('weighment_overdue', w.heat.id)))
+    .sort((a, b) => a.clock.dueAt - b.clock.dueAt)
   const exceptionCount =
-    yieldFlags.length + cycleTimeFlags.length + spectroExceptions.length + planVarianceFlags.length + dispatchShortages.length
+    overdueWeighments.length +
+    yieldFlags.length +
+    cycleTimeFlags.length +
+    spectroExceptions.length +
+    planVarianceFlags.length +
+    dispatchShortages.length
 
   return (
     <div className="space-y-6">
@@ -202,6 +218,23 @@ export function PlantDashboard({
         empty={t('No open exceptions — all clear.', 'कोई खुला अपवाद नहीं — सब ठीक।')}
         note={t('Reminders only, the floor is never stopped. Acknowledge once you have looked at it.', 'केवल याद दिलाने के लिए, काम नहीं रुकता। देखने के बाद स्वीकार करें।')}
       >
+        <Group title={t('Weighment overdue', 'वज़न में देरी')} count={overdueWeighments.length}>
+          {overdueWeighments.map(({ heat, clock }) => (
+            <Row
+              key={heat.id}
+              onOpen={() => goTo('output', { heatId: heat.id })}
+              onAcknowledge={() => onAcknowledgeException('weighment_overdue', heat.id, heat.id)}
+            >
+              <span className="font-semibold text-slate-100">
+                {heat.heat_no} · {heat.furnace_code}
+              </span>
+              <span className="text-sm text-slate-300">
+                {t('No weights yet', 'अभी वज़न नहीं')} · {t('overdue by', 'देर')} {hoursMinutes(clock.minutesLeft)} ·{' '}
+                {t('window', 'समय सीमा')} {weighmentHours} h
+              </span>
+            </Row>
+          ))}
+        </Group>
         <Group title={t('Yield', 'यील्ड')} count={yieldFlags.length}>
           {yieldFlags.map((f) => (
             <Row

@@ -3,6 +3,7 @@ export type HeatStatus =
   | 'Charging'
   | 'Melting'
   | 'Casting'
+  | 'Awaiting Weighment'
   | 'Output Entered'
   | 'Closed'
   | 'Cancelled'
@@ -30,6 +31,8 @@ export interface Heat {
   png_start_reading?: number | null
   png_end_reading?: number | null
   fuel_recorded_at?: string | null
+  /** When Cleaning was finished: the weighment window starts here (migration 44). */
+  cycle_completed_at?: string | null
   _localId?: string
   _pending?: boolean
   _emergency?: boolean
@@ -180,6 +183,7 @@ export const ACTIVE_HEAT_STATUSES: HeatStatus[] = [
   'Charging',
   'Melting',
   'Casting',
+  'Awaiting Weighment',
   'Output Entered',
 ]
 
@@ -190,4 +194,10 @@ export function parseCrew(raw: unknown): string[] {
 
 export function isActiveHeat(status: HeatStatus): boolean {
   return ACTIVE_HEAT_STATUSES.includes(status)
+}
+
+// Does this heat still hold its furnace? Once the cycle is complete (Cleaning finished), the
+// furnace is free for the next heat while weights are pending (owner decision, Dec 2026).
+export function occupiesFurnace(status: HeatStatus): boolean {
+  return status === 'Planned' || status === 'Charging' || status === 'Melting' || status === 'Casting'
 }
