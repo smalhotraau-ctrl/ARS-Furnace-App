@@ -540,6 +540,8 @@ export function HeatChargingPage() {
                     disabled={!canStartAndCharge || !activeSelected}
                     readOnly={!canStartAndCharge}
                     onStart={async (stage) => {
+                      // Never record a stage twice while it is already running.
+                      if (cycleEntries.some((e) => e.stage === stage && !e.finish_ts)) return
                       const entry = await startCycleStage(user!, selectedHeat.id, stage)
                       const nextStatus = heatStatusForCycleStage(stage)
                       setCycleEntries((prev) => [...prev, entry])

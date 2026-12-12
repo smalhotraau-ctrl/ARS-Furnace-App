@@ -158,6 +158,17 @@ export function CycleStageGrid({
 }: CycleStageGridProps) {
   const { t } = useLanguage()
   const [now, setNow] = useState(() => Date.now())
+  // One tap per action: a second tap while the first is saving would record the stage twice.
+  const [busyStage, setBusyStage] = useState<CycleStage | null>(null)
+  async function once(stage: CycleStage, action: () => Promise<void>) {
+    if (busyStage) return
+    setBusyStage(stage)
+    try {
+      await action()
+    } finally {
+      setBusyStage(null)
+    }
+  }
 
   const targetByStage = useMemo(
     () => new Map(stageTimeStandards.map((row) => [row.stage, row.target_minutes])),
@@ -263,8 +274,8 @@ export function CycleStageGrid({
                   </p>
                   {!readOnly && <button
                     type="button"
-                    disabled={disabled}
-                    onClick={() => void onFinish(latest)}
+                    disabled={disabled || busyStage != null}
+                    onClick={() => void once(stage, () => onFinish(latest))}
                     className="mt-3 min-h-11 w-full rounded-xl bg-amber-500 text-sm font-semibold text-on-accent disabled:opacity-50"
                   >
                     {t('Finish', 'समाप्त')}
@@ -281,8 +292,8 @@ export function CycleStageGrid({
                     <p className="mt-2 text-xs text-slate-400">{t('Not started', 'शुरू नहीं')}</p>
                   ) : <button
                     type="button"
-                    disabled={disabled}
-                    onClick={() => void onStart(stage)}
+                    disabled={disabled || busyStage != null}
+                    onClick={() => void once(stage, () => onStart(stage))}
                     className="mt-3 min-h-11 w-full rounded-xl bg-emerald-500 text-sm font-semibold text-on-accent disabled:opacity-50"
                   >
                     {t('Start', 'शुरू')}
