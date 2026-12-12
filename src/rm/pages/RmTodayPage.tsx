@@ -4,16 +4,15 @@ import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { fetchAllUsers } from '../../lib/userManagementService'
 import { IqcReport } from '../components/IqcReport'
-import { Card, Chip, ErrorBox, Notice, SmallButton, formatKg, formatTime, inputClass, todayIst, dayIst } from '../components/rmUi'
+import { RmDashboard } from '../components/RmDashboard'
+import { Card, Chip, ErrorBox, Notice, SmallButton, formatKg, formatTime, inputClass } from '../components/rmUi'
 import {
   checkIqcLot,
   countLotsFinishedSameDay,
   fetchRmData,
-  isLotFinished,
   liveWeighments,
   loadMasters,
   lotBilledKg,
-  unsortedLines,
   type InwardEntry,
   type IqcLot,
 } from '../lib/rmInwardService'
@@ -158,11 +157,6 @@ export function RmTodayPage() {
     }
   }
 
-  const today = todayIst()
-  const trucksToday = data?.entries.filter((e) => e.entryDate === today).length ?? 0
-  const waitingIqc = data?.entries.filter((e) => !e.pending && unsortedLines(e, data.lots).length > 0).length ?? 0
-  const inProgress = data?.lots.filter((l) => !isLotFinished(l)).length ?? 0
-  const finishedToday = data?.lots.filter((l) => l.finishedAt && dayIst(l.finishedAt) === today).length ?? 0
   const toCheckCount = toCheck.length + pendingTypes.length + pendingBilled.length
 
   return (
@@ -170,7 +164,10 @@ export function RmTodayPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold text-slate-100">{t('Raw Material today', 'कच्चा माल आज')}</h1>
         <p className="text-sm text-slate-400">
-          {t('Gate Entry → IQC → Stock. Your checks are below.', 'गेट एंट्री → आईक्यूसी → स्टॉक। आपकी जाँच नीचे है।')}
+          {t(
+            'Gate Entry → IQC → Stock. Tap any box to see its details; tap a row to open the full bill.',
+            'गेट एंट्री → आईक्यूसी → स्टॉक। विवरण के लिए किसी भी बॉक्स पर दबाएँ; पूरा बिल देखने के लिए किसी लाइन पर दबाएँ।',
+          )}
         </p>
       </header>
 
@@ -180,20 +177,15 @@ export function RmTodayPage() {
 
       {data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              [t('1 · Gate Entry', '1 · गेट एंट्री'), t('Trucks today', 'आज की गाड़ियाँ'), String(trucksToday)],
-              [t('2 · IQC Supervisor', '2 · आईक्यूसी सुपरवाइज़र'), t('Bills waiting for IQC', 'आईक्यूसी बाकी बिल'), String(waitingIqc)],
-              [t('2 · IQC Supervisor', '2 · आईक्यूसी सुपरवाइज़र'), t('Lots being weighed', 'तौले जा रहे लॉट'), String(inProgress)],
-              [t('3 · Stock', '3 · स्टॉक'), t('Lots finished today', 'आज पूरे लॉट'), String(finishedToday)],
-            ].map(([step, label, n]) => (
-              <Card key={label}>
-                <p className="text-xs text-slate-400">{step}</p>
-                <p className="text-sm font-semibold text-slate-200">{label}</p>
-                <p className="text-3xl font-bold text-sky-300">{n}</p>
-              </Card>
-            ))}
-          </div>
+          <RmDashboard
+            masters={data.masters}
+            entries={data.entries}
+            lots={data.lots}
+            userName={name}
+            busy={busy}
+            onCheckAndPrint={(lot) => void checkAndPrint(lot)}
+            onPrint={(lot) => void openPrint(lot)}
+          />
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-slate-100">{t(`To check (${toCheckCount})`, `जाँच बाकी (${toCheckCount})`)}</h2>
