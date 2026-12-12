@@ -17,7 +17,7 @@ import { Chip, SmallButton, dayIst, formatDate, formatKg, formatTime, todayIst }
 // The clickable boxes at the top of the Raw Material "Today" screen (Plant Head / Owner).
 // Every box opens its own list underneath; every row in a list opens the full bill.
 
-type Tile = 'trucks' | 'waiting' | 'weighing' | 'finished' | 'received' | 'suppliers'
+type Tile = 'trucks' | 'waiting' | 'weighing' | 'finished' | 'received' | 'suppliers' | 'cost'
 
 interface Props {
   masters: CachedMasters
@@ -36,6 +36,40 @@ function pct(part: number, whole: number): string {
 /** "1 lot" / "3 lots" */
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
+}
+
+function perKg(n: number): string {
+  return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/kg`
+}
+
+export interface LotCost {
+  /** Bill value of the lines this lot covers (kg × rate). */
+  value: number
+  billed: number
+  al: number
+  /** Value ÷ kg on bill: what the bill says aluminium-bearing material costs. */
+  billRate: number
+  /** Value ÷ aluminium recovered: what each kg of real aluminium actually cost. */
+  real: number | null
+}
+
+/** Null when any covered bill line has no rate (the cost cannot be worked out honestly). */
+export function lotCost(lot: IqcLot, entry: InwardEntry | undefined, isAl: (typeId: string) => boolean): LotCost | null {
+  if (!entry) return null
+  const lines = entry.lines.filter((l) => lot.lineIds.includes(l.id))
+  if (lines.length === 0 || lines.some((l) => l.ratePerKg == null)) return null
+  const value = lines.reduce((a, l) => a + l.kg * (l.ratePerKg ?? 0), 0)
+  const billed = lines.reduce((a, l) => a + l.kg, 0)
+  const al = liveWeighments(lot)
+    .filter((w) => isAl(w.materialTypeId))
+    .reduce((a, w) => a + w.kg, 0)
+  if (billed <= 0) return null
+  return { value, billed, al, billRate: value / billed, real: al > 0 ? value / al : null }
+}
+
+function extraText(real: number, billRate: number): string {
+  const d = real - billRate
+  return `${d >= 0 ? '+' : '−'}${perKg(Math.abs(d))} (${d >= 0 ? '+' : '−'}${((Math.abs(d) / billRate) * 100).toFixed(1)}%)`
 }
 
 function rupees(n: number): string {
@@ -106,12 +140,24 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
   const receivedKg = received.reduce((a, r) => a + r.kg, 0)
 
   const suppliers = useMemo(() => {
-    const m = new Map<string, { lots: IqcLot[]; billed: number; al: number; weighed: number }>()
+    const m = new Map<
+      string,
+      { lots: IqcLot[]; billed: number; al: number; weighed: number; cValue: number; cBilled: number; cAl: number; unpriced: number }
+    >()
     for (const l of lots) {
       if (!l.finishedAt) continue
       const e = entries.find((x) => x.id === l.inwardEntryId)
       if (!e) continue
-      const s = m.get(e.partyId) ?? { lots: [], billed: 0, al: 0, weighed: 0 }
+      const s = m.get(e.partyId) ?? { lots: [], billed: 0, al: 0, weighed: 0, cValue: 0, cBilled: 0, cAl: 0, unpriced: 0 }
+      const c = lotCost(l, e, (id) => {
+        const mt = masters.materialTypes.find((x) => x.id === id)
+        return mt ? materialGroupOf(mt) === 'aluminium' : false
+      })
+      if (c && c.al > 0) {
+        s.cValue += c.value
+        s.cBilled += c.billed
+        s.cAl += c.al
+      } else s.unpriced += 1
       s.lots.push(l)
       s.billed += lotBilledKg(l, e)
       s.al += liveWeighments(l)
@@ -127,6 +173,10 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
   }, [lots, entries, masters])
   const supBilled = suppliers.reduce((a, s) => a + s.billed, 0)
   const supAl = suppliers.reduce((a, s) => a + s.al, 0)
+  const cValue = suppliers.reduce((a, s) => a + s.cValue, 0)
+  const cBilled = suppliers.reduce((a, s) => a + s.cBilled, 0)
+  const cAl = suppliers.reduce((a, s) => a + s.cAl, 0)
+  const costRows = suppliers.filter((s) => s.cAl > 0).sort((a, b) => a.cValue / a.cAl - b.cValue / b.cAl)
 
   const tiles: { id: Tile; step: string; label: string; value: string; sub: string }[] = [
     {
@@ -170,6 +220,16 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
       label: t('Recovery by supplier', 'पार्टी के हिसाब से निकासी'),
       value: pct(supAl, supBilled),
       sub: t(`${count(suppliers.length, 'supplier', 'suppliers')}, finished lots`, `${suppliers.length} पार्टी, पूरे लॉट`),
+    },
+    {
+      id: 'cost',
+      step: t('Last 30 days', 'पिछले 30 दिन'),
+      label: t('Real cost per kg of aluminium', 'असली लागत प्रति किलो एल्युमिनियम'),
+      value: cAl > 0 ? perKg(cValue / cAl) : '—',
+      sub:
+        cAl > 0 && cBilled > 0
+          ? t(`Bill rate ${perKg(cValue / cBilled)}`, `बिल रेट ${perKg(cValue / cBilled)}`)
+          : t('Needs finished lots with rates', 'रेट वाले पूरे लॉट चाहिए'),
     },
   ]
 
@@ -219,7 +279,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
 
   return (
     <section className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((x) => {
           const on = tile === x.id
           return (
@@ -443,6 +503,100 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
             </ul>
           </div>
         )}
+
+        {tile === 'cost' && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-400">
+              {t(
+                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days that have a rate on every billed line. Only Plant Head and Owner see this.',
+                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनकी हर बिल लाइन पर रेट है। यह केवल प्लांट प्रमुख और मालिक देखते हैं।',
+              )}
+            </p>
+            {costRows.length === 0 && empty('No finished lot with rates yet.', 'अभी रेट वाला कोई पूरा लॉट नहीं।')}
+            {cAl > 0 && cBilled > 0 && (
+              <div className="rounded-xl border border-sky-500/40 bg-sky-950/40 px-4 py-3 text-sm text-slate-200">
+                {t(
+                  `All suppliers: bill value ${rupees(cValue)} for ${formatKg(cBilled)} on bills, of which ${formatKg(cAl)} was aluminium. Bill rate ${perKg(cValue / cBilled)}, real cost ${perKg(cValue / cAl)}, that is ${extraText(cValue / cAl, cValue / cBilled)} per kg of aluminium.`,
+                  `सभी पार्टी: ${formatKg(cBilled)} बिल का मूल्य ${rupees(cValue)}, जिसमें ${formatKg(cAl)} एल्युमिनियम निकला। बिल रेट ${perKg(cValue / cBilled)}, असली लागत ${perKg(cValue / cAl)}, यानी प्रति किलो एल्युमिनियम ${extraText(cValue / cAl, cValue / cBilled)}।`,
+                )}
+              </div>
+            )}
+            {costRows.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-slate-400">
+                      <th className="py-2 font-semibold">{t('Supplier', 'पार्टी')}</th>
+                      <th className="py-2 text-right font-semibold">{t('Lots', 'लॉट')}</th>
+                      <th className="py-2 text-right font-semibold">{t('Bill rate', 'बिल रेट')}</th>
+                      <th className="py-2 text-right font-semibold">{t('Aluminium %', 'एल्युमिनियम %')}</th>
+                      <th className="py-2 text-right font-semibold">{t('Real cost', 'असली लागत')}</th>
+                      <th className="py-2 text-right font-semibold">{t('Extra vs bill', 'बिल से ज़्यादा')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {costRows.map((r) => {
+                      const p = party(r.partyId)
+                      const real = r.cValue / r.cAl
+                      const billRate = r.cValue / r.cBilled
+                      const open = openParty === r.partyId
+                      return [
+                        <tr
+                          key={r.partyId}
+                          className="cursor-pointer border-t border-slate-700/70 hover:bg-slate-800/60"
+                          onClick={() => setOpenParty(open ? null : r.partyId)}
+                        >
+                          <td className="py-2 text-slate-100">
+                            <button type="button" aria-expanded={open} className="text-left font-semibold text-sky-300 underline-offset-2 hover:underline">
+                              {p ? partyLabel(p) : t('Party', 'पार्टी')}
+                            </button>
+                            {r.unpriced > 0 && (
+                              <span className="block text-xs text-slate-400">
+                                {t(`${count(r.unpriced, 'lot', 'lots')} left out: no rate on the bill`, `${r.unpriced} लॉट छोड़े: बिल पर रेट नहीं`)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 text-right tabular-nums text-slate-300">{r.lots.length - r.unpriced}</td>
+                          <td className="py-2 text-right tabular-nums text-slate-300">{perKg(billRate)}</td>
+                          <td className="py-2 text-right tabular-nums text-slate-300">{pct(r.cAl, r.cBilled)}</td>
+                          <td className="py-2 text-right font-semibold tabular-nums text-slate-100">{perKg(real)}</td>
+                          <td className="py-2 text-right tabular-nums text-amber-300">{extraText(real, billRate)}</td>
+                        </tr>,
+                        open ? (
+                          <tr key={`${r.partyId}-lots`}>
+                            <td colSpan={6} className="pb-3">
+                              <ul className="ml-4 space-y-2 border-l-2 border-sky-500/40 pl-3">
+                                {r.lots.map((l) => {
+                                  const e = entryOf(l.inwardEntryId)
+                                  const c = lotCost(l, e, isAl)
+                                  return (
+                                    <Row key={l.key} onClick={() => e && setOpenEntryId(e.id)} right={lotChip(l)}>
+                                      <p className="font-semibold text-slate-100">
+                                        {t('Lot', 'लॉट')} {l.lotNo} · {l.finishedAt ? formatDate(l.finishedAt) : ''} · {t('Bill', 'बिल')} {e?.billNo}
+                                      </p>
+                                      <p className="text-slate-300">
+                                        {c && c.real != null
+                                          ? t(
+                                              `Real cost ${perKg(c.real)} · bill rate ${perKg(c.billRate)} · aluminium ${pct(c.al, c.billed)}`,
+                                              `असली लागत ${perKg(c.real)} · बिल रेट ${perKg(c.billRate)} · एल्युमिनियम ${pct(c.al, c.billed)}`,
+                                            )
+                                          : t('Not counted: no rate on the bill, or no aluminium recovered', 'नहीं गिना: बिल पर रेट नहीं, या एल्युमिनियम नहीं निकला')}
+                                      </p>
+                                    </Row>
+                                  )
+                                })}
+                              </ul>
+                            </td>
+                          </tr>
+                        ) : null,
+                      ]
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {openEntry && (
@@ -573,6 +727,7 @@ function BillDetail({
             const total = ws.reduce((a, w) => a + w.kg, 0)
             const al = ws.filter((w) => isAl(w.materialTypeId)).reduce((a, w) => a + w.kg, 0)
             const diff = total - billed
+            const cost = isLotFinished(lot) ? lotCost(lot, entry, isAl) : null
             return (
               <div key={lot.key} className="space-y-2 rounded-xl border border-slate-700 bg-slate-800/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -611,6 +766,14 @@ function BillDetail({
                   {lot.finishedAt ? ` · ${t('finished by', 'पूरा किया')} ${userName(lot.finishedBy)}` : ''}
                   {lot.checkedAt ? ` · ${t('checked by', 'जाँचा')} ${userName(lot.checkedBy)}` : ''}
                 </p>
+                {cost && cost.real != null && (
+                  <p className="rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+                    {t(
+                      `Real cost ${perKg(cost.real)} of aluminium · bill rate ${perKg(cost.billRate)} · ${extraText(cost.real, cost.billRate)}`,
+                      `असली लागत ${perKg(cost.real)} प्रति किलो एल्युमिनियम · बिल रेट ${perKg(cost.billRate)} · ${extraText(cost.real, cost.billRate)}`,
+                    )}
+                  </p>
+                )}
               </div>
             )
           })}
