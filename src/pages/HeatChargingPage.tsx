@@ -65,7 +65,7 @@ import { isActiveHeat, occupiesFurnace } from '../types/heat'
 // cycle/temps), Plant Head/Owner view both.
 export function HeatChargingPage() {
   const { t } = useLanguage()
-  const { target: navTarget, clearTarget: clearNavTarget } = useNavigation()
+  const { target: navTarget, clearTarget: clearNavTarget, goTo } = useNavigation()
   const { user } = useAuth()
   const role = user!.role
 
@@ -425,6 +425,28 @@ export function HeatChargingPage() {
                 />
               }
             />
+
+            {/* Cycle done: point straight to where the weights are entered. */}
+            {(selectedHeat.status === 'Awaiting Weighment' ||
+              (cycleEntries.some((e) => e.stage === 'cleaning' && e.finish_ts) && isActiveHeat(selectedHeat.status))) && (
+              <button
+                type="button"
+                onClick={() => goTo('output', { heatId: selectedHeat.id })}
+                className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border-2 border-yellow-400 bg-yellow-950/30 px-4 py-3 text-left"
+              >
+                <span>
+                  <span className="block text-lg font-bold text-slate-100">
+                    ⚖️ {selectedHeat.status === 'Output Entered'
+                      ? t('Weights entered — waiting for verification', 'वज़न दर्ज — सत्यापन प्रतीक्षित')
+                      : t('Cycle complete — enter weights', 'साइकिल पूरी — वज़न दर्ज करें')}
+                  </span>
+                  <span className="block text-sm text-slate-300">
+                    {t('Furnace is free for the next heat.', 'फर्नेस अगली हीट के लिए खाली है।')}
+                  </span>
+                </span>
+                <span className="shrink-0 text-base font-bold text-slate-100">{t('Open', 'खोलें')} →</span>
+              </button>
+            )}
 
             {canViewCycle && (
               <HeatQuickBar
