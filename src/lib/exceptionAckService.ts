@@ -6,7 +6,7 @@ const furnace = () => supabase.schema('furnace')
 
 // Dashboard exceptions that are worked out by the app (not stored as flags) are cleared by
 // recording an acknowledgement here (migration 42). Plant Head / Owner only.
-export type ExceptionKind = 'spectro_final' | 'plan_variance' | 'dispatch_shortage'
+export type ExceptionKind = 'spectro_final' | 'plan_variance' | 'dispatch_shortage' | 'weighment_overdue'
 
 export const ackKey = (kind: ExceptionKind, ref: string) => `${kind}:${ref}`
 

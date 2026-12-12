@@ -55,7 +55,7 @@ import { heatStatusForCycleStage, shouldAdvanceHeatStatus } from '../lib/heatSta
 import type { CycleStageTimeStandardRow } from '../types/cycleTime'
 import type { BatchPlan, FurnaceOption, MaterialOption } from '../types/batchPlan'
 import type { ChargeLine, CycleLogEntry, Heat, TempReading } from '../types/heat'
-import { isActiveHeat } from '../types/heat'
+import { isActiveHeat, occupiesFurnace } from '../types/heat'
 
 // Charging and Cycle Log were previously two separate screens/tabs. Per the
 // updated 03d note, they are now one combined screen: Start New Heat when
@@ -248,7 +248,8 @@ export function HeatChargingPage() {
     setSyncErrors(getHeatSyncErrors())
   }
 
-  const runningStatuses = ['Planned', 'Charging', 'Melting', 'Casting']
+  // Charge lines stay correctable by the Supervisor until the output is entered.
+  const runningStatuses = ['Planned', 'Charging', 'Melting', 'Casting', 'Awaiting Weighment']
   const activeSelected = Boolean(selectedHeat && isActiveHeat(selectedHeat.status))
   const heatRunning = Boolean(selectedHeat && runningStatuses.includes(selectedHeat.status))
 
@@ -257,7 +258,8 @@ export function HeatChargingPage() {
   const listHeats = showHistory ? historyHeats : activeHeats
   const singleActiveHeat = !showHistory && activeHeats.length === 1 ? activeHeats[0] : null
   const showHeatPicker = isPower || showHistory || activeHeats.length !== 1
-  const busyFurnaces = new Map(activeHeats.map((h) => [h.furnace_code, h.heat_no]))
+  // A heat whose weights are pending no longer holds its furnace.
+  const busyFurnaces = new Map(activeHeats.filter((h) => occupiesFurnace(h.status)).map((h) => [h.furnace_code, h.heat_no]))
   const meltingStarted = cycleEntries.some((e) => e.stage === 'melting')
   const totalKg = chargeLines.reduce((sum, l) => sum + Number(l.net_kg), 0)
 
@@ -528,6 +530,10 @@ export function HeatChargingPage() {
                     onFinish={async (entry) => {
                       const updated = await finishCycleStage(entry)
                       setCycleEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)))
+                      // Cleaning done: weights are now pending and the furnace is free for the next heat.
+                      if (entry.stage === 'cleaning' && shouldAdvanceHeatStatus(selectedHeat.status, 'Awaiting Weighment')) {
+                        patchSelected({ ...selectedHeat, status: 'Awaiting Weighment', cycle_completed_at: updated.finish_ts })
+                      }
                       await flushSyncState()
                       showSaved()
                       // Fuel is entered once, when the heat finishes.

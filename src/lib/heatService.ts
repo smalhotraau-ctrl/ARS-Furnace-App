@@ -62,7 +62,7 @@ import type {
   TempReading,
   TempReadingInsert,
 } from '../types/heat'
-import { isActiveHeat } from '../types/heat'
+import { isActiveHeat, occupiesFurnace } from '../types/heat'
 import type { BatchPlan } from '../types/batchPlan'
 import type { FurnaceOption, MaterialOption } from '../types/batchPlan'
 import {
@@ -213,12 +213,17 @@ async function reconcileStaleHeatStatuses(heats: Heat[]): Promise<Heat[]> {
     )
     if (shouldAdvanceHeatStatus(heat.status, derived)) {
       patched.set(heat.id, derived)
-      updateLocalHeat(heat.id, { status: derived, updated_at: now })
+      const cleaningDone = (cyclesByHeat.get(heat.id) ?? []).find((e) => e.stage === 'cleaning' && e.finish_ts)
+      const payload =
+        derived === 'Awaiting Weighment' && !heat.cycle_completed_at && cleaningDone
+          ? { status: derived, updated_at: now, cycle_completed_at: cleaningDone.finish_ts }
+          : { status: derived, updated_at: now }
+      updateLocalHeat(heat.id, payload)
       enqueueHeatAction({
         kind: 'heat_update',
         heatId: heat.id,
         localId: heat._localId,
-        payload: { status: derived, updated_at: now },
+        payload,
       })
     }
   }
@@ -248,6 +253,15 @@ function advanceHeatStatusFromStage(user: AppUser, heatId: string, stage: CycleS
     localId: heat._localId,
     payload: { status: target, updated_at: now, updated_by: user.id },
   })
+}
+
+// Cleaning finished: the heat waits for its weights and frees the furnace for the next heat.
+function markCycleComplete(heatId: string, finishTs: string): void {
+  const heat = getCachedHeats().find((h) => h.id === heatId || h._localId === heatId)
+  if (!heat || !shouldAdvanceHeatStatus(heat.status, 'Awaiting Weighment')) return
+  const patch = { status: 'Awaiting Weighment' as const, cycle_completed_at: finishTs, updated_at: finishTs }
+  updateLocalHeat(heat.id, patch)
+  enqueueHeatAction({ kind: 'heat_update', heatId: heat.id, localId: heat._localId, payload: patch })
 }
 
 function advanceHeatStatusToCharging(user: AppUser, heatId: string): void {
@@ -386,8 +400,9 @@ export async function generateNextHeatNo(furnaceCode: string, furnaceLetter: str
   return formatHeatNo(furnaceLetter, startDate, nextSequenceFromHeatNos([...heatNos, ...localNos], prefix))
 }
 
+// The heat that holds this furnace now (a heat awaiting weighment no longer does).
 export function getActiveHeatForFurnace(furnaceCode: string, heats: Heat[]): Heat | undefined {
-  return heats.find((h) => h.furnace_code === furnaceCode && isActiveHeat(h.status))
+  return heats.find((h) => h.furnace_code === furnaceCode && occupiesFurnace(h.status))
 }
 
 export async function startHeat(
@@ -591,6 +606,7 @@ export async function finishCycleStage(entry: CycleLogEntry): Promise<CycleLogEn
     finish_ts,
   })
   maybeFlagCycleStageOvertime(entry, finish_ts)
+  if (entry.stage === 'cleaning') markCycleComplete(entry.heat_id, finish_ts)
   if (navigator.onLine) void syncHeatQueue()
   return { ...entry, finish_ts, _pending: true }
 }

@@ -11,7 +11,7 @@ export function spectroDueState(heat: Pick<Heat, 'status'>, cycle: CycleLogEntry
   const hasFinal = reports.some((r) => r.report_type === 'final')
   if (hasFinal) return 'done'
   const castingStarted = cycle.some((e) => e.stage === 'casting')
-  const pastCasting = castingStarted || ['Output Entered', 'Closed'].includes(heat.status)
+  const pastCasting = castingStarted || ['Awaiting Weighment', 'Output Entered', 'Closed'].includes(heat.status)
   if (pastCasting) return 'final_missed'
   const meltingFinished = cycle.some((e) => e.stage === 'melting' && e.finish_ts)
   if (!meltingFinished) return 'not_yet'
