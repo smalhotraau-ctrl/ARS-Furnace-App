@@ -27,6 +27,8 @@ interface Props {
   busy: boolean
   onCheckAndPrint: (lot: IqcLot) => void
   onPrint: (lot: IqcLot) => void
+  /** Real cost per kg of aluminium: Owner only (owner decision, 12 Dec 2026). */
+  showCost: boolean
 }
 
 function pct(part: number, whole: number): string {
@@ -76,7 +78,7 @@ function rupees(n: number): string {
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 }
 
-export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint }: Props) {
+export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint, showCost }: Props) {
   const { t } = useLanguage()
   const [tile, setTile] = useState<Tile>('trucks')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
@@ -178,7 +180,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
   const cAl = suppliers.reduce((a, s) => a + s.cAl, 0)
   const costRows = suppliers.filter((s) => s.cAl > 0).sort((a, b) => a.cValue / a.cAl - b.cValue / b.cAl)
 
-  const tiles: { id: Tile; step: string; label: string; value: string; sub: string }[] = [
+  const allTiles: { id: Tile; step: string; label: string; value: string; sub: string }[] = [
     {
       id: 'trucks',
       step: t('1 · Gate Entry', '1 · गेट एंट्री'),
@@ -232,6 +234,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           : t('Needs finished lots with rates', 'रेट वाले पूरे लॉट चाहिए'),
     },
   ]
+  const tiles = allTiles.filter((x) => showCost || x.id !== 'cost')
 
   const chip = (s: EntryStatus) =>
     ({
@@ -504,12 +507,12 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           </div>
         )}
 
-        {tile === 'cost' && (
+        {tile === 'cost' && showCost && (
           <div className="space-y-3">
             <p className="text-xs text-slate-400">
               {t(
-                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days that have a rate on every billed line. Only Plant Head and Owner see this.',
-                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनकी हर बिल लाइन पर रेट है। यह केवल प्लांट प्रमुख और मालिक देखते हैं।',
+                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days that have a rate on every billed line. Only the Owner sees this.',
+                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनकी हर बिल लाइन पर रेट है। यह केवल मालिक देखते हैं।',
               )}
             </p>
             {costRows.length === 0 && empty('No finished lot with rates yet.', 'अभी रेट वाला कोई पूरा लॉट नहीं।')}
@@ -607,6 +610,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           billedName={billedName}
           typeName={typeName}
           isAl={isAl}
+          showCost={showCost}
           userName={userName}
           status={chip(entryStatus(openEntry, lots))}
           lotChip={lotChip}
@@ -619,6 +623,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
 }
 
 function BillDetail({
+  showCost,
   entry,
   lots,
   partyText,
@@ -641,6 +646,7 @@ function BillDetail({
   status: ReactNode
   lotChip: (lot: IqcLot) => ReactNode
   lotAction: (lot: IqcLot) => ReactNode
+  showCost: boolean
   onClose: () => void
 }) {
   const { t } = useLanguage()
@@ -727,7 +733,7 @@ function BillDetail({
             const total = ws.reduce((a, w) => a + w.kg, 0)
             const al = ws.filter((w) => isAl(w.materialTypeId)).reduce((a, w) => a + w.kg, 0)
             const diff = total - billed
-            const cost = isLotFinished(lot) ? lotCost(lot, entry, isAl) : null
+            const cost = showCost && isLotFinished(lot) ? lotCost(lot, entry, isAl) : null
             return (
               <div key={lot.key} className="space-y-2 rounded-xl border border-slate-700 bg-slate-800/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
