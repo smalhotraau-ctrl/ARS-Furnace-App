@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient'
 import { computeRecoveryBreakdown, computeYieldFlags } from './outputCalc'
 import { enqueueHeatAction, updateLocalHeat } from './heatOfflineStore'
-import { createInFlightLock, insertIdempotent } from './offlineQueueSync'
+import { createInFlightLock, insertIdempotent, insertWriteOnly } from './offlineQueueSync'
 import {
   addLocalHeatOutput,
   addLocalYieldFlag,
@@ -362,10 +362,10 @@ async function runOutputQueueSync(): Promise<number> {
     }
 
     if (action.kind === 'flag_insert') {
-      const { row, error } = await insertIdempotent(furnace, 'heat_output_flags', action.payload)
-      if (error || !row) continue
-      const synced = rowToYieldFlag(row)
-      updateLocalYieldFlag(action.localId, { ...synced, _localId: undefined, _pending: false })
+      // Write-only: QA may save this flag at verification but not read it (Plant Head / Owner only).
+      const { saved } = await insertWriteOnly(furnace, 'heat_output_flags', action.payload)
+      if (!saved) continue
+      updateLocalYieldFlag(action.localId, { _pending: false })
       removeOutputQueueAction(action.queueId)
     }
 

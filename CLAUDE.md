@@ -40,3 +40,12 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
 12. **Never report a number you have not calculated.** Any figure given to the owner (totals,
     differences, percentages, "more/less than") must come from an actual calculation or query,
     not from reading or estimating — and say which way a difference goes only after computing it.
+13. **A role that saves a record must be able to read it back** (inserts read the row back, and the
+    duplicate check needs read access). If a role may write but must not read (e.g. flags shown
+    only to Plant Head / Owner), save with `insertWriteOnly` in `src/lib/offlineQueueSync.ts`.
+    After any change to row-level security, run `database/checks/write_without_read.sql`.
+14. **A new status or rule must also fix records already part-way.** When a release changes how a
+    heat moves between statuses, heats that are mid-way at deploy time must move too (the app's
+    self-correction on load, or a one-off fix in the migration). Check open heats after deploying.
+15. **One tap, one record.** Buttons that save (Start, Finish, Add, Save) are disabled while the
+    save runs, so a double tap can never record twice.

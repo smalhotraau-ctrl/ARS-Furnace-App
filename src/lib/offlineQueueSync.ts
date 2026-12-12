@@ -69,6 +69,25 @@ async function resolveExistingByKeys(
   return { row: data as Record<string, unknown>, error: null }
 }
 
+// For records the saving role may WRITE but not READ back — e.g. a Supervisor's "stage ran over
+// target" flag, or QA's yield flag at verification: both are shown only to Plant Head / Owner.
+// insertIdempotent reads the row back (and its duplicate check needs read access), so for these
+// the database refused every save and the phone retried forever. This is a plain insert instead;
+// a repeat of the same entry is refused as a duplicate (unique idempotency_key) and counts as
+// already saved, so offline retries still never create duplicates.
+export async function insertWriteOnly(
+  furnace: FurnaceAccessor,
+  table: string,
+  payload: Record<string, unknown>,
+): Promise<{ saved: boolean; error: unknown }> {
+  const { id: _ignoredId, ...rest } = payload
+  void _ignoredId
+  const { error } = await furnace().from(table).insert(rest)
+  if (!error) return { saved: true, error: null }
+  if ((error as { code?: string }).code === '23505') return { saved: true, error: null }
+  return { saved: false, error }
+}
+
 // INSERT keyed by a client-generated `idempotency_key`, so a retried queue action (a flush that
 // reports ambiguous failure and gets correctly retried, two tabs/devices open at once, a
 // concurrent flush that slips past the in-flight lock, etc.) can never create a second row.

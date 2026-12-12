@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient'
-import { createInFlightLock, insertIdempotent } from './offlineQueueSync'
+import { createInFlightLock, insertWriteOnly } from './offlineQueueSync'
 import {
   addLocalCycleStageTimeFlag,
   enqueueCycleTimeAction,
@@ -132,10 +132,10 @@ async function runCycleTimeQueueSync(): Promise<number> {
         ...action.payload,
         heat_id: String(action.payload.heat_id),
       }
-      const { row, error } = await insertIdempotent(furnace, 'cycle_stage_time_flags', payload)
-      if (error || !row) continue
-      const synced = rowToCycleStageTimeFlag(row)
-      updateLocalCycleStageTimeFlag(action.localId, { ...synced, _localId: undefined, _pending: false })
+      // Write-only: a Supervisor may save this flag but not read it (Plant Head / Owner only).
+      const { saved } = await insertWriteOnly(furnace, 'cycle_stage_time_flags', payload)
+      if (!saved) continue
+      updateLocalCycleStageTimeFlag(action.localId, { _pending: false })
       removeCycleTimeQueueAction(action.queueId)
     }
 
