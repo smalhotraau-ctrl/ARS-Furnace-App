@@ -185,6 +185,7 @@ export function RmTodayPage() {
             busy={busy}
             onCheckAndPrint={(lot) => void checkAndPrint(lot)}
             onPrint={(lot) => void openPrint(lot)}
+            showCost={user.role === 'admin_owner'}
           />
 
           <section className="space-y-3">
