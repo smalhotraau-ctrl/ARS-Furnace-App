@@ -20,7 +20,7 @@ import type { ChargeLine, Heat } from '../../types/heat'
 import type { HeatOutput } from '../../types/output'
 import type { GradeSpecRow } from '../../types/masterAdmin'
 import { CostingNumber, fmt, money } from './CostingInputs'
-import { costingIssues, issuesWithoutAction, type AtrEntry } from '../../lib/costingIssues'
+import { costingIssues } from '../../lib/costingIssues'
 import { useLanguage } from '../../context/LanguageContext'
 
 interface BatchCostingSheetProps {
@@ -158,7 +158,8 @@ export function BatchCostingSheet({
       acknowledged_by: saved.acknowledged_by,
       acknowledged_at: saved.acknowledged_at,
       ack_note: saved.ack_note,
-      atr: saved.atr,
+      atr_issues: saved.atr_issues,
+      atr_text: saved.atr_text,
       atr_by: saved.atr_by,
       atr_at: saved.atr_at,
       savings_per_kg: saved.savings_per_kg,
@@ -199,11 +200,13 @@ export function BatchCostingSheet({
         return rest
       })
       // Keep only actions for figures still out of range, with today's wording.
-      const atr: AtrEntry[] = issues.flatMap((i) => {
-        const prev = sheet.atr.find((a) => a.key === i.key)
-        return prev?.action.trim() ? [{ key: i.key, issue_en: i.en, issue_hi: i.hi, action: prev.action.trim() }] : []
-      })
-      takeSaved(await onSave({ ...sheet, atr }, stored, complete))
+      // The report lists today's out-of-range figures; with none, there is no report.
+      const atrText = sheet.atr_text?.trim() || null
+      const report =
+        issues.length > 0
+          ? { atr_issues: issues.map((i) => ({ key: i.key, issue_en: i.en, issue_hi: i.hi })), atr_text: atrText }
+          : { atr_issues: [], atr_text: null }
+      takeSaved(await onSave({ ...sheet, ...report }, stored, complete))
     } finally {
       setSaving(false)
     }
@@ -218,19 +221,10 @@ export function BatchCostingSheet({
   const selling = sellingPrice(sheet)
   const r = result
   const issues = costingIssues(sheet, r, outputAlertPct)
-  const actionsMissing = issuesWithoutAction(issues, sheet.atr)
-  const blockers = [...r.missing, ...actionsMissing.map((i) => `${t('Action taken for', 'कार्रवाई लिखें')}: ${t(i.en, i.hi)}`)]
-  function setAction(key: string, action: string) {
-    setSheet((prev) => {
-      const issue = issues.find((i) => i.key === key)!
-      const rest = prev.atr.filter((a) => a.key !== key)
-      return {
-        ...prev,
-        atr: [...rest, { key, issue_en: issue.en, issue_hi: issue.hi, action }],
-        atr_by: currentUserId,
-        atr_at: new Date().toISOString(),
-      }
-    })
+  const reportMissing = issues.length > 0 && !sheet.atr_text?.trim()
+  const blockers = [...r.missing, ...(reportMissing ? [t('Action Taken Report', 'कार्रवाई रिपोर्ट')] : [])]
+  function setReport(text: string) {
+    setSheet((prev) => ({ ...prev, atr_text: text, atr_by: currentUserId, atr_at: new Date().toISOString() }))
   }
   const outOfRange = COSTING_ELEMENTS.filter((e) => r.spec[e] === 'low' || r.spec[e] === 'high' || r.spec[e] === 'spec_error').map(
     (e) => ELEMENT_LABEL[e],
@@ -304,20 +298,18 @@ export function BatchCostingSheet({
         ) : null)}
 
       {/* Action Taken Report, read-only at the top for the Owner */}
-      {isOwner && sheet.atr.length > 0 && (
+      {isOwner && sheet.atr_issues.length > 0 && sheet.atr_text && (
         <section className="space-y-2 rounded-xl border border-sky-500/50 bg-sky-950/30 px-4 py-3">
           <p className="font-bold text-sky-100">
             {t('Action Taken Report by Plant Head', 'प्लांट हेड की कार्रवाई रिपोर्ट')}
             {sheet.atr_at ? ` · ${new Date(sheet.atr_at).toLocaleString()}` : ''}
           </p>
-          <ul className="space-y-2 text-sm">
-            {sheet.atr.map((a) => (
-              <li key={a.key}>
-                <p className="font-semibold text-red-200">⚠ {t(a.issue_en, a.issue_hi)}</p>
-                <p className="text-slate-100">→ {a.action}</p>
-              </li>
+          <ul className="space-y-0.5 text-sm text-red-200">
+            {sheet.atr_issues.map((a) => (
+              <li key={a.key}>⚠ {t(a.issue_en, a.issue_hi)}</li>
             ))}
           </ul>
+          <p className="whitespace-pre-line text-sm text-slate-100">{sheet.atr_text}</p>
         </section>
       )}
 
@@ -784,33 +776,31 @@ export function BatchCostingSheet({
         </div>
       </FoldCard>
 
-      {/* Action Taken Report: one line per figure outside its approved limit */}
+      {/* Action Taken Report: every figure outside its approved limit, one report for all */}
       {issues.length > 0 && (
         <section className="space-y-3 rounded-2xl border-2 border-red-500/60 bg-red-950/20 p-4">
           <div>
             <h3 className="text-lg font-bold text-slate-100">{t('Action Taken Report (required)', 'कार्रवाई रिपोर्ट (आवश्यक)')}</h3>
             <p className="text-sm text-slate-300">
               {t(
-                'These figures are outside their approved limits. For each, write what you have done so it does not happen again. The Owner reads this when acknowledging the sheet.',
-                'ये आंकड़े स्वीकृत सीमा से बाहर हैं। हर एक के लिए लिखें कि दोबारा न हो इसके लिए आपने क्या किया। मालिक शीट स्वीकार करते समय इसे पढ़ेंगे।',
+                'These figures are outside their approved limits. Write what you have done so they do not happen again. The Owner reads this when acknowledging the sheet.',
+                'ये आंकड़े स्वीकृत सीमा से बाहर हैं। लिखें कि दोबारा न हों इसके लिए आपने क्या किया। मालिक शीट स्वीकार करते समय इसे पढ़ेंगे।',
               )}
             </p>
           </div>
-          <ul className="space-y-3">
+          <ul className="space-y-1 text-sm font-semibold text-red-200">
             {issues.map((i) => (
-              <li key={i.key} className="space-y-1">
-                <p className="text-sm font-semibold text-red-200">⚠ {t(i.en, i.hi)}</p>
-                <textarea
-                  rows={2}
-                  value={sheet.atr.find((a) => a.key === i.key)?.action ?? ''}
-                  onChange={(e) => setAction(i.key, e.target.value)}
-                  placeholder={t('Action taken…', 'की गई कार्रवाई…')}
-                  aria-label={`${t('Action taken for', 'कार्रवाई')}: ${t(i.en, i.hi)}`}
-                  className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-100"
-                />
-              </li>
+              <li key={i.key}>⚠ {t(i.en, i.hi)}</li>
             ))}
           </ul>
+          <textarea
+            rows={4}
+            value={sheet.atr_text ?? ''}
+            onChange={(e) => setReport(e.target.value)}
+            placeholder={t('Action taken…', 'की गई कार्रवाई…')}
+            aria-label={t('Action Taken Report', 'कार्रवाई रिपोर्ट')}
+            className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-100"
+          />
         </section>
       )}
 

@@ -105,8 +105,8 @@ export function PlantDashboard({
       key: `ack-${s.heat_id}`,
       label:
         `${t('Acknowledge costing', 'कॉस्टिंग स्वीकार करें')} · ${heatNo(s.heat_id)} · ${t('final cost', 'अंतिम लागत')} ${money(s.final_cost_per_kg)}/kg` +
-        (s.atr.length > 0
-          ? ` · ${t('Action Taken Report', 'कार्रवाई रिपोर्ट')}: ${s.atr.length} ${s.atr.length === 1 ? t('item', 'बिंदु') : t('items', 'बिंदु')}`
+        (s.atr_issues.length > 0 && s.atr_text
+          ? ` · ${t('Action Taken Report', 'कार्रवाई रिपोर्ट')} (${s.atr_issues.length} ${s.atr_issues.length === 1 ? t('issue', 'मुद्दा') : t('issues', 'मुद्दे')})`
           : ''),
       onOpen: () => goTo('costing', { heatId: s.heat_id }),
     })),

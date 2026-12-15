@@ -9,11 +9,11 @@ export interface CostingIssue {
   hi: string
 }
 
-export interface AtrEntry {
+// One figure listed in the Action Taken Report, worded as it was when the report was written.
+export interface AtrIssue {
   key: string
   issue_en: string
   issue_hi: string
-  action: string
 }
 
 const f = (v: number) => v.toFixed(2)
@@ -73,10 +73,4 @@ export function costingIssues(sheet: CostingSheetRecord, r: CostingSheetResult, 
     })
   }
   return issues
-}
-
-// Issues still without a written action.
-export function issuesWithoutAction(issues: CostingIssue[], atr: AtrEntry[]): CostingIssue[] {
-  const done = new Map(atr.map((a) => [a.key, a.action.trim()]))
-  return issues.filter((i) => !done.get(i.key))
 }
