@@ -138,6 +138,7 @@ export function CostingDashboardPanel({
                       ? t('Waiting for Owner', 'मालिक की प्रतीक्षा')
                       : t('Complete', 'पूर्ण')}
                   {alerts.length > 0 && <span className="text-red-300"> · ⚠ {alerts.join(' · ')}</span>}
+                  {s.atr.length > 0 && <span className="text-sky-300"> · {t('Action Taken Report filed', 'कार्रवाई रिपोर्ट दर्ज')}</span>}
                 </span>
               </Row>
             )
