@@ -51,11 +51,12 @@ import {
 } from '../lib/heatService'
 import { floorWorkerPageClass } from '../lib/pageLayout'
 import { fetchCycleStageTimeStandards, syncCycleTimeQueue } from '../lib/cycleTimeService'
-import { heatStatusForCycleStage, shouldAdvanceHeatStatus } from '../lib/heatStatus'
+import { heatStatusForCycleStage, runningStages, shouldAdvanceHeatStatus } from '../lib/heatStatus'
 import type { CycleStageTimeStandardRow } from '../types/cycleTime'
 import type { BatchPlan, FurnaceOption, MaterialOption } from '../types/batchPlan'
 import type { ChargeLine, CycleLogEntry, Heat, TempReading } from '../types/heat'
-import { isActiveHeat, occupiesFurnace } from '../types/heat'
+import { isActiveHeat, occupiesFurnace, type CycleStage } from '../types/heat'
+import { StageStartWarning, type StageStartChoice } from '../components/heat/StageStartWarning'
 
 // Charging and Cycle Log were previously two separate screens/tabs. Per the
 // updated 03d note, they are now one combined screen: Start New Heat when
@@ -91,6 +92,11 @@ export function HeatChargingPage() {
   const [syncErrors, setSyncErrors] = useState(getHeatSyncErrors())
   const [tab, setTab] = useState<'charge' | 'cycle'>('charge')
   const [fuelPrompt, setFuelPrompt] = useState(false)
+  const [startAsk, setStartAsk] = useState<{
+    stage: CycleStage
+    running: CycleLogEntry[]
+    resolve: (choice: StageStartChoice) => void
+  } | null>(null)
   const [showStartForm, setShowStartForm] = useState(false)
   const [startFurnace, setStartFurnace] = useState('')
   // How often each material has been charged across all heats — tiles show most-used first.
@@ -291,6 +297,21 @@ export function HeatChargingPage() {
   function patchSelected(next: Heat) {
     setHeats((prev) => prev.map((h) => (h.id === next.id ? next : h)))
     setSelectedHeat(next)
+  }
+
+  async function finishEntry(entry: CycleLogEntry) {
+    if (!selectedHeat) return
+    const updated = await finishCycleStage(entry)
+    setCycleEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)))
+    // Cleaning done: weights are now pending and the furnace is free for the next heat.
+    if (entry.stage === 'cleaning' && shouldAdvanceHeatStatus(selectedHeat.status, 'Awaiting Weighment')) {
+      patchSelected({ ...selectedHeat, status: 'Awaiting Weighment', cycle_completed_at: updated.finish_ts })
+    }
+    await flushSyncState()
+    showSaved()
+    // Fuel is entered once, when the heat finishes.
+    const fuelMissing = selectedHeat.lshs_litres == null && selectedHeat.png_end_reading == null
+    if (entry.stage === 'cleaning' && canStartAndCharge && fuelMissing) setFuelPrompt(true)
   }
 
   // Shown in place on a phone (tabs) and side by side for Plant Head / Owner on a desktop.
@@ -542,6 +563,16 @@ export function HeatChargingPage() {
                     onStart={async (stage) => {
                       // Never record a stage twice while it is already running.
                       if (cycleEntries.some((e) => e.stage === stage && !e.finish_ts)) return
+                      // Another stage still running? Warn (never block): finish it first, start anyway, or go back.
+                      const running = runningStages(cycleEntries).filter((e) => e.stage !== stage)
+                      if (running.length > 0) {
+                        const choice = await new Promise<StageStartChoice>((resolve) => setStartAsk({ stage, running, resolve }))
+                        setStartAsk(null)
+                        if (choice === 'cancel') return
+                        if (choice === 'finish_then_start') {
+                          for (const e of running) await finishEntry(e)
+                        }
+                      }
                       const entry = await startCycleStage(user!, selectedHeat.id, stage)
                       const nextStatus = heatStatusForCycleStage(stage)
                       setCycleEntries((prev) => [...prev, entry])
@@ -551,19 +582,7 @@ export function HeatChargingPage() {
                       await flushSyncState()
                       showSaved()
                     }}
-                    onFinish={async (entry) => {
-                      const updated = await finishCycleStage(entry)
-                      setCycleEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)))
-                      // Cleaning done: weights are now pending and the furnace is free for the next heat.
-                      if (entry.stage === 'cleaning' && shouldAdvanceHeatStatus(selectedHeat.status, 'Awaiting Weighment')) {
-                        patchSelected({ ...selectedHeat, status: 'Awaiting Weighment', cycle_completed_at: updated.finish_ts })
-                      }
-                      await flushSyncState()
-                      showSaved()
-                      // Fuel is entered once, when the heat finishes.
-                      const fuelMissing = selectedHeat.lshs_litres == null && selectedHeat.png_end_reading == null
-                      if (entry.stage === 'cleaning' && canStartAndCharge && fuelMissing) setFuelPrompt(true)
-                    }}
+                    onFinish={finishEntry}
                   />
                   <TempReadingsList readings={tempReadings} />
                 </section>
@@ -609,6 +628,10 @@ export function HeatChargingPage() {
           )
         )}
       </div>
+
+      {startAsk && (
+        <StageStartWarning stage={startAsk.stage} running={startAsk.running} onChoose={(c) => startAsk.resolve(c)} />
+      )}
 
       <SavedConfirmation visible={savedVisible} />
     </div>
