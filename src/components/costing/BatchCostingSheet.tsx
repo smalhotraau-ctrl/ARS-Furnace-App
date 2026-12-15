@@ -20,6 +20,7 @@ import type { ChargeLine, Heat } from '../../types/heat'
 import type { HeatOutput } from '../../types/output'
 import type { GradeSpecRow } from '../../types/masterAdmin'
 import { CostingNumber, fmt, money } from './CostingInputs'
+import { costingIssues } from '../../lib/costingIssues'
 import { useLanguage } from '../../context/LanguageContext'
 
 interface BatchCostingSheetProps {
@@ -30,6 +31,9 @@ interface BatchCostingSheetProps {
   gradeSpecs: GradeSpecRow[]
   initial: CostingSheetRecord
   isOwner: boolean
+  currentUserId: string
+  /** Output % limit from Costing Standards: beyond it, the Plant Head must file an action. */
+  outputAlertPct: number
   ackRequired: boolean
   gradePremium: number | null
   // Premium and acknowledgement actions; each returns the sheet as now saved.
@@ -121,6 +125,8 @@ export function BatchCostingSheet({
   gradeSpecs,
   initial,
   isOwner,
+  currentUserId,
+  outputAlertPct,
   ackRequired,
   gradePremium,
   onRequestPremium,
@@ -152,6 +158,10 @@ export function BatchCostingSheet({
       acknowledged_by: saved.acknowledged_by,
       acknowledged_at: saved.acknowledged_at,
       ack_note: saved.ack_note,
+      atr_issues: saved.atr_issues,
+      atr_text: saved.atr_text,
+      atr_by: saved.atr_by,
+      atr_at: saved.atr_at,
       savings_per_kg: saved.savings_per_kg,
     }))
   }
@@ -189,7 +199,14 @@ export function BatchCostingSheet({
         void _name
         return rest
       })
-      takeSaved(await onSave(sheet, stored, complete))
+      // Keep only actions for figures still out of range, with today's wording.
+      // The report lists today's out-of-range figures; with none, there is no report.
+      const atrText = sheet.atr_text?.trim() || null
+      const report =
+        issues.length > 0
+          ? { atr_issues: issues.map((i) => ({ key: i.key, issue_en: i.en, issue_hi: i.hi })), atr_text: atrText }
+          : { atr_issues: [], atr_text: null }
+      takeSaved(await onSave({ ...sheet, ...report }, stored, complete))
     } finally {
       setSaving(false)
     }
@@ -203,6 +220,12 @@ export function BatchCostingSheet({
   }
   const selling = sellingPrice(sheet)
   const r = result
+  const issues = costingIssues(sheet, r, outputAlertPct)
+  const reportMissing = issues.length > 0 && !sheet.atr_text?.trim()
+  const blockers = [...r.missing, ...(reportMissing ? [t('Action Taken Report', 'कार्रवाई रिपोर्ट')] : [])]
+  function setReport(text: string) {
+    setSheet((prev) => ({ ...prev, atr_text: text, atr_by: currentUserId, atr_at: new Date().toISOString() }))
+  }
   const outOfRange = COSTING_ELEMENTS.filter((e) => r.spec[e] === 'low' || r.spec[e] === 'high' || r.spec[e] === 'spec_error').map(
     (e) => ELEMENT_LABEL[e],
   )
@@ -274,9 +297,25 @@ export function BatchCostingSheet({
           )
         ) : null)}
 
-      {r.missing.length > 0 && (
+      {/* Action Taken Report, read-only at the top for the Owner */}
+      {isOwner && sheet.atr_issues.length > 0 && sheet.atr_text && (
+        <section className="space-y-2 rounded-xl border border-sky-500/50 bg-sky-950/30 px-4 py-3">
+          <p className="font-bold text-sky-100">
+            {t('Action Taken Report by Plant Head', 'प्लांट हेड की कार्रवाई रिपोर्ट')}
+            {sheet.atr_at ? ` · ${new Date(sheet.atr_at).toLocaleString()}` : ''}
+          </p>
+          <ul className="space-y-0.5 text-sm text-red-200">
+            {sheet.atr_issues.map((a) => (
+              <li key={a.key}>⚠ {t(a.issue_en, a.issue_hi)}</li>
+            ))}
+          </ul>
+          <p className="whitespace-pre-line text-sm text-slate-100">{sheet.atr_text}</p>
+        </section>
+      )}
+
+      {blockers.length > 0 && (
         <p className="rounded-xl border border-red-500/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
-          <b>{t('Still to fill in:', 'अभी भरना बाकी:')}</b> {r.missing.join(' · ')}
+          <b>{t('Still to fill in:', 'अभी भरना बाकी:')}</b> {blockers.join(' · ')}
         </p>
       )}
 
@@ -737,6 +776,34 @@ export function BatchCostingSheet({
         </div>
       </FoldCard>
 
+      {/* Action Taken Report: every figure outside its approved limit, one report for all */}
+      {issues.length > 0 && (
+        <section className="space-y-3 rounded-2xl border-2 border-red-500/60 bg-red-950/20 p-4">
+          <div>
+            <h3 className="text-lg font-bold text-slate-100">{t('Action Taken Report (required)', 'कार्रवाई रिपोर्ट (आवश्यक)')}</h3>
+            <p className="text-sm text-slate-300">
+              {t(
+                'These figures are outside their approved limits. Write what you have done so they do not happen again. The Owner reads this when acknowledging the sheet.',
+                'ये आंकड़े स्वीकृत सीमा से बाहर हैं। लिखें कि दोबारा न हों इसके लिए आपने क्या किया। मालिक शीट स्वीकार करते समय इसे पढ़ेंगे।',
+              )}
+            </p>
+          </div>
+          <ul className="space-y-1 text-sm font-semibold text-red-200">
+            {issues.map((i) => (
+              <li key={i.key}>⚠ {t(i.en, i.hi)}</li>
+            ))}
+          </ul>
+          <textarea
+            rows={4}
+            value={sheet.atr_text ?? ''}
+            onChange={(e) => setReport(e.target.value)}
+            placeholder={t('Action taken…', 'की गई कार्रवाई…')}
+            aria-label={t('Action Taken Report', 'कार्रवाई रिपोर्ट')}
+            className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-100"
+          />
+        </section>
+      )}
+
       {/* Actions */}
       <div className="flex flex-wrap gap-3">
         <button
@@ -749,14 +816,14 @@ export function BatchCostingSheet({
         </button>
         <button
           type="button"
-          disabled={saving || r.missing.length > 0}
+          disabled={saving || blockers.length > 0}
           onClick={() => void save(true)}
           className="min-h-12 rounded-xl bg-emerald-500 px-6 text-base font-bold text-on-accent disabled:opacity-50"
         >
           {sheet.status === 'complete' ? t('Update completed sheet', 'पूर्ण शीट अपडेट करें') : t('Mark complete', 'पूर्ण करें')}
         </button>
-        {r.missing.length > 0 && (
-          <p className="self-center text-sm text-slate-400">{t('Complete is available once every red item is filled.', 'सभी लाल आइटम भरने के बाद पूर्ण कर सकते हैं।')}</p>
+        {blockers.length > 0 && (
+          <p className="self-center text-sm text-slate-400">{t('Complete is available once every red item and every action is filled.', 'सभी लाल आइटम और कार्रवाई भरने के बाद पूर्ण कर सकते हैं।')}</p>
         )}
       </div>
     </div>

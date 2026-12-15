@@ -242,6 +242,8 @@ export function CostingPage() {
           gradeSpecs={gradeSpecs}
           initial={open.sheet}
           isOwner={isOwner}
+          currentUserId={user.id}
+          outputAlertPct={costingStandards?.output_variance_alert_pct ?? 2}
           ackRequired={ackRequired}
           gradePremium={gradePremiums.get(open.heat.grade_code) ?? null}
           onRequestPremium={(sheet, premium, note) => sheetAction(sheet.heat_id, () => requestPremium(user, sheet.id!, premium, note))}

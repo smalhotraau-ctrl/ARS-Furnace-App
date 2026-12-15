@@ -15,6 +15,7 @@ import {
   type RateMode,
 } from './batchCosting'
 import type { AppUser } from '../types/auth'
+import type { AtrIssue } from './costingIssues'
 import type { ChargeLine, Heat } from '../types/heat'
 import type { HeatOutput } from '../types/output'
 import type { GradeSpecRow } from '../types/masterAdmin'
@@ -230,6 +231,12 @@ export interface CostingSheetRecord {
   acknowledged_by: string | null
   acknowledged_at: string | null
   ack_note: string | null
+  // Action Taken Report (migration 46): the out-of-range figures, listed together, and one
+  // report written by the Plant Head covering all of them.
+  atr_issues: AtrIssue[]
+  atr_text: string | null
+  atr_by: string | null
+  atr_at: string | null
 }
 
 function rowToSheet(row: Record<string, unknown>): CostingSheetRecord {
@@ -267,6 +274,10 @@ function rowToSheet(row: Record<string, unknown>): CostingSheetRecord {
     acknowledged_by: (row.acknowledged_by as string) ?? null,
     acknowledged_at: (row.acknowledged_at as string) ?? null,
     ack_note: (row.ack_note as string) ?? null,
+    atr_issues: (row.atr_issues as AtrIssue[] | null) ?? [],
+    atr_text: (row.atr_text as string) ?? null,
+    atr_by: (row.atr_by as string) ?? null,
+    atr_at: (row.atr_at as string) ?? null,
   }
 }
 
@@ -324,6 +335,10 @@ export function newCostingSheet(heatId: string, s: CostingStandards, gradePremiu
     acknowledged_by: null,
     acknowledged_at: null,
     ack_note: null,
+    atr_issues: [],
+    atr_text: null,
+    atr_by: null,
+    atr_at: null,
   }
 }
 
@@ -521,6 +536,10 @@ function sheetPayload(sheet: CostingSheetRecord, lines: StoredCostingLine[]) {
     iron_credit: sheet.iron_credit,
     mix_dross_kg: sheet.mix_dross_kg,
     lines,
+    atr_issues: sheet.atr_issues,
+    atr_text: sheet.atr_text,
+    atr_by: sheet.atr_by,
+    atr_at: sheet.atr_at,
   }
 }
 
