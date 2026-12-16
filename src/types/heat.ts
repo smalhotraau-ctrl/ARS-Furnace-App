@@ -33,6 +33,8 @@ export interface Heat {
   fuel_recorded_at?: string | null
   /** When Cleaning was finished: the weighment window starts here (migration 44). */
   cycle_completed_at?: string | null
+  /** Furnace operators working on this heat (migration 48). */
+  operator_count?: number | null
   _localId?: string
   _pending?: boolean
   _emergency?: boolean

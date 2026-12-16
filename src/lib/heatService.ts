@@ -568,6 +568,16 @@ export function recordHeatFuel(
   return { ...heat, ...payload }
 }
 
+// Number of furnace operators on this heat (Supervisor, heat screen). Saved offline-first.
+export function recordOperatorCount(user: AppUser, heat: Heat, count: number): Heat {
+  const now = new Date().toISOString()
+  const payload = { operator_count: count, updated_by: user.id, updated_at: now }
+  updateLocalHeat(heat.id, payload)
+  enqueueHeatAction({ kind: 'heat_update', heatId: heat.id, localId: heat._localId, payload })
+  if (navigator.onLine) void syncHeatQueue()
+  return { ...heat, ...payload }
+}
+
 export async function startCycleStage(user: AppUser, heatId: string, stage: CycleStage): Promise<CycleLogEntry> {
   const now = new Date().toISOString()
   const localId = crypto.randomUUID()

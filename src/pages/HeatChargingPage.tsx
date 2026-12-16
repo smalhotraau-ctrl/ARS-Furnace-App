@@ -5,6 +5,7 @@ import { HeatQuickBar } from '../components/heat/HeatQuickBar'
 import { SpectroStrip } from '../components/heat/SpectroStrip'
 import { fetchGradeSpecs, fetchSpectroReports, loadLocalSpectroReports, saveSpectroReport } from '../lib/spectroService'
 import { SpectroEntrySheet } from '../components/heat/SpectroEntrySheet'
+import { OperatorsCard } from '../components/heat/OperatorsCard'
 import { FinalSampleReminder, type FinalReminderChoice } from '../components/heat/FinalSampleReminder'
 import type { GradeSpecRow } from '../types/batchPlan'
 import { spectroDueState } from '../lib/spectroDue'
@@ -45,6 +46,7 @@ import {
   loadLocalHeats,
   loadLocalTempReadings,
   recordHeatFuel,
+  recordOperatorCount,
   startCycleStage,
   startHeat,
   submitCancelRequest,
@@ -622,6 +624,17 @@ export function HeatChargingPage() {
                 </section>
               )}
             </div>
+
+            <OperatorsCard
+              heat={selectedHeat}
+              canEdit={canStartAndCharge && activeSelected}
+              remind={cycleEntries.some((e) => e.stage === 'cleaning' && e.finish_ts)}
+              onSave={async (count) => {
+                patchSelected(recordOperatorCount(user!, selectedHeat, count))
+                await flushSyncState()
+                showSaved()
+              }}
+            />
 
             <MakerCheckerForms
               heat={selectedHeat}

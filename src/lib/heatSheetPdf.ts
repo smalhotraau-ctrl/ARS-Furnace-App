@@ -272,7 +272,7 @@ function drawHeatIdentity(doc: jsPDF, y: number, heat: Heat): number {
         heat.grade_code,
         heat.shift_id ?? '',
         '',
-        heat.crew.length > 0 ? heat.crew.join(', ') : '',
+        manPower(heat),
       ],
     ],
     { headerRows: 1, rowHeight: HDR_H, fontSize: 7, letterCol: true },
@@ -452,7 +452,7 @@ function drawFooterSections(doc: jsPDF, y: number, data: HeatSheetData): number 
     y,
     [cw * 0.32, cw * 0.68],
     [
-      ['', 'Man Power / Crew', data.heat.crew.length > 0 ? data.heat.crew.join(', ') : ''],
+      ['', 'Man Power / Crew', manPower(data.heat)],
       ['', 'Remarks', ''],
     ],
     { rowHeight: 8, letterCol: true },
@@ -466,6 +466,13 @@ function drawFooterSections(doc: jsPDF, y: number, data: HeatSheetData): number 
   doc.line(MARGIN + 2, y + 10, MARGIN + CONTENT_W * 0.55, y + 10)
 
   return y + 14
+}
+
+// Man Power / Crew on the heat sheet: operator count (migration 48), plus names if any.
+function manPower(heat: Heat): string {
+  const count = heat.operator_count != null ? `${heat.operator_count} operators` : ''
+  const names = heat.crew.length > 0 ? heat.crew.join(', ') : ''
+  return [count, names].filter(Boolean).join(' · ')
 }
 
 export function pickSpectroReports(reports: SpectroReport[]): {
