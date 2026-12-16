@@ -1,3 +1,4 @@
+import { withFallback } from '../lib/safeLookup'
 import type { CycleStageTimeStandardCreatePayload, CycleStageTimeStandardUpdatePayload } from './cycleTime'
 import type { HeatCostingOverridePayload, ProcessCostStandardCreatePayload, RateMasterCreatePayload, RateMasterUpdatePayload } from './costing'
 
@@ -96,13 +97,13 @@ export interface MaterialStdCompositionUpdatePayload {
 export const YIELD_METRICS = ['ingot_pct', 'dross_pct', 'rejection_pct', 'iron_pct', 'burn_loss_pct'] as const
 export type YieldMetric = (typeof YIELD_METRICS)[number]
 
-export const YIELD_METRIC_LABELS: Record<YieldMetric, { en: string; hi: string }> = {
+export const YIELD_METRIC_LABELS: Record<YieldMetric, { en: string; hi: string }> = withFallback({
   ingot_pct: { en: 'Ingot %', hi: 'इनगट %' },
   dross_pct: { en: 'Dross %', hi: 'ड्रॉस %' },
   rejection_pct: { en: 'Rejection %', hi: 'रिजेक्शन %' },
   iron_pct: { en: 'Iron %', hi: 'आयरन %' },
   burn_loss_pct: { en: 'Burn Loss %', hi: 'बर्न लॉस %' },
-}
+}, { en: 'Other figure', hi: 'अन्य आंकड़ा' })
 
 export interface MaterialYieldStandardRow {
   id: string
@@ -181,7 +182,7 @@ export interface MasterAdminChangeRequest {
   decision_note: string | null
 }
 
-export const MASTER_ADMIN_TABLE_LABELS: Record<MasterAdminTargetTable, { en: string; hi: string }> = {
+export const MASTER_ADMIN_TABLE_LABELS: Record<MasterAdminTargetTable, { en: string; hi: string }> = withFallback({
   furnaces: { en: 'Furnace', hi: 'फर्नेस' },
   grade_specs: { en: 'Grade Spec', hi: 'ग्रेड स्पेक' },
   materials: { en: 'Material', hi: 'मैटेरियल' },
@@ -191,4 +192,4 @@ export const MASTER_ADMIN_TABLE_LABELS: Record<MasterAdminTargetTable, { en: str
   heat_costing: { en: 'Material Cost Override', hi: 'मैटेरियल लागत ओवरराइड' },
   process_cost_standards: { en: 'Process Cost Standards', hi: 'प्रक्रिया लागत मानक' },
   cycle_stage_time_standards: { en: 'Cycle Stage Times', hi: 'साइकिल चरण समय' },
-}
+}, { en: 'Other list', hi: 'अन्य सूची' })

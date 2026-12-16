@@ -3,8 +3,20 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Every build gets its own number. It is baked into the app and published as /version.json, so an
+// open app can tell when a newer version is live and update itself (owner request, Dec 2026).
+declare const process: { env: Record<string, string | undefined> }
+const BUILD_ID = process.env.RENDER_GIT_COMMIT || String(Date.now())
+
 export default defineConfig({
+  define: { __APP_BUILD__: JSON.stringify(BUILD_ID) },
   plugins: [
+    {
+      name: 'build-version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD_ID }) })
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

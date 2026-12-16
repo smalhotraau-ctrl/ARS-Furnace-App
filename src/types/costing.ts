@@ -1,3 +1,4 @@
+import { withFallback } from '../lib/safeLookup'
 export const RATE_ITEM_TYPES = ['lot_material', 'flat_rate'] as const
 export type RateItemType = (typeof RATE_ITEM_TYPES)[number]
 
@@ -84,11 +85,11 @@ export interface ApprovalSetting {
   updated_at: string
 }
 
-export const APPROVAL_ACTION_LABELS: Record<ApprovalActionType, { en: string; hi: string }> = {
+export const APPROVAL_ACTION_LABELS: Record<ApprovalActionType, { en: string; hi: string }> = withFallback({
   rate_override: { en: 'Rate override', hi: 'रेट ओवरराइड' },
   master_admin_change: { en: 'Master Admin changes', hi: 'मास्टर एडमिन बदलाव' },
   costing_ack: { en: 'Costing sheets need Owner acknowledgement', hi: 'कॉस्टिंग शीट पर मालिक की स्वीकृति' },
-}
+}, { en: 'Other setting', hi: 'अन्य सेटिंग' })
 
 export interface ProcessCostStandardRow {
   id: string
