@@ -1,3 +1,4 @@
+import { withFallback } from '../lib/safeLookup'
 // Furnace roles and Raw Material (RM) roles share one login list (common.users).
 // Plant Head and Owner are shared; the two rm_* roles belong to the Raw Material app only and
 // have no access to Furnace data (Furnace database rules name their roles explicitly).
@@ -30,11 +31,11 @@ export interface AppUser {
   canSwitchRole?: boolean
 }
 
-export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = {
+export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFallback({
   supervisor: { en: 'Supervisor', hi: 'सुपरवाइज़र' },
   qa: { en: 'QA', hi: 'गुणवत्ता जांच' },
   plant_head: { en: 'Plant Head', hi: 'प्लांट प्रमुख' },
   admin_owner: { en: 'Owner', hi: 'मालिक' },
   rm_gate: { en: 'Gate Entry', hi: 'गेट एंट्री' },
   rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
-}
+}, { en: 'Other role', hi: 'अन्य भूमिका' })

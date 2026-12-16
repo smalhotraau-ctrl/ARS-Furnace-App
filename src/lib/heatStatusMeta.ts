@@ -1,3 +1,4 @@
+import { withFallback } from './safeLookup'
 import type { HeatStatus } from '../types/heat'
 
 export interface HeatStatusMeta {
@@ -9,7 +10,7 @@ export interface HeatStatusMeta {
 
 // One distinct look per lifecycle stage, so a heat's status is obvious at a glance on both
 // the heat list and heat detail header — not just at Closed.
-export const HEAT_STATUS_META: Record<HeatStatus, HeatStatusMeta> = {
+export const HEAT_STATUS_META: Record<HeatStatus, HeatStatusMeta> = withFallback({
   Planned: {
     en: 'Planned',
     hi: 'योजित',
@@ -58,9 +59,9 @@ export const HEAT_STATUS_META: Record<HeatStatus, HeatStatusMeta> = {
     badgeClass: 'bg-rose-500 text-white ring-2 ring-rose-300',
     dotClass: 'bg-rose-200',
   },
-}
+}, { en: 'Other status', hi: 'अन्य स्थिति', badgeClass: 'bg-slate-700 text-slate-100 ring-2 ring-slate-500', dotClass: 'bg-slate-400' })
 
-export const HEAT_STATUS_ICON: Record<HeatStatus, string> = {
+export const HEAT_STATUS_ICON: Record<HeatStatus, string> = withFallback({
   Planned: '📋',
   Charging: '📥',
   Melting: '🌡️',
@@ -69,4 +70,4 @@ export const HEAT_STATUS_ICON: Record<HeatStatus, string> = {
   'Output Entered': '⏳',
   Closed: '✅',
   Cancelled: '🚫',
-}
+}, '•')

@@ -1,14 +1,15 @@
+import { withFallback } from '../lib/safeLookup'
 export type YieldMetric = 'ingot_pct' | 'dross_pct' | 'rejection_pct' | 'iron_pct' | 'burn_loss_pct'
 
 export const YIELD_METRICS: YieldMetric[] = ['ingot_pct', 'dross_pct', 'rejection_pct', 'iron_pct', 'burn_loss_pct']
 
-export const YIELD_METRIC_LABELS: Record<YieldMetric, { en: string; hi: string }> = {
+export const YIELD_METRIC_LABELS: Record<YieldMetric, { en: string; hi: string }> = withFallback({
   ingot_pct: { en: 'Ingot %', hi: 'इंगट %' },
   dross_pct: { en: 'Dross %', hi: 'ड्रॉस %' },
   rejection_pct: { en: 'Rejection %', hi: 'रिजेक्शन %' },
   iron_pct: { en: 'Iron %', hi: 'आयरन %' },
   burn_loss_pct: { en: 'Burn Loss %', hi: 'बर्न लॉस %' },
-}
+}, { en: 'Other figure', hi: 'अन्य आंकड़ा' })
 
 export interface HeatOutput {
   id: string

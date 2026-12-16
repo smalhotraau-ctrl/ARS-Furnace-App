@@ -17,6 +17,8 @@ import { PitFurnacePage } from './pages/PitFurnacePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
 import { RmApp } from './rm/RmApp'
+import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary'
+import { UpdateChecker } from './components/ui/UpdateChecker'
 import { canSwitchApps, loadActiveApp, saveActiveApp, type ActiveApp } from './rm/lib/rmAccess'
 
 function AppShell() {
@@ -42,7 +44,9 @@ function AppShell() {
   if (activeApp === 'rm') {
     return (
       <div className="min-h-screen bg-slate-900 text-slate-100 antialiased">
-        <RmApp role={user.role} onSwitchApp={switchApp} />
+        <ScreenErrorBoundary>
+          <RmApp role={user.role} onSwitchApp={switchApp} />
+        </ScreenErrorBoundary>
       </div>
     )
   }
@@ -82,7 +86,8 @@ function AppShell() {
         onNavigate={(screen) => goTo(screen)}
         onSwitchApp={switchApp}
       />
-      {renderScreen()}
+      {/* A new boundary per screen: switching screens clears an earlier failure. */}
+      <ScreenErrorBoundary key={activeScreen}>{renderScreen()}</ScreenErrorBoundary>
     </div>
   )
 }
@@ -91,6 +96,7 @@ function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
+        <UpdateChecker />
         <AuthProvider>
           <NavigationProvider>
             <AppShell />

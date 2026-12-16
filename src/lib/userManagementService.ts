@@ -11,11 +11,12 @@ const common = () => supabase.schema('common')
 
 function rowToManagedUser(row: Record<string, unknown>): ManagedUser {
   const role = String(row.role)
-  if (!isUserRole(role)) throw new Error(`Unexpected role on common.users row: ${role}`)
+  // An unknown role (e.g. one added later) must never stop the page: the login is still listed,
+  // shown as "Other role" through ROLE_LABELS' fallback.
   return {
     id: String(row.id),
     username: String(row.username),
-    role,
+    role: role as UserRole,
     active: Boolean(row.active),
     created_at: String(row.created_at),
   }
