@@ -7,11 +7,21 @@ const pretty = (el: string) => el.charAt(0).toUpperCase() + el.slice(1).toLowerC
 
 // Latest Spectro result on the heat page, so the Supervisor sees what QA found while deciding
 // on additions, plus the sample reminder (process after melting, final before casting).
-export function SpectroStrip({ reports, due }: { reports: SpectroReport[]; due: SpectroDueState }) {
+export function SpectroStrip({
+  reports,
+  due,
+  onRecord,
+}: {
+  reports: SpectroReport[]
+  due: SpectroDueState
+  /** Supervisor on a running heat: record a Process or Final report here. */
+  onRecord?: (type: 'process' | 'final') => void
+}) {
   const { t } = useLanguage()
   const latest = [...reports].sort((a, b) => b.sample_time.localeCompare(a.sample_time))[0]
   const label = SPECTRO_DUE_LABEL[due]
-  if (!latest && due === 'not_yet') return null
+  if (!latest && due === 'not_yet' && !onRecord) return null
+  const recordType: 'process' | 'final' = due === 'final_due' || due === 'final_missed' || due === 'done' ? 'final' : 'process'
 
   return (
     <section className="space-y-2 rounded-2xl border border-slate-700 bg-slate-800/60 p-3">
@@ -49,6 +59,19 @@ export function SpectroStrip({ reports, due }: { reports: SpectroReport[]; due: 
         </div>
       ) : (
         <p className="text-sm text-slate-400">{t('No Spectro report yet.', 'अभी कोई स्पेक्ट्रो रिपोर्ट नहीं।')}</p>
+      )}
+      {onRecord && (
+        <button
+          type="button"
+          onClick={() => onRecord(recordType)}
+          className={`min-h-11 w-full rounded-xl text-sm font-bold ${
+            due === 'process_due' || due === 'final_due' || due === 'final_missed'
+              ? 'bg-emerald-500 text-on-accent'
+              : 'border border-slate-600 text-slate-200'
+          }`}
+        >
+          ⚗️ {recordType === 'final' ? t('Record Final report', 'फाइनल रिपोर्ट दर्ज करें') : t('Record Process report', 'प्रोसेस रिपोर्ट दर्ज करें')}
+        </button>
       )}
     </section>
   )

@@ -4,11 +4,10 @@ import { useLanguage } from '../context/LanguageContext'
 import { scrollToId, useNavigation } from '../context/NavigationContext'
 import { HeatList } from '../components/heat/HeatList'
 import { ChargeLineContext, SpectroReportForm } from '../components/spectro/SpectroReportForm'
-import { CorrectionSuggestionPanel } from '../components/spectro/CorrectionSuggestionPanel'
 import { SpectroReportDetail, SpectroReportList } from '../components/spectro/SpectroReportList'
 import { SavedConfirmation } from '../components/ui/SavedConfirmation'
 import { BilingualText } from '../components/ui/BilingualText'
-import { computeCorrectionSuggestion, isCompositionOutOfSpec, totalChargedKg } from '../lib/spectroCalc'
+import { computeCorrectionSuggestion, totalChargedKg } from '../lib/spectroCalc'
 import {
   fetchChargeLines,
   fetchGradeSpecs,
@@ -37,7 +36,10 @@ export function SpectroPage() {
   const { user } = useAuth()
   const role = user!.role
 
-  const canEnter = role === 'qa'
+  // Owner decision (Dec 2026): the Supervisor enters Spectro reports; the correction tip is a trial
+  // shown to the Owner only until the alloying calculation is validated.
+  const canEnter = role === 'supervisor'
+  const isOwner = role === 'admin_owner'
   const canView = role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'admin_owner'
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
 
@@ -49,7 +51,6 @@ export function SpectroPage() {
   const [activeMaterialCodes, setActiveMaterialCodes] = useState<Set<string>>(new Set())
   const [reports, setReports] = useState<SpectroReport[]>([])
   const [selectedReport, setSelectedReport] = useState<SpectroReport | null>(null)
-  const [liveComposition, setLiveComposition] = useState<SpectroCompositionEntry[]>([])
   const [pendingCorrection, setPendingCorrection] = useState<CorrectionSuggestion[] | null>(null)
   const [savedVisible, setSavedVisible] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -64,7 +65,6 @@ export function SpectroPage() {
     }
     clearNavTarget()
   }, [loading, navTarget, heats, clearNavTarget])
-  const [computingDraft, setComputingDraft] = useState(false)
   const [computingReportId, setComputingReportId] = useState<string | null>(null)
   const [pendingUploads, setPendingUploads] = useState(getSpectroPendingCount())
   // Sample status per heat (process due after melting, final due before casting).
@@ -151,7 +151,6 @@ export function SpectroPage() {
     window.setTimeout(() => setSavedVisible(false), 2200)
   }
 
-  const draftOutOfSpec = liveComposition.some((e) => isCompositionOutOfSpec(e))
 
   async function computeCorrectionForReport(report: SpectroReport) {
     setComputingReportId(report.id)
@@ -172,7 +171,7 @@ export function SpectroPage() {
   }
 
   const handleCompositionChange = useCallback((composition: SpectroCompositionEntry[]) => {
-    setLiveComposition(composition)
+    void composition
     setPendingCorrection(null)
   }, [])
 
@@ -248,28 +247,6 @@ export function SpectroPage() {
                 }}
               />
 
-              <CorrectionSuggestionPanel
-                suggestions={pendingCorrection}
-                meltKg={meltKg}
-                loading={computingDraft}
-                disabled={!draftOutOfSpec}
-                compositionOutOfSpec={draftOutOfSpec}
-                contextNote={t(
-                  'Applies to the new report form above (not saved reports)',
-                  'ऊपर के नए रिपोर्ट फॉर्म पर लागू (सहेजी रिपोर्ट नहीं)',
-                )}
-                onRequest={() => {
-                  setComputingDraft(true)
-                  const suggestions = computeCorrectionSuggestion(
-                    liveComposition,
-                    chargeLines,
-                    materialStd,
-                    activeMaterialCodes,
-                  )
-                  setPendingCorrection(suggestions)
-                  setComputingDraft(false)
-                }}
-              />
             </>
           )}
 
@@ -284,7 +261,8 @@ export function SpectroPage() {
 
           <SpectroReportDetail
             report={selectedReport}
-            canComputeCorrection={canEnter}
+            canComputeCorrection={isOwner}
+            showCorrection={isOwner}
             meltKg={meltKg}
             computingCorrection={selectedReport != null && computingReportId === selectedReport.id}
             onComputeCorrection={computeCorrectionForReport}

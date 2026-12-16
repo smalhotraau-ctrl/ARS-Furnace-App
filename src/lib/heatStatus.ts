@@ -69,3 +69,14 @@ export function shouldAdvanceHeatStatus(current: HeatStatus, target: HeatStatus)
   }
   return statusRank(target) > statusRank(current)
 }
+
+// Stages running now: the latest entry of each stage that has no finish time. An older duplicate
+// left open (a double tap before Dec 2026) does not count once a later entry was finished.
+export function runningStages(entries: CycleLogEntry[]): CycleLogEntry[] {
+  const latest = new Map<string, CycleLogEntry>()
+  for (const e of entries) {
+    const prev = latest.get(e.stage)
+    if (!prev || e.start_ts > prev.start_ts) latest.set(e.stage, e)
+  }
+  return [...latest.values()].filter((e) => !e.finish_ts)
+}
