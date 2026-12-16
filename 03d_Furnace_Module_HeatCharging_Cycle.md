@@ -179,3 +179,7 @@ raises no flag — this is about catching stages that ran long, not penalizing e
 - [ ] Running stage cards show the designated target duration as a nudge, never blocking Finish.
 - [ ] A stage finished over its target duration flags to Plant Head/Owner dashboard only,
       open until acknowledged, never blocking the heat.
+
+## Furnace operators per heat (owner decision, Dec 2026)
+
+The Supervisor records how many furnace operators / labour worked on the heat (usually 6-7) at the bottom of the heat screen. It prints on the heat sheet under Man Power / Crew. Whole number 1-50; a reminder shows once Cleaning is finished if it is still empty. Never blocks.
