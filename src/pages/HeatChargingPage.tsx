@@ -3,7 +3,10 @@ import { useAuth } from '../context/AuthContext'
 import { ChargePanel } from '../components/heat/ChargePanel'
 import { HeatQuickBar } from '../components/heat/HeatQuickBar'
 import { SpectroStrip } from '../components/heat/SpectroStrip'
-import { fetchSpectroReports, loadLocalSpectroReports } from '../lib/spectroService'
+import { fetchGradeSpecs, fetchSpectroReports, loadLocalSpectroReports, saveSpectroReport } from '../lib/spectroService'
+import { SpectroEntrySheet } from '../components/heat/SpectroEntrySheet'
+import { FinalSampleReminder, type FinalReminderChoice } from '../components/heat/FinalSampleReminder'
+import type { GradeSpecRow } from '../types/batchPlan'
 import { spectroDueState } from '../lib/spectroDue'
 import type { SpectroReport } from '../types/spectro'
 import { CycleStageGrid } from '../components/heat/CycleStageGrid'
@@ -92,6 +95,9 @@ export function HeatChargingPage() {
   const [syncErrors, setSyncErrors] = useState(getHeatSyncErrors())
   const [tab, setTab] = useState<'charge' | 'cycle'>('charge')
   const [fuelPrompt, setFuelPrompt] = useState(false)
+  const [spectroSheet, setSpectroSheet] = useState<'process' | 'final' | null>(null)
+  const [gradeSpecs, setGradeSpecs] = useState<GradeSpecRow[]>([])
+  const [finalAsk, setFinalAsk] = useState<((choice: FinalReminderChoice) => void) | null>(null)
   const [startAsk, setStartAsk] = useState<{
     stage: CycleStage
     running: CycleLogEntry[]
@@ -150,6 +156,20 @@ export function HeatChargingPage() {
       if (canViewCycle) {
         const standards = await fetchCycleStageTimeStandards().catch(() => [] as CycleStageTimeStandardRow[])
         setCycleStageTimeStandards(standards)
+      }
+      // Grade ranges for the Spectro sheet, kept on the phone so it works offline too.
+      if (canStartAndCharge) {
+        try {
+          const specs = await fetchGradeSpecs()
+          setGradeSpecs(specs)
+          localStorage.setItem('furnace:grade_specs', JSON.stringify(specs))
+        } catch {
+          try {
+            setGradeSpecs(JSON.parse(localStorage.getItem('furnace:grade_specs') ?? '[]') as GradeSpecRow[])
+          } catch {
+            setGradeSpecs([])
+          }
+        }
       }
 
       if (canDecide && navigator.onLine) {
@@ -497,7 +517,11 @@ export function HeatChargingPage() {
               />
             )}
 
-            <SpectroStrip reports={spectroReports} due={spectroDueState(selectedHeat, cycleEntries, spectroReports)} />
+            <SpectroStrip
+              reports={spectroReports}
+              due={spectroDueState(selectedHeat, cycleEntries, spectroReports)}
+              onRecord={canStartAndCharge && activeSelected ? (type) => setSpectroSheet(type) : undefined}
+            />
 
             <div className={`grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/60 p-1 ${isPower ? 'lg:hidden' : ''}`}>
               {(['charge', 'cycle'] as const).map((which) => (
@@ -563,6 +587,16 @@ export function HeatChargingPage() {
                     onStart={async (stage) => {
                       // Never record a stage twice while it is already running.
                       if (cycleEntries.some((e) => e.stage === stage && !e.finish_ts)) return
+                      // Casting without a Final Spectro report: remind (never block).
+                      if (stage === 'casting' && canStartAndCharge && !spectroReports.some((r) => r.report_type === 'final')) {
+                        const choice = await new Promise<FinalReminderChoice>((resolve) => setFinalAsk(() => resolve))
+                        setFinalAsk(null)
+                        if (choice === 'cancel') return
+                        if (choice === 'record') {
+                          setSpectroSheet('final')
+                          return
+                        }
+                      }
                       // Another stage still running? Warn (never block): finish it first, start anyway, or go back.
                       const running = runningStages(cycleEntries).filter((e) => e.stage !== stage)
                       if (running.length > 0) {
@@ -628,6 +662,30 @@ export function HeatChargingPage() {
           )
         )}
       </div>
+
+      {finalAsk && <FinalSampleReminder onChoose={(c) => finalAsk(c)} />}
+
+      {spectroSheet && selectedHeat && (
+        <SpectroEntrySheet
+          heatNo={selectedHeat.heat_no}
+          gradeCode={selectedHeat.grade_code}
+          gradeSpecs={gradeSpecs}
+          defaultType={spectroSheet}
+          onClose={() => setSpectroSheet(null)}
+          onSave={async ({ report_type, composition }) => {
+            const saved = await saveSpectroReport(user!, {
+              heat_id: selectedHeat.id,
+              report_type,
+              composition,
+              sample_time: new Date().toISOString(),
+              correction_suggested: null,
+            })
+            setSpectroReports((prev) => [saved, ...prev])
+            setSpectroSheet(null)
+            showSaved()
+          }}
+        />
+      )}
 
       {startAsk && (
         <StageStartWarning stage={startAsk.stage} running={startAsk.running} onChoose={(c) => startAsk.resolve(c)} />

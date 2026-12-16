@@ -10,6 +10,8 @@ interface SpectroReportDetailProps {
   meltKg?: number
   computingCorrection?: boolean
   onComputeCorrection?: (report: SpectroReport) => void | Promise<void>
+  /** Owner only for now (trial). */
+  showCorrection?: boolean
 }
 
 interface SpectroReportListProps {
@@ -76,6 +78,7 @@ export function SpectroReportList({ reports, selectedId, onSelect }: SpectroRepo
 export function SpectroReportDetail({
   report,
   canComputeCorrection = false,
+  showCorrection = false,
   meltKg = 0,
   computingCorrection = false,
   onComputeCorrection,
@@ -92,7 +95,15 @@ export function SpectroReportDetail({
       <p className="text-sm text-slate-400">{new Date(report.sample_time).toLocaleString()}</p>
       <CompositionFlagPanel composition={report.composition} />
 
-      {canComputeCorrection && onComputeCorrection ? (
+      {showCorrection && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-sm text-amber-200">
+          {t(
+            'Correction tip is a trial, seen only by you. It is not yet checked against real alloying behaviour — do not pass it to the floor.',
+            'सुधार सुझाव परीक्षण में है, केवल आपको दिखता है। अभी असली मिश्रधातु व्यवहार से जाँचा नहीं गया — फ्लोर पर न दें।',
+          )}
+        </p>
+      )}
+      {!showCorrection ? null : canComputeCorrection && onComputeCorrection ? (
         <CorrectionSuggestionPanel
           suggestions={report.correction_suggested}
           meltKg={meltKg}
