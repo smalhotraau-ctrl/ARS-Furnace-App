@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HeatStarted } from '../heat/HeatStarted'
 import type { Heat } from '../../types/heat'
 import { awaitingWeighment, hoursMinutes, weighmentClock } from '../../lib/weighment'
 import { useLanguage } from '../../context/LanguageContext'
@@ -49,7 +50,10 @@ export function WeightsPendingList({ heats, hours }: { heats: Heat[]; hours: num
                 className={`group flex w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-slate-200 ${tone}`}
               >
                 <span>
-                  <span className="block text-lg font-bold text-slate-100">{heat.heat_no}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-lg font-bold text-slate-100">{heat.heat_no}</span>
+                    <HeatStarted at={heat.created_at} />
+                  </span>
                   <span className="block text-sm text-slate-300">
                     {heat.furnace_code} · {heat.grade_code}
                   </span>

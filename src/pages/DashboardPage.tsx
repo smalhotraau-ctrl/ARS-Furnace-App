@@ -205,13 +205,13 @@ export function DashboardPage() {
 
   const flaggedReports = reports
     .filter((r) => r.composition.some((e) => isCompositionOutOfSpec(e)))
-    .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id }))
+    .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id, startedAt: heatById.get(r.heat_id)?.created_at }))
 
 
   const activeHeatIds = new Set(heats.filter((h) => isActiveHeat(h.status)).map((h) => h.id))
   const spectroQueue = reports
     .filter((r) => activeHeatIds.has(r.heat_id))
-    .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id }))
+    .map((r) => ({ report: r, heatNo: heatById.get(r.heat_id)?.heat_no ?? r.heat_id, startedAt: heatById.get(r.heat_id)?.created_at }))
 
   // Acknowledged on the dashboard (migration 42) → no longer shown.
   const dispatchShortages = dispatches.filter(

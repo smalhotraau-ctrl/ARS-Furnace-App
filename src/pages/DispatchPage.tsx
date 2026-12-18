@@ -1,3 +1,4 @@
+import { heatStartedText } from '../components/heat/HeatStarted'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -100,7 +101,8 @@ export function DispatchPage() {
 
   const heatNoById = useMemo(() => {
     const map = new Map<string, string>()
-    for (const h of heats) map.set(h.id, h.heat_no)
+    // Heat number with its start date and time, e.g. "BL26-01 · 17 Dec · 2:50 am".
+    for (const h of heats) map.set(h.id, `${h.heat_no} · ${heatStartedText(h.created_at)}`)
     return map
   }, [heats])
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { HeatStarted } from '../components/heat/HeatStarted'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { scrollToId, useNavigation } from '../context/NavigationContext'
@@ -212,7 +213,10 @@ export function SpectroPage() {
       {selectedHeat && (
         <>
           <section id="spectro-detail" className="scroll-mt-24 rounded-2xl border border-slate-700 bg-slate-800/60 p-5">
-            <p className="text-2xl font-bold text-emerald-400">{selectedHeat.heat_no}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-2xl font-bold text-emerald-400">{selectedHeat.heat_no}</span>
+              <HeatStarted at={selectedHeat.created_at} className="text-xs" />
+            </p>
             <p className="text-sm text-slate-400">
               {selectedHeat.grade_code} · {selectedHeat.status}
             </p>

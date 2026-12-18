@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HeatStarted } from './HeatStarted'
 import type { Heat } from '../../types/heat'
 import type { HeatOutputFlag } from '../../types/output'
 import { YIELD_METRIC_LABELS } from '../../types/output'
@@ -75,7 +76,10 @@ export function YieldExceptionsPanel({ flags, heats, onAcknowledge, variant = 'd
                 className="group flex w-full items-start justify-between gap-3 text-left text-amber-200 disabled:cursor-default"
               >
                 <div>
-                  <p className="font-bold text-amber-100">{heatNoFor(flag.heat_id)}</p>
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-amber-100">{heatNoFor(flag.heat_id)}</span>
+                    <HeatStarted at={heats.find((h) => h.id === flag.heat_id)?.created_at} />
+                  </p>
                   <p className="text-sm text-amber-200">
                     {t(YIELD_METRIC_LABELS[flag.metric].en, YIELD_METRIC_LABELS[flag.metric].hi)}: {flag.actual_pct.toFixed(1)}%
                   </p>

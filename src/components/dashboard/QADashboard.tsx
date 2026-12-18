@@ -1,4 +1,5 @@
 import type { SpectroReport } from '../../types/spectro'
+import { HeatStarted } from '../heat/HeatStarted'
 import { isCompositionOutOfSpec } from '../../lib/spectroCalc'
 import { BilingualText } from '../ui/BilingualText'
 import { StatCard } from './StatCard'
@@ -9,6 +10,7 @@ import { OpenHint } from '../ui/OpenHint'
 interface FlaggedSpectroReport {
   report: SpectroReport
   heatNo: string
+  startedAt?: string
 }
 
 interface QADashboardProps {
@@ -49,7 +51,7 @@ export function QADashboard({ flaggedReports, spectroQueue, activeHeatIds }: QAD
           </p>
         ) : (
           <ul className="space-y-3">
-            {flaggedReports.slice(0, 8).map(({ report, heatNo }) => (
+            {flaggedReports.slice(0, 8).map(({ report, heatNo, startedAt }) => (
               <li key={report.id}>
                 <button
                   type="button"
@@ -59,6 +61,7 @@ export function QADashboard({ flaggedReports, spectroQueue, activeHeatIds }: QAD
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xl font-bold text-rose-100">{heatNo}</p>
+                    <HeatStarted at={startedAt} />
                     <p className="text-sm capitalize text-rose-200/80">{report.report_type}</p>
                   </div>
                   <span className="rounded-full bg-rose-500 px-3 py-1 text-sm font-extrabold text-on-accent">
@@ -86,7 +89,7 @@ export function QADashboard({ flaggedReports, spectroQueue, activeHeatIds }: QAD
           </p>
         ) : (
           <ul className="space-y-2">
-            {spectroQueue.slice(0, 8).map(({ report, heatNo }) => {
+            {spectroQueue.slice(0, 8).map(({ report, heatNo, startedAt }) => {
               const outOfSpec = report.composition.some((e) => isCompositionOutOfSpec(e))
               return (
                 <li key={report.id}>
@@ -98,7 +101,10 @@ export function QADashboard({ flaggedReports, spectroQueue, activeHeatIds }: QAD
                     }`}
                   >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-slate-100">{heatNo}</p>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-100">{heatNo}</span>
+                      <HeatStarted at={startedAt} />
+                    </p>
                     <span
                       className={`text-xs font-bold uppercase ${
                         outOfSpec ? 'text-rose-300' : 'text-emerald-300'
