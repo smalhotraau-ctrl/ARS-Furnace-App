@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { MaterialOption, PlannedLine } from '../../types/batchPlan'
+import { pickableMaterials, type MaterialOption, type PlannedLine } from '../../types/batchPlan'
 import { BilingualText } from '../ui/BilingualText'
 import { DeskTd, DesktopTable } from '../ui/DesktopTable'
 import { useLanguage } from '../../context/LanguageContext'
@@ -61,7 +61,7 @@ export function PlannedLinesEditor({
               <option value="">
                 {materials.length > 0 ? t('Select material', 'सामग्री चुनें') : t('No materials available', 'कोई सामग्री उपलब्ध नहीं')}
               </option>
-              {materials.map((m) => (
+              {pickableMaterials(materials).map((m) => (
                 <option key={m.code} value={m.code}>
                   {m.code} — {m.name}
                 </option>

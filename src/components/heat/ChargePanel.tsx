@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ChargeLine } from '../../types/heat'
-import type { BatchPlan, MaterialOption } from '../../types/batchPlan'
+import { pickableMaterials, type BatchPlan, type MaterialOption } from '../../types/batchPlan'
 import { NumberPadSheet } from './NumberPadSheet'
 import { useLanguage } from '../../context/LanguageContext'
 
@@ -54,7 +54,7 @@ export function ChargePanel({ lines, plan, materials, usage, canAdd, canCorrect,
     return map
   }, [lines])
   const planCodes = new Set(plan?.planned_lines.map((p) => p.material_code) ?? [])
-  const tiles = materials
+  const tiles = pickableMaterials(materials)
     .filter((m) => !planCodes.has(m.code))
     .sort((a, b) => (usage.get(b.code) ?? 0) - (usage.get(a.code) ?? 0) || a.name.localeCompare(b.name))
   const log = [...lines].sort((a, b) => b.added_at.localeCompare(a.added_at))
@@ -290,10 +290,10 @@ export function ChargePanel({ lines, plan, materials, usage, canAdd, canCorrect,
                 onChange={(e) => setSheet({ ...sheet, material: e.target.value })}
                 className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-800 px-3 text-base text-slate-100"
               >
-                {!materials.some((m) => m.code === sheet.line.material_code) && (
-                  <option value={sheet.line.material_code}>{sheet.line.material_code}</option>
+                {!pickableMaterials(materials).some((m) => m.code === sheet.line.material_code) && (
+                  <option value={sheet.line.material_code}>{nameOf(sheet.line.material_code)}</option>
                 )}
-                {materials.map((m) => (
+                {pickableMaterials(materials).map((m) => (
                   <option key={m.code} value={m.code}>
                     {m.name}
                   </option>

@@ -90,6 +90,8 @@ export async function updateCostingStandards(user: AppUser, patch: Partial<Costi
 export interface MaterialStandard {
   material_code: string
   material_name: string
+  /** false = retired material: still costed on old heats, hidden from the Material Standards list. */
+  active: boolean
   composition: Composition
   dross_pct: number
   iron_pct: number
@@ -103,17 +105,18 @@ const emptyComposition = (): Composition =>
 
 export async function fetchMaterialStandards(): Promise<MaterialStandard[]> {
   const [materials, comps, losses] = await Promise.all([
-    furnace().from('materials').select('code,name,active').eq('active', true).order('code'),
+    furnace().from('materials').select('code,name,active').order('code'),
     furnace().from('material_std_composition').select('material_code,element,std_pct'),
     furnace().from('material_loss_standards').select('*'),
   ])
   for (const r of [materials, comps, losses]) if (r.error) throw r.error
 
   const byCode = new Map<string, MaterialStandard>()
-  for (const m of (materials.data ?? []) as Array<{ code: string; name: string }>) {
+  for (const m of (materials.data ?? []) as Array<{ code: string; name: string; active: boolean }>) {
     byCode.set(m.code, {
       material_code: m.code,
       material_name: m.name,
+      active: m.active,
       composition: emptyComposition(),
       dross_pct: 0,
       iron_pct: 0,
