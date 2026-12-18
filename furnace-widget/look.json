@@ -1,0 +1,8 @@
+{"level": 2, "use": "office", "core": "each furnace: heat no, grade, current stage, live time in stage, over target", "asked": "interactive, interesting", "theme": false, "build": "flight",
+ "things": ["furnace mouth with glow", "ladle", "heat sheet", "stage board", "ingot", "signal tower light"],
+ "ideas": [
+  {"name": "Stage track", "body": "each furnace a row: 9 short segments, done ones ember orange, current one bright, rest faint", "holds": "segments = cycle stages, timer = time in current stage", "detail": "no costs, no output", "own": true, "ground": "#14110F #2A211B #FF7A1A #FFB347 #F4EDE6 / dark twin same", "type": "rounded", "rows": "furnace name + heat, stage word, live timer, track", "fit": 5, "calm": false},
+  {"name": "Furnace mouths", "body": "3 arched furnace doors side by side, glow height = progress through stages", "holds": "glow level = stage, label under = heat and timer", "detail": "no grade in small", "own": true, "ground": "#1B1512 #3A2A20 #FF5A1F #FFC24A", "type": "default", "rows": "columns not rows", "fit": 4, "calm": false},
+  {"name": "Signal tower", "body": "a vertical light stack per furnace, lit color = state idle/running/over", "holds": "light = state, text = stage", "detail": "no track", "own": false, "ground": "#0F1216 #222831 #2ECC71 #F5A623 #E74C3C", "type": "default", "rows": "light + name + stage", "fit": 3, "calm": false},
+  {"name": "Plain sheet", "body": "white card, ink text, orange only for running timers", "holds": "rows of furnace, stage, timer", "detail": "no graphic", "own": false, "ground": "#FFFFFF #1C1C1E #E8590C", "type": "default", "rows": "name, stage, timer", "fit": 4, "calm": true}
+ ]}
