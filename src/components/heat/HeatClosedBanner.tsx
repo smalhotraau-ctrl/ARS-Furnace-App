@@ -1,4 +1,5 @@
 import type { Heat } from '../../types/heat'
+import { HeatStarted } from './HeatStarted'
 import type { HeatOutput } from '../../types/output'
 import { useLanguage } from '../../context/LanguageContext'
 
@@ -26,7 +27,10 @@ export function HeatClosedBanner({ heat, output }: HeatClosedBannerProps) {
         </div>
         <div>
           <p className="text-2xl font-extrabold text-emerald-200">{t('Heat Closed', 'हीट बंद')}</p>
-          <p className="text-lg font-semibold text-emerald-100">{heat.heat_no}</p>
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-lg font-semibold text-emerald-100">{heat.heat_no}</span>
+            <HeatStarted at={heat.created_at} />
+          </p>
         </div>
       </div>
 

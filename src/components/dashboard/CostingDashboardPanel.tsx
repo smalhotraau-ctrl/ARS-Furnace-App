@@ -1,3 +1,4 @@
+import { HeatStarted } from '../heat/HeatStarted'
 import type { ReactNode } from 'react'
 import type { Heat } from '../../types/heat'
 import { costingStage, type CostingSheetRecord, type CostingStandards } from '../../lib/costingSheetService'
@@ -55,7 +56,15 @@ export function CostingDashboardPanel({
 
   const heatLabel = (heatId: string) => {
     const h = heatById.get(heatId)
-    return h ? `${h.heat_no} · ${h.grade_code}` : ''
+    if (!h) return null
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-slate-100">
+          {h.heat_no} · {h.grade_code}
+        </span>
+        <HeatStarted at={h.created_at} />
+      </span>
+    )
   }
 
   return (
@@ -77,7 +86,7 @@ export function CostingDashboardPanel({
         >
           {waiting.map((s) => (
             <Row key={s.heat_id} onOpen={() => open(s.heat_id)} tone="amber">
-              <span className="font-semibold text-slate-100">{heatLabel(s.heat_id)}</span>
+              {heatLabel(s.heat_id)}
               <span className="text-sm text-amber-200">
                 {[
                   costingStage(s, ackRequired) === 'waiting_owner' ? t('Acknowledge costing', 'कॉस्टिंग स्वीकार करें') : null,
@@ -99,12 +108,9 @@ export function CostingDashboardPanel({
         <Group title={t('Not costed yet', 'कॉस्टिंग बाकी')} count={notCosted.length} tone="slate">
           {notCosted.slice(0, 3).map((h) => (
             <Row key={h.id} onOpen={() => open(h.id)} tone="slate">
-              <span className="font-semibold text-slate-100">
-                {h.heat_no} · {h.grade_code}
-              </span>
+              {heatLabel(h.id)}
               <span className="text-sm text-slate-400">
-                {sheetByHeat.get(h.id) ? t('Draft started', 'ड्राफ्ट शुरू') : t('No sheet yet', 'अभी शीट नहीं')} ·{' '}
-                {new Date(h.created_at).toLocaleDateString()}
+                {sheetByHeat.get(h.id) ? t('Draft started', 'ड्राफ्ट शुरू') : t('No sheet yet', 'अभी शीट नहीं')}
               </span>
             </Row>
           ))}
@@ -125,7 +131,7 @@ export function CostingDashboardPanel({
             const st = costingStage(s, ackRequired)
             return (
               <Row key={s.heat_id} onOpen={() => open(s.heat_id)} tone="slate">
-                <span className="font-semibold text-slate-100">{heatLabel(s.heat_id)}</span>
+                {heatLabel(s.heat_id)}
                 <span className="text-sm text-slate-300">
                   {t('Final cost', 'अंतिम लागत')} <b className="text-slate-100">{money(s.final_cost_per_kg)}</b>/kg · {t('Savings', 'बचत')}{' '}
                   <b className={s.savings_per_kg == null ? 'text-slate-100' : s.savings_per_kg >= 0 ? 'text-emerald-300' : 'text-red-300'}>

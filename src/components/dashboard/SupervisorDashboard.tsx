@@ -1,4 +1,5 @@
 import type { FurnaceOption } from '../../types/batchPlan'
+import { HeatStarted } from '../heat/HeatStarted'
 import type { Heat } from '../../types/heat'
 import { isActiveHeat } from '../../types/heat'
 import { getActiveHeatForFurnace } from '../../lib/heatService'
@@ -73,6 +74,7 @@ export function SupervisorDashboard({ furnaces, heats, weighmentHours }: Supervi
                 {active ? (
                   <div className="mt-3 space-y-2">
                     <p className="text-2xl font-bold text-slate-100">{active.heat_no}</p>
+                    <HeatStarted at={active.created_at} />
                     <HeatStatusBadge status={active.status} />
                     <p className="text-sm text-slate-300">{active.grade_code}</p>
                   </div>

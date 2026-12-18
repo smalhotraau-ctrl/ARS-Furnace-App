@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { HeatStarted } from '../heat/HeatStarted'
 import type { Heat } from '../../types/heat'
 import { costingStage, type CostingSheetRecord, type CostingStage, type CostingStandards } from '../../lib/costingSheetService'
 import { DeskTd, DesktopTable } from '../ui/DesktopTable'
@@ -106,8 +107,11 @@ export function BatchCostingList({
                 className="w-full rounded-xl border border-slate-700 bg-slate-800/60 p-4 text-left"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-100">
-                    {h.heat_no} · {h.grade_code}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-100">
+                      {h.heat_no} · {h.grade_code}
+                    </span>
+                    <HeatStarted at={h.created_at} />
                   </span>
                   <span className={`text-sm font-semibold ${statusClass(h)}`}>{statusText(h)}</span>
                 </div>
@@ -125,7 +129,7 @@ export function BatchCostingList({
         <DesktopTable
           columns={[
             t('Heat', 'हीट'),
-            t('Date', 'तारीख'),
+            t('Started', 'शुरू'),
             t('Grade', 'ग्रेड'),
             t('Sheet', 'शीट'),
             t('Final cost ₹/kg', 'अंतिम लागत ₹/kg'),
@@ -140,7 +144,9 @@ export function BatchCostingList({
             return (
               <tr key={h.id} className="hover:bg-slate-800/40">
                 <DeskTd className="font-semibold text-slate-100">{h.heat_no}</DeskTd>
-                <DeskTd>{new Date(h.created_at).toLocaleDateString()}</DeskTd>
+                <DeskTd>
+                  <HeatStarted at={h.created_at} />
+                </DeskTd>
                 <DeskTd>{h.grade_code}</DeskTd>
                 <DeskTd className={statusClass(h)}>{statusText(h)}</DeskTd>
                 <DeskTd>{money(s?.final_cost_per_kg)}</DeskTd>

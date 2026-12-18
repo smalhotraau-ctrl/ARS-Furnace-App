@@ -1,3 +1,4 @@
+import { HeatStarted } from '../heat/HeatStarted'
 import { useState, type ReactNode } from 'react'
 import type { BatchPlan } from '../../types/batchPlan'
 import type { Dispatch } from '../../types/dispatch'
@@ -86,6 +87,7 @@ export function PlantDashboard({
   const { goTo } = useNavigation()
   const openHeat = (heatId: string, heatTab?: 'charge' | 'cycle') => goTo('heat', { heatId, heatTab })
   const heatNo = (heatId: string) => heats.find((h) => h.id === heatId)?.heat_no ?? ''
+  const startedAt = (heatId: string) => heats.find((h) => h.id === heatId)?.created_at
 
   const activeHeats = heats.filter((h) => isActiveHeat(h.status))
   const recovery = aggregateRecovery(todaysOutputs)
@@ -100,9 +102,10 @@ export function PlantDashboard({
   const premiumRequests = costingSheets.filter((s) => heatIds.has(s.heat_id) && s.premium_requested != null)
   const plansToReview = isOwner ? batchPlansAwaitingReview : []
 
-  const waiting: Array<{ key: string; label: string; onOpen: () => void }> = [
+  const waiting: Array<{ key: string; label: string; heatId?: string; onOpen: () => void }> = [
     ...costingToAck.map((s) => ({
       key: `ack-${s.heat_id}`,
+      heatId: s.heat_id,
       label:
         `${t('Acknowledge costing', 'कॉस्टिंग स्वीकार करें')} · ${heatNo(s.heat_id)} · ${t('final cost', 'अंतिम लागत')} ${money(s.final_cost_per_kg)}/kg` +
         (s.atr_issues.length > 0 && s.atr_text
@@ -114,21 +117,25 @@ export function PlantDashboard({
       .filter((o) => heatIds.has(o.heat_id))
       .map((o) => ({
         key: `outedit-${o.id}`,
+        heatId: o.heat_id,
         label: `${t('Output corrected by Plant Head', 'प्लांट हेड ने आउटपुट सुधारा')} · ${heatNo(o.heat_id)}`,
         onOpen: () => goTo('output', { heatId: o.heat_id }),
       })),
     ...premiumRequests.map((s) => ({
       key: `prem-${s.heat_id}`,
+      heatId: s.heat_id,
       label: `${t('Premium change', 'प्रीमियम बदलाव')} · ${heatNo(s.heat_id)} · ${money(s.premium_per_kg)} → ${money(s.premium_requested)}`,
       onOpen: () => goTo('costing', { heatId: s.heat_id }),
     })),
     ...pendingCancels.map((r) => ({
       key: `cancel-${r.id}`,
+      heatId: r.heat_id,
       label: `${t('Heat cancellation', 'हीट रद्दीकरण')} · ${heatNo(r.heat_id)}`,
       onOpen: () => goTo('heat', { heatId: r.heat_id, heatApprovals: true }),
     })),
     ...pendingCorrections.map((r) => ({
       key: `corr-${r.id}`,
+      heatId: r.heat_id,
       label: `${t('Heat no. correction', 'हीट नं. सुधार')} · ${r.original_heat_no} → ${r.requested_heat_no}`,
       onOpen: () => goTo('heat', { heatId: r.heat_id, heatApprovals: true }),
     })),
@@ -208,6 +215,7 @@ export function PlantDashboard({
           {waiting.map((w) => (
             <Row key={w.key} onOpen={w.onOpen}>
               <span className="font-semibold text-slate-100">{w.label}</span>
+              {w.heatId && <HeatStarted at={startedAt(w.heatId)} />}
             </Row>
           ))}
         </ul>
@@ -232,6 +240,7 @@ export function PlantDashboard({
               <span className="font-semibold text-slate-100">
                 {heat.heat_no} · {heat.furnace_code}
               </span>
+              <HeatStarted at={heat.created_at} />
               <span className="text-sm text-slate-300">
                 {t('No weights yet', 'अभी वज़न नहीं')} · {t('overdue by', 'देर')} {hoursMinutes(clock.minutesLeft)} ·{' '}
                 {t('window', 'समय सीमा')} {weighmentHours} h
@@ -246,7 +255,7 @@ export function PlantDashboard({
               onOpen={() => goTo('output', { heatId: f.heat_id })}
               onAcknowledge={() => onAcknowledgeYieldFlag(f, null)}
             >
-              <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span>
+              <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span> <HeatStarted at={startedAt(f.heat_id)} />
               <span className="text-sm text-slate-300">
                 {t(YIELD_METRIC_LABELS[f.metric].en, YIELD_METRIC_LABELS[f.metric].hi)} {f.actual_pct.toFixed(1)}% ·{' '}
                 {t('expected', 'अनुमानित')} {f.expected_min_pct.toFixed(1)}–{f.expected_max_pct.toFixed(1)}%
@@ -263,7 +272,7 @@ export function PlantDashboard({
                 onOpen={() => openHeat(f.heat_id, 'cycle')}
                 onAcknowledge={() => onAcknowledgeCycleTimeFlag(f, null)}
               >
-                <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span>
+                <span className="font-semibold text-slate-100">{heatNo(f.heat_id)}</span> <HeatStarted at={startedAt(f.heat_id)} />
                 <span className="text-sm text-slate-300">
                   {t(meta.en, meta.hi)} {f.actual_minutes.toFixed(0)} {t('min', 'मिन')} · {t('target', 'लक्ष्य')} {f.target_minutes}{' '}
                   {t('min', 'मिन')}
@@ -284,6 +293,7 @@ export function PlantDashboard({
               <span className="font-semibold text-slate-100">
                 {s.heat_no} · {s.grade_code}
               </span>
+              <HeatStarted at={startedAt(s.heat_id)} />
               <span className="text-sm text-slate-300">
                 {t('No Final report before casting', 'कास्टिंग से पहले फाइनल रिपोर्ट नहीं')}
                 {s.has_process ? '' : ` · ${t('no Process report either', 'प्रोसेस रिपोर्ट भी नहीं')}`}
@@ -301,6 +311,7 @@ export function PlantDashboard({
               <span className="font-semibold text-slate-100">
                 {f.heat_no} · {materialNames.get(f.material_code) ?? f.material_code}
               </span>
+              <HeatStarted at={startedAt(f.heat_id)} />
               <span className="text-sm text-slate-300">
                 {t('Plan', 'योजना')} {f.planned_kg} kg · {t('Actual', 'वास्तविक')} {f.actual_kg.toFixed(0)} kg
               </span>
@@ -341,6 +352,7 @@ export function PlantDashboard({
                   >
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="font-semibold text-slate-100">{heat.heat_no}</span>
+                      <HeatStarted at={heat.created_at} />
                       <span className="text-sm">
                         {heat.furnace_code} · {heat.grade_code}
                       </span>

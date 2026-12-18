@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { HeatStarted } from '../heat/HeatStarted'
 import {
   COSTING_ELEMENTS,
   ELEMENT_LABEL,
@@ -241,8 +242,8 @@ export function BatchCostingSheet({
           <h2 className="text-2xl font-bold text-slate-100">
             {heat.heat_no} · {heat.grade_code} · {t('Furnace', 'फर्नेस')} {heat.furnace_code}
           </h2>
-          <p className="text-sm text-slate-400">
-            {new Date(heat.created_at).toLocaleDateString()} ·{' '}
+          <p className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+            <HeatStarted at={heat.created_at} />
             {sheet.status === 'complete'
               ? `${t('Completed', 'पूर्ण')} ${sheet.completed_at ? new Date(sheet.completed_at).toLocaleString() : ''}`
               : t('Draft', 'ड्राफ्ट')}

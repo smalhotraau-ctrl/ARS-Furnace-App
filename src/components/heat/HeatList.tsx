@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { HeatStarted } from './HeatStarted'
 import type { Heat } from '../../types/heat'
 import { isPendingSyncHeatNo } from '../../lib/heatNumber'
 import { useLanguage } from '../../context/LanguageContext'
@@ -42,7 +43,10 @@ export function HeatList({ heats, selectedId, onSelect, emptyLabelEn, emptyLabel
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-lg font-bold text-slate-100">{heat.heat_no}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-lg font-bold text-slate-100">{heat.heat_no}</span>
+                    <HeatStarted at={heat.created_at} />
+                  </p>
                   <p className="text-sm text-slate-400">
                     {heat.furnace_code} · {heat.grade_code}
                   </p>
