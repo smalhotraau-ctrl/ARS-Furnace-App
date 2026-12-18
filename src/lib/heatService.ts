@@ -769,11 +769,12 @@ export async function fetchMainFurnacesForHeat(): Promise<FurnaceOption[]> {
   return (data ?? []) as FurnaceOption[]
 }
 
+// Returns every material, retired ones included (active: false), so names on past records always
+// resolve. Lists that offer a material for a NEW entry must filter with pickableMaterials().
 export async function fetchActiveMaterials(): Promise<MaterialOption[]> {
   const { data, error } = await furnace()
     .from('materials')
-    .select('code, name')
-    .eq('active', true)
+    .select('code, name, active')
     .order('code')
 
   if (error) throw error

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChargeLine } from '../../types/heat'
-import type { MaterialOption } from '../../types/batchPlan'
+import { pickableMaterials, type MaterialOption } from '../../types/batchPlan'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
 import { NumericField, parseNumericField } from '../ui/NumericField'
@@ -76,7 +76,7 @@ export function ChargeLineForm({ materials, disabled = false, onSubmit }: Charge
           className="w-full min-h-14 rounded-xl border border-slate-600 bg-slate-800 px-4 text-lg"
         >
           <option value="">{t('Select', 'चुनें')}</option>
-          {materials.map((m) => (
+          {pickableMaterials(materials).map((m) => (
             <option key={m.code} value={m.code}>{m.code} — {m.name}</option>
           ))}
         </select>

@@ -48,7 +48,13 @@ export interface FurnaceOption {
 export interface MaterialOption {
   code: string
   name: string
+  /** false = retired: kept only so past records still show its name; never offered for new entries. */
+  active?: boolean
 }
+
+/** Materials that may be picked for new entries (retired ones only show by name on old records). */
+export const pickableMaterials = (list: MaterialOption[]): MaterialOption[] =>
+  list.filter((m) => m.active !== false)
 
 export interface MaterialStdRow {
   material_code: string

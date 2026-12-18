@@ -279,7 +279,7 @@ export function CostingPage() {
 
       {!loading && !open && tab === 'material_standards' && (
         <MaterialStandardsSection
-          standards={materialStandards}
+          standards={materialStandards.filter((s) => s.active)}
           onSave={(rows) =>
             guarded(async () => {
               await saveMaterialStandards(user, rows)
