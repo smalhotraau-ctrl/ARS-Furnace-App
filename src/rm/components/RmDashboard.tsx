@@ -14,6 +14,7 @@ import { materialGroupOf, partyLabel } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 import { Chip, SmallButton, dayIst, formatDate, formatKg, formatTime, todayIst } from './rmUi'
 import { photoViewUrl } from '../lib/rmPhotoStore'
+import { readableError } from '../../lib/errorMessage'
 
 // The clickable boxes at the top of the Raw Material "Today" screen (Plant Head / Owner).
 // Every box opens its own list underneath; every row in a list opens the full bill.
@@ -30,6 +31,10 @@ interface Props {
   onPrint: (lot: IqcLot) => void
   /** Real cost per kg of aluminium: Owner only (owner decision, 12 Dec 2026). */
   showCost: boolean
+  /** Owner only (migration 53): remove a wrong bill or IQC lot. Throws a readable error on failure. */
+  canRemove?: boolean
+  onRemoveBill?: (entry: InwardEntry, reason: string) => Promise<void>
+  onRemoveLot?: (lot: IqcLot, reason: string) => Promise<void>
 }
 
 function pct(part: number, whole: number): string {
@@ -141,7 +146,7 @@ function BillPaperwork({ entry, docs }: { entry: InwardEntry; docs: { code: stri
   )
 }
 
-export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint, showCost }: Props) {
+export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint, showCost, canRemove, onRemoveBill, onRemoveLot }: Props) {
   const { t, language } = useLanguage()
   const [tile, setTile] = useState<Tile>('trucks')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
@@ -712,13 +717,80 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           lotAction={lotAction}
           docs={(masters.billDocuments ?? []).map((d) => ({ code: d.code, name: language === 'hi' ? d.nameHi : d.name }))}
           onClose={() => setOpenEntryId(null)}
+          onRemoveBill={
+            canRemove && onRemoveBill
+              ? async (reason) => {
+                  await onRemoveBill(openEntry, reason)
+                  setOpenEntryId(null)
+                }
+              : undefined
+          }
+          onRemoveLot={canRemove ? onRemoveLot : undefined}
         />
       )}
     </section>
   )
 }
 
+/** Owner's remove button: asks for a reason, then a second tap to confirm. */
+export function RemoveControl({ label, warning, onRemove }: { label: string; warning: string; onRemove: (reason: string) => Promise<void> }) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-10 rounded-lg border border-rose-500/50 px-3 text-sm font-semibold text-rose-300 hover:bg-rose-950/40"
+      >
+        {label}
+      </button>
+    )
+  return (
+    <div className="w-full space-y-2 rounded-xl border border-rose-500/50 bg-rose-950/30 p-3">
+      <p className="text-sm text-rose-200">{warning}</p>
+      <input
+        className="min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 text-base text-slate-100"
+        placeholder={t('Reason, e.g. test entry / entered twice', 'कारण, जैसे टेस्ट एंट्री / दो बार दर्ज')}
+        aria-label={t('Reason for removing', 'हटाने का कारण')}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      {err && <p className="text-sm text-rose-200">{err}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || !reason.trim()}
+          onClick={async () => {
+            setBusy(true)
+            setErr(null)
+            try {
+              await onRemove(reason.trim())
+              setOpen(false)
+            } catch (e) {
+              setErr(readableError(e, t))
+            } finally {
+              setBusy(false)
+            }
+          }}
+          className="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {busy ? t('Removing…', 'हटा रहे हैं…') : t('Yes, remove', 'हाँ, हटाएँ')}
+        </button>
+        <SmallButton disabled={busy} onClick={() => setOpen(false)}>
+          {t('Keep it', 'रहने दें')}
+        </SmallButton>
+      </div>
+    </div>
+  )
+}
+
 function BillDetail({
+  onRemoveBill,
+  onRemoveLot,
   docs,
   showCost,
   entry,
@@ -746,6 +818,8 @@ function BillDetail({
   showCost: boolean
   onClose: () => void
   docs: { code: string; name: string }[]
+  onRemoveBill?: (reason: string) => Promise<void>
+  onRemoveLot?: (lot: IqcLot, reason: string) => Promise<void>
 }) {
   const { t } = useLanguage()
   useEffect(() => {
@@ -851,6 +925,16 @@ function BillDetail({
                     {lotAction(lot)}
                   </div>
                 </div>
+                {onRemoveLot && (
+                  <RemoveControl
+                    label={t('Remove this IQC lot', 'यह आईक्यूसी लॉट हटाएँ')}
+                    warning={t(
+                      'Its weighments stop counting in stock and its bill lines go back to "Waiting for IQC", to be sorted again. Kept on record with your reason.',
+                      'इसके वज़न स्टॉक में नहीं गिने जाएँगे और इसकी बिल लाइनें फिर "आईक्यूसी बाकी" में जाएँगी। आपके कारण के साथ रिकॉर्ड में रहेगा।',
+                    )}
+                    onRemove={(reason) => onRemoveLot(lot, reason)}
+                  />
+                )}
                 <ul className="text-sm">
                   {[...per].map(([id, s]) => (
                     <li key={id} className="flex justify-between gap-3 border-t border-slate-700/60 py-1">
@@ -884,6 +968,19 @@ function BillDetail({
             )
           })}
         </section>
+
+        {onRemoveBill && (
+          <section className="border-t border-slate-700 pt-3">
+            <RemoveControl
+              label={t('Remove this bill', 'यह बिल हटाएँ')}
+              warning={t(
+                'The whole bill disappears from every list and from stock, with all its IQC lots. Kept on record with your reason. Only the Owner can do this.',
+                'पूरा बिल, उसके सभी आईक्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा। यह केवल मालिक कर सकते हैं।',
+              )}
+              onRemove={onRemoveBill}
+            />
+          </section>
+        )}
       </div>
     </div>
   )

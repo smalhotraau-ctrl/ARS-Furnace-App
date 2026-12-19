@@ -7,7 +7,7 @@ WITH p AS (
   SELECT schemaname, tablename, cmd, coalesce(qual, '') || ' ' || coalesce(with_check, '') AS expr
   FROM pg_policies WHERE schemaname IN ('furnace', 'common', 'material')
 ), roles AS (
-  SELECT unnest(ARRAY['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc']) AS role
+  SELECT unnest(ARRAY['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc', 'rm_office']) AS role
 ), r AS (
   SELECT p.schemaname, p.tablename, p.cmd, roles.role
   FROM p JOIN roles ON p.expr ~ ('''' || roles.role || '''')
