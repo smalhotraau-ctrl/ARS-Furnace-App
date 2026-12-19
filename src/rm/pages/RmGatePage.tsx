@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { compressPhoto } from '../lib/rmPhotoStore'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
@@ -46,6 +47,10 @@ export function RmGatePage() {
   const [partyGstin, setPartyGstin] = useState('')
   const [partyMsg, setPartyMsg] = useState<string | null>(null)
   const [partyError, setPartyError] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [docs, setDocs] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +150,10 @@ export function RmGatePage() {
     setPartyGstin('')
     setPartyMsg(null)
     setPartyError(null)
+    setPhoto(null)
+    if (photoUrl) URL.revokeObjectURL(photoUrl)
+    setPhotoUrl(null)
+    setDocs([])
     setBillNo('')
     setVehicleNo('')
     setLines([newLine()])
@@ -184,7 +193,20 @@ export function RmGatePage() {
     }
   }
 
-  function save() {
+  async function takePhoto(file: File | undefined) {
+    if (!file) return
+    setFormError(null)
+    try {
+      const blob = await compressPhoto(file)
+      if (photoUrl) URL.revokeObjectURL(photoUrl)
+      setPhoto(blob)
+      setPhotoUrl(URL.createObjectURL(blob))
+    } catch (err) {
+      setFormError(readableError(err, t))
+    }
+  }
+
+  async function save() {
     if (!partyId) return setFormError(t('Choose the party.', 'पार्टी चुनें।'))
     if (!billNo.trim()) return setFormError(t('Enter the bill number.', 'बिल नंबर डालें।'))
     const out = []
@@ -198,7 +220,20 @@ export function RmGatePage() {
       out.push({ billingTypeCode: l.billing, consumableTypeId: l.billing === 'CONSUMABLES' ? l.consumableId : null, kg, ratePerKg: rate })
     }
     if (out.length === 0) return setFormError(t('Add at least one line.', 'कम से कम एक लाइन जोड़ें।'))
-    saveBill(user!.id, { partyId, billNo, vehicleNo, lines: out })
+    if (!photo) return setFormError(t('Take a photo of the bill first.', 'पहले बिल की फ़ोटो लें।'))
+    setSaving(true)
+    try {
+      await saveBill(user!.id, { partyId, billNo, vehicleNo, lines: out, docsReceived: docs, photo })
+    } catch (err) {
+      setSaving(false)
+      return setFormError(
+        t(
+          `The phone could not keep the photo, so nothing was saved. Try again. (${readableError(err, t)})`,
+          `फ़ोन फ़ोटो नहीं रख सका, इसलिए कुछ सेव नहीं हुआ। फिर कोशिश करें। (${readableError(err, t)})`,
+        ),
+      )
+    }
+    setSaving(false)
     const anySortable = out.some((l) => l.billingTypeCode !== 'CONSUMABLES')
     setNotice(
       anySortable
@@ -245,8 +280,13 @@ export function RmGatePage() {
                     <p className="text-base font-semibold text-slate-100">{partyNameOf(e.partyId)}</p>
                     <p className="text-slate-300">{lineText(e)}</p>
                     <p className="text-xs text-slate-400">
-                      {formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo}
+                      {formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo} · {t(`${e.docsReceived.length} documents`, `${e.docsReceived.length} कागज़`)}
                     </p>
+                    {!e.pending && (
+                      <p className="text-xs font-semibold text-slate-300">
+                        {e.verifiedAt ? t('Office: verified', 'ऑफ़िस: जाँचा गया') : t('Office: waiting for check', 'ऑफ़िस: जाँच बाकी')}
+                      </p>
+                    )}
                   </div>
                   {chip(entryStatus(e, data.lots))}
                 </Card>
@@ -260,7 +300,7 @@ export function RmGatePage() {
             className="space-y-4"
             onSubmit={(ev) => {
               ev.preventDefault()
-              save()
+              void save()
             }}
           >
             <h2 className="text-lg font-semibold text-slate-100">{t('New truck entry', 'नई गाड़ी एंट्री')}</h2>
@@ -338,6 +378,53 @@ export function RmGatePage() {
                 <input id="g-veh" className={inputClass} value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} />
               </Field>
             </div>
+
+            <section className="space-y-2">
+              <p className="text-sm font-semibold text-slate-200">{t('Photo of the bill', 'बिल की फ़ोटो')}</p>
+              {photoUrl ? (
+                <div className="flex items-center gap-3">
+                  <img src={photoUrl} alt={t('Bill photo', 'बिल की फ़ोटो')} className="h-24 w-20 rounded-lg border border-slate-600 object-cover" />
+                  <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-slate-600 px-4 text-sm font-semibold text-slate-200 hover:bg-slate-800">
+                    {t('Retake photo', 'फ़ोटो फिर लें')}
+                    <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void takePhoto(e.target.files?.[0])} />
+                  </label>
+                </div>
+              ) : (
+                <label className="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-sky-500/60 bg-sky-950/30 px-4 text-base font-semibold text-sky-200">
+                  {t('Take photo of the bill', 'बिल की फ़ोटो लें')}
+                  <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void takePhoto(e.target.files?.[0])} />
+                </label>
+              )}
+            </section>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-200">
+                {t(`Documents received with the bill (${docs.length} ticked)`, `बिल के साथ मिले कागज़ (${docs.length} टिक)`)}
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(masters.billDocuments ?? [])
+                  .filter((d) => d.active)
+                  .map((d) => {
+                    const on = docs.includes(d.code)
+                    return (
+                      <label
+                        key={d.code}
+                        className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${
+                          on ? 'border-emerald-500 bg-emerald-950/40 text-emerald-100' : 'border-slate-600 bg-slate-900 text-slate-200'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => setDocs((ds) => (on ? ds.filter((x) => x !== d.code) : [...ds, d.code]))}
+                          className="h-4 w-4 accent-emerald-500"
+                        />
+                        {language === 'hi' ? d.nameHi : d.name}
+                      </label>
+                    )
+                  })}
+              </div>
+            </fieldset>
 
             <p className="text-sm font-semibold text-slate-300">{t('Items on the bill', 'बिल में आइटम')}</p>
             {lines.map((l, i) => (
@@ -453,7 +540,7 @@ export function RmGatePage() {
             </Card>
 
             {formError && <ErrorBox>{formError}</ErrorBox>}
-            <BigButton type="submit" disabled={!partyId} sub={t('सेव करें', 'Save entry')}>
+            <BigButton type="submit" disabled={!partyId || saving} sub={t('सेव करें', 'Save entry')}>
               {t('Save entry', 'सेव करें')}
             </BigButton>
             <div className="text-center">

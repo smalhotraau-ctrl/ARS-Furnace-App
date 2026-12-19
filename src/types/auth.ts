@@ -4,7 +4,9 @@ import { withFallback } from '../lib/safeLookup'
 // have no access to Furnace data (Furnace database rules name their roles explicitly).
 export type FurnaceFloorRole = 'supervisor' | 'qa'
 export type RmFloorRole = 'rm_gate' | 'rm_iqc'
-export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole
+/** Raw Material office: checks gate entries against the paper bill (desktop). */
+export type RmOfficeRole = 'rm_office'
+export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole | RmOfficeRole
 
 export const ALL_USER_ROLES: UserRole[] = [
   'supervisor',
@@ -13,10 +15,16 @@ export const ALL_USER_ROLES: UserRole[] = [
   'admin_owner',
   'rm_gate',
   'rm_iqc',
+  'rm_office',
 ]
 
 export function isUserRole(value: string): value is UserRole {
   return (ALL_USER_ROLES as string[]).includes(value)
+}
+
+/** Any login that belongs only to the Raw Material app. */
+export function isRmOnlyRole(role: UserRole): boolean {
+  return role === 'rm_gate' || role === 'rm_iqc' || role === 'rm_office'
 }
 
 export function isRmFloorRole(role: UserRole): role is RmFloorRole {
@@ -38,4 +46,5 @@ export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFal
   admin_owner: { en: 'Owner', hi: 'मालिक' },
   rm_gate: { en: 'Gate Entry', hi: 'गेट एंट्री' },
   rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
+  rm_office: { en: 'Office', hi: 'ऑफ़िस' },
 }, { en: 'Other role', hi: 'अन्य भूमिका' })

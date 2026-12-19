@@ -21,13 +21,15 @@ interface Props {
   types: MaterialType[]
   userName: (id: string | null) => string
   lotsFinishedThatDay: number | null
+  /** Documents that came with the bill, as ticked at the gate (and corrected by the office). */
+  documents?: { name: string; received: boolean }[]
   onClose: () => void
 }
 
 // The printed IQC report, stapled to the purchase bill. Always printed light, like paper,
 // whatever the screen theme. Designed to feel like a finished job: lot number, a big
 // "aluminium recovered" ring, the sorter's name and the Plant Head's CHECKED stamp.
-export function IqcReport({ lot, entry, partyName, partyGstin, billingName, types, userName, lotsFinishedThatDay, onClose }: Props) {
+export function IqcReport({ lot, entry, partyName, partyGstin, billingName, types, userName, lotsFinishedThatDay, documents, onClose }: Props) {
   const { t } = useLanguage()
 
   useEffect(() => {
@@ -179,6 +181,25 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
               </tr>
             </tbody>
           </table>
+
+          {documents && documents.length > 0 && (
+            <div className="mt-4 text-xs">
+              <p className="mb-1 font-semibold text-[#334155]">
+                {t(
+                  `Documents received with the bill (${documents.filter((d) => d.received).length} of ${documents.length})`,
+                  `बिल के साथ मिले कागज़ (${documents.length} में से ${documents.filter((d) => d.received).length})`,
+                )}
+              </p>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 sm:grid-cols-3">
+                {documents.map((d) => (
+                  <p key={d.name} className={d.received ? 'text-[#065f46]' : 'text-[#9f1239]'}>
+                    <span className="inline-block w-4 font-bold">{d.received ? '✓' : '✗'}</span>
+                    {d.name}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
 
           <details className="mt-4 text-xs text-[#475569]" open>
             <summary className="cursor-pointer font-semibold text-[#334155]">

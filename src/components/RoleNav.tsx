@@ -102,6 +102,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
   // Raw Material roles use the Raw Material app's own menu (src/rm), never this one.
   rm_gate: [],
+  rm_office: [],
   rm_iqc: [],
 }
 

@@ -1,4 +1,4 @@
-import { isRmFloorRole, type AppUser, type UserRole } from '../../types/auth'
+import { isRmOnlyRole, type AppUser, type UserRole } from '../../types/auth'
 
 export type ActiveApp = 'furnace' | 'rm'
 
@@ -10,11 +10,11 @@ export type ActiveApp = 'furnace' | 'rm'
 const RM_OFFICE_ROLES: UserRole[] = ['plant_head', 'admin_owner']
 
 export function canOpenRmApp(user: AppUser): boolean {
-  return isRmFloorRole(user.role) || RM_OFFICE_ROLES.includes(user.role)
+  return isRmOnlyRole(user.role) || RM_OFFICE_ROLES.includes(user.role)
 }
 
 export function canOpenFurnaceApp(role: UserRole): boolean {
-  return !isRmFloorRole(role)
+  return !isRmOnlyRole(role)
 }
 
 /** True when this login can move between both apps, so the switch is shown. */

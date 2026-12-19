@@ -259,3 +259,27 @@ export async function addParty(name: string, gstin: string): Promise<AddPartyRes
   const r = (data ?? {}) as Record<string, unknown>
   return { id: String(r.id), name: String(r.name), existed: r.existed === true, active: r.active !== false }
 }
+
+// ---------------------------------------------------------------------------
+// Documents that come with a bill (migration 51)
+// ---------------------------------------------------------------------------
+
+export interface BillDocument {
+  code: string
+  name: string
+  nameHi: string
+  sortOrder: number
+  active: boolean
+}
+
+export async function fetchBillDocuments(): Promise<BillDocument[]> {
+  const { data, error } = await material().from('bill_documents').select('code, name, name_hi, sort_order, active').order('sort_order')
+  if (error) throw error
+  return (data ?? []).map((r) => ({
+    code: String(r.code),
+    name: String(r.name),
+    nameHi: String(r.name_hi),
+    sortOrder: Number(r.sort_order),
+    active: r.active !== false,
+  }))
+}

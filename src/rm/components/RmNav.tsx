@@ -9,7 +9,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'today' | 'gate' | 'iqc' | 'stock' | 'lists' | 'logins'
+export type RmScreen = 'today' | 'gate' | 'iqc' | 'check' | 'stock' | 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
@@ -31,6 +31,7 @@ const RM_NAV: RmNavItem[] = [
     roles: ['rm_gate', ...OFFICE],
   },
   { id: 'iqc', en: 'IQC', hi: 'आईक्यूसी', roles: ['rm_iqc', ...OFFICE] },
+  { id: 'check', en: 'Office check', hi: 'ऑफ़िस जाँच', roles: ['rm_office', ...OFFICE] },
   { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },
   { id: 'lists', en: 'Lists', hi: 'सूचियाँ', roles: OFFICE },
   { id: 'logins', en: 'Logins', hi: 'लॉगिन', roles: OFFICE },
