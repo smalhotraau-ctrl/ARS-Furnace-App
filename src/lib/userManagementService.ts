@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient'
-import { isRmFloorRole, isUserRole, type AppUser, type UserRole } from '../types/auth'
+import { isRmOnlyRole, isUserRole, type AppUser, type UserRole } from '../types/auth'
 import type {
   ManagedUser,
   UserChangeRequest,
@@ -42,7 +42,7 @@ function rowToChangeRequest(row: Record<string, unknown>): UserChangeRequest {
 export type LoginScope = 'furnace' | 'rm'
 
 export function roleBelongsTo(role: UserRole, scope: LoginScope): boolean {
-  return scope === 'rm' ? isRmFloorRole(role) : !isRmFloorRole(role)
+  return scope === 'rm' ? isRmOnlyRole(role) : !isRmOnlyRole(role)
 }
 
 export function usersInScope(users: ManagedUser[], scope: LoginScope): ManagedUser[] {

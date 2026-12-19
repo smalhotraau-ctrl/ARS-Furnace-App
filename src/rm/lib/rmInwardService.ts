@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabaseClient'
 import { createInFlightLock, insertIdempotent, insertManyIdempotent } from '../../lib/offlineQueueSync'
-import { fetchBillingTypes, fetchMaterialTypes, fetchParties, type MaterialType } from './rmMastersService'
+import { fetchBillDocuments, fetchBillingTypes, fetchMaterialTypes, fetchParties, type MaterialType } from './rmMastersService'
 import {
   enqueueRmAction,
   getCachedData,
@@ -13,6 +13,7 @@ import {
   setCachedMasters,
   type CachedMasters,
 } from './rmOfflineStore'
+import { savePendingPhoto, syncPendingPhotos } from './rmPhotoStore'
 
 // Gate Entry and IQC (migration 44). Reads and writes only material.* — never furnace.*.
 //
@@ -39,6 +40,12 @@ export interface InwardEntry {
   enteredBy: string
   enteredAt: string
   lines: InwardLine[]
+  /** Codes of the documents the gate ticked as received with the bill. */
+  docsReceived: string[]
+  /** Where the bill photo is stored (it may still be uploading from the gate phone). */
+  photoPath: string | null
+  verifiedBy: string | null
+  verifiedAt: string | null
   /** Saved on this phone, not yet uploaded. */
   pending?: boolean
 }
@@ -124,8 +131,13 @@ export async function loadMasters(): Promise<CachedMasters> {
     if (cached) return cached
   }
   try {
-    const [billingTypes, materialTypes, parties] = await Promise.all([fetchBillingTypes(), fetchMaterialTypes(), fetchParties()])
-    const m = { billingTypes, materialTypes, parties }
+    const [billingTypes, materialTypes, parties, billDocuments] = await Promise.all([
+      fetchBillingTypes(),
+      fetchMaterialTypes(),
+      fetchParties(),
+      fetchBillDocuments().catch(() => getCachedMasters()?.billDocuments ?? []),
+    ])
+    const m = { billingTypes, materialTypes, parties, billDocuments }
     setCachedMasters(m)
     return m
   } catch (err) {
@@ -174,6 +186,10 @@ function rowToEntry(r: Record<string, unknown>): InwardEntry {
     enteredBy: String(r.entered_by),
     enteredAt: String(r.entered_at),
     lines: lines.map(rowToLine).sort((a, b) => a.lineNo - b.lineNo),
+    docsReceived: Array.isArray(r.docs_received) ? (r.docs_received as unknown[]).map(String) : [],
+    photoPath: str(r.photo_path),
+    verifiedBy: str(r.verified_by),
+    verifiedAt: str(r.verified_at),
   }
 }
 
@@ -329,14 +345,23 @@ export interface NewBill {
   billNo: string
   vehicleNo: string
   lines: NewBillLine[]
+  docsReceived: string[]
+  /** The bill photo, already compressed. Saved on the phone and uploaded with the queue. */
+  photo: Blob
 }
 
 function kick() {
-  if (navigator.onLine) void syncRmQueue()
+  if (navigator.onLine) {
+    void syncRmQueue()
+    void syncPendingPhotos()
+  }
 }
 
-export function saveBill(userId: string, bill: NewBill): void {
+export async function saveBill(userId: string, bill: NewBill): Promise<void> {
   const key = crypto.randomUUID()
+  const photoPath = `entries/${key}.jpg`
+  // Photo first: if the phone cannot keep it, nothing is saved and the gate is told.
+  await savePendingPhoto(photoPath, bill.photo)
   enqueueRmAction({
     kind: 'inward_insert',
     localId: key,
@@ -347,6 +372,8 @@ export function saveBill(userId: string, bill: NewBill): void {
       bill_no: bill.billNo.trim(),
       vehicle_no: bill.vehicleNo.trim() || null,
       entered_by: userId,
+      docs_received: bill.docsReceived,
+      photo_path: photoPath,
     },
     lines: bill.lines.map((l, i) => ({
       idempotency_key: crypto.randomUUID(),
@@ -570,4 +597,55 @@ export function buildStockRows(types: MaterialType[], opening: OpeningLine[], re
       const s = sums.get(t.id) ?? { opening: 0, received: 0 }
       return { type: t, opening: s.opening, received: s.received, now: s.opening + s.received }
     })
+}
+
+// ---------------------------------------------------------------------------
+// Office check (migration 51)
+// ---------------------------------------------------------------------------
+
+export interface OfficeChanges {
+  party_id?: string
+  bill_no?: string
+  vehicle_no?: string
+  docs_received?: string[]
+  lines?: { id: string; kg?: number; rate_per_kg?: number | null; billing_type_code?: string; consumable_type_id?: string | null }[]
+}
+
+/** Applies any corrections (each logged with the reason) and marks the bill verified. */
+export async function officeCheckBill(entryId: string, changes: OfficeChanges, reason: string): Promise<void> {
+  const { error } = await material().rpc('office_check_bill', { p_entry_id: entryId, p_changes: changes, p_reason: reason })
+  if (error) throw error
+}
+
+export interface Correction {
+  id: string
+  entryId: string
+  lineId: string | null
+  field: string
+  oldValue: string | null
+  newValue: string | null
+  reason: string
+  correctedBy: string
+  correctedAt: string
+}
+
+export async function fetchCorrections(entryIds: string[]): Promise<Correction[]> {
+  if (entryIds.length === 0) return []
+  const { data, error } = await material()
+    .from('inward_corrections')
+    .select('*')
+    .in('inward_entry_id', entryIds)
+    .order('corrected_at')
+  if (error) throw error
+  return (data ?? []).map((r) => ({
+    id: String(r.id),
+    entryId: String(r.inward_entry_id),
+    lineId: str(r.inward_line_id),
+    field: String(r.field),
+    oldValue: str(r.old_value),
+    newValue: str(r.new_value),
+    reason: String(r.reason),
+    correctedBy: String(r.corrected_by),
+    correctedAt: String(r.corrected_at),
+  }))
 }

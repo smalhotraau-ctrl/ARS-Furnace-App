@@ -46,7 +46,7 @@ interface Printing {
 // IQC reports to check and print, and material types IQC added while sorting.
 export function RmTodayPage() {
   const { user } = useAuth()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -374,6 +374,10 @@ export function RmTodayPage() {
           types={data.masters.materialTypes}
           userName={name}
           lotsFinishedThatDay={printing.count}
+          documents={(data.masters.billDocuments ?? []).map((d) => ({
+            name: language === 'hi' ? d.nameHi : d.name,
+            received: printing.entry.docsReceived.includes(d.code),
+          }))}
           onClose={closePrint}
         />
       )}

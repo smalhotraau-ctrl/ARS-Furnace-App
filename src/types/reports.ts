@@ -36,6 +36,7 @@ const REPORT_TYPES_BY_ROLE: Record<UserRole, ReportRecordType[]> = {
   admin_owner: ['heats', 'batch_plans', 'dispatches', 'costing', 'spectro', 'pit_quality'],
   // Raw Material roles never see Furnace reports.
   rm_gate: [],
+  rm_office: [],
   rm_iqc: [],
 }
 

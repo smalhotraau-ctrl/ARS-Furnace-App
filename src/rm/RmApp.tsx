@@ -5,6 +5,7 @@ import type { ActiveApp } from './lib/rmAccess'
 import { RmGatePage } from './pages/RmGatePage'
 import { RmIqcPage } from './pages/RmIqcPage'
 import { RmListsPage } from './pages/RmListsPage'
+import { RmOfficePage } from './pages/RmOfficePage'
 import { RmLoginsPage } from './pages/RmLoginsPage'
 import { RmStockPage } from './pages/RmStockPage'
 import { RmTodayPage } from './pages/RmTodayPage'
@@ -22,6 +23,7 @@ export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (ap
       {screen === 'today' && <RmTodayPage />}
       {screen === 'gate' && <RmGatePage />}
       {screen === 'iqc' && <RmIqcPage />}
+      {screen === 'check' && <RmOfficePage />}
       {screen === 'stock' && <RmStockPage />}
       {screen === 'lists' && <RmListsPage />}
       {screen === 'logins' && <RmLoginsPage />}

@@ -13,11 +13,12 @@ import {
 import { materialGroupOf, partyLabel } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 import { Chip, SmallButton, dayIst, formatDate, formatKg, formatTime, todayIst } from './rmUi'
+import { photoViewUrl } from '../lib/rmPhotoStore'
 
 // The clickable boxes at the top of the Raw Material "Today" screen (Plant Head / Owner).
 // Every box opens its own list underneath; every row in a list opens the full bill.
 
-type Tile = 'trucks' | 'waiting' | 'weighing' | 'finished' | 'received' | 'suppliers' | 'cost'
+type Tile = 'trucks' | 'office' | 'waiting' | 'weighing' | 'finished' | 'received' | 'suppliers' | 'cost'
 
 interface Props {
   masters: CachedMasters
@@ -59,6 +60,8 @@ export interface LotCost {
 export function lotCost(lot: IqcLot, entry: InwardEntry | undefined, isAl: (typeId: string) => boolean): LotCost | null {
   if (!entry) return null
   const lines = entry.lines.filter((l) => lot.lineIds.includes(l.id))
+  // Only bills the office has verified, so the rupee figure rests on checked rates and kg.
+  if (!entry.verifiedAt) return null
   if (lines.length === 0 || lines.some((l) => l.ratePerKg == null)) return null
   const value = lines.reduce((a, l) => a + l.kg * (l.ratePerKg ?? 0), 0)
   const billed = lines.reduce((a, l) => a + l.kg, 0)
@@ -78,8 +81,66 @@ function rupees(n: number): string {
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 }
 
-export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint, showCost }: Props) {
+function BillPaperwork({ entry, docs }: { entry: InwardEntry; docs: { code: string; name: string }[] }) {
   const { t } = useLanguage()
+  const [url, setUrl] = useState<string | null | 'none'>(null)
+  const [busy, setBusy] = useState(false)
+  async function openPhoto() {
+    if (!entry.photoPath) return setUrl('none')
+    setBusy(true)
+    const u = await photoViewUrl(entry.photoPath)
+    setBusy(false)
+    if (!u) return setUrl('none')
+    setUrl(u)
+  }
+  const got = docs.filter((d) => entry.docsReceived.includes(d.code))
+  return (
+    <section className="space-y-2 rounded-xl border border-slate-700 bg-slate-800/40 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-slate-100">{t('Paperwork', 'कागज़ात')}</h3>
+        <div className="flex items-center gap-2">
+          {entry.verifiedAt ? (
+            <Chip tone="done">{t(`Office verified ${formatDate(entry.verifiedAt)}`, `ऑफ़िस ने ${formatDate(entry.verifiedAt)} को जाँचा`)}</Chip>
+          ) : (
+            <Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>
+          )}
+          {entry.photoPath && (
+            <SmallButton disabled={busy} onClick={() => void openPhoto()}>
+              {t('View bill photo', 'बिल की फ़ोटो देखें')}
+            </SmallButton>
+          )}
+        </div>
+      </div>
+      {url && url !== 'none' && (
+        <a href={url} target="_blank" rel="noreferrer" title={t('Open full size', 'पूरा आकार खोलें')}>
+          <img src={url} alt={t('Bill photo', 'बिल की फ़ोटो')} className="max-h-96 w-full rounded-lg border border-slate-600 bg-white object-contain" />
+        </a>
+      )}
+      {url === 'none' && (
+        <p className="text-xs text-slate-400">{t('The photo has not reached the office yet.', 'फ़ोटो अभी ऑफ़िस तक नहीं पहुँची।')}</p>
+      )}
+      <p className="text-sm text-slate-300">
+        {t(`Documents received: ${got.length} of ${docs.length}`, `मिले कागज़: ${docs.length} में से ${got.length}`)}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {docs.map((d) => {
+          const on = entry.docsReceived.includes(d.code)
+          return (
+            <span
+              key={d.code}
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-950 text-emerald-200' : 'bg-slate-700 text-slate-400 line-through'}`}
+            >
+              {d.name}
+            </span>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAndPrint, onPrint, showCost }: Props) {
+  const { t, language } = useLanguage()
   const [tile, setTile] = useState<Tile>('trucks')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
   const [openParty, setOpenParty] = useState<string | null>(null)
@@ -116,6 +177,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
   const waiting = entries
     .filter((e) => !e.pending && unsortedLines(e, lots).length > 0)
     .sort((a, b) => a.enteredAt.localeCompare(b.enteredAt))
+  const officeWaiting = entries.filter((e) => !e.pending && !e.verifiedAt).sort((a, b) => a.enteredAt.localeCompare(b.enteredAt))
   const weighing = lots.filter((l) => !isLotFinished(l))
   const weighingKg = weighing.reduce((a, l) => a + weighed(l), 0)
   const finishedToday = lots.filter((l) => l.finishedAt && dayIst(l.finishedAt) === today)
@@ -201,6 +263,15 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
       label: t('Lots being weighed', 'तौले जा रहे लॉट'),
       value: String(weighing.length),
       sub: t(`${formatKg(weighingKg)} weighed so far`, `अब तक ${formatKg(weighingKg)} तौला`),
+    },
+    {
+      id: 'office',
+      step: t('1 · Office', '1 · ऑफ़िस'),
+      label: t('Bills waiting for office check', 'ऑफ़िस जाँच बाकी बिल'),
+      value: String(officeWaiting.length),
+      sub: officeWaiting[0]
+        ? t(`Oldest from ${formatDate(officeWaiting[0].enteredAt)}`, `सबसे पुराना ${formatDate(officeWaiting[0].enteredAt)} का`)
+        : t('All checked', 'सब जाँचे गए'),
     },
     {
       id: 'finished',
@@ -410,6 +481,28 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           </ul>
         )}
 
+        {tile === 'office' && (
+          <ul className="space-y-2">
+            {officeWaiting.length === 0 && empty('Every bill has been checked by the office.', 'हर बिल ऑफ़िस ने जाँच लिया है।')}
+            {officeWaiting.map((e) => (
+              <Row key={e.id} onClick={() => setOpenEntryId(e.id)} right={<Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>}>
+                <p className="font-semibold text-slate-100">
+                  {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                </p>
+                <p className="text-slate-300">{lineText(e)}</p>
+                <p className="text-xs text-slate-400">
+                  {formatDate(e.enteredAt)} {formatTime(e.enteredAt)} · {t(`${e.docsReceived.length} documents ticked`, `${e.docsReceived.length} कागज़ टिक`)}
+                </p>
+              </Row>
+            ))}
+            {officeWaiting.length > 0 && (
+              <p className="text-xs text-slate-400">
+                {t('The Office login checks these on the Office check screen. They never hold up IQC or stock.', 'ऑफ़िस लॉगिन इन्हें "ऑफ़िस जाँच" स्क्रीन पर जाँचता है। इनसे आईक्यूसी या स्टॉक नहीं रुकता।')}
+              </p>
+            )}
+          </ul>
+        )}
+
         {tile === 'received' && (
           <div className="overflow-x-auto">
             {received.length === 0 ? (
@@ -511,8 +604,8 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           <div className="space-y-3">
             <p className="text-xs text-slate-400">
               {t(
-                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days that have a rate on every billed line. Only the Owner sees this.',
-                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनकी हर बिल लाइन पर रेट है। यह केवल मालिक देखते हैं।',
+                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days whose bill the office has verified and that have a rate on every billed line. Only the Owner sees this.',
+                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनका बिल ऑफ़िस ने जाँच लिया है और हर बिल लाइन पर रेट है। यह केवल मालिक देखते हैं।',
               )}
             </p>
             {costRows.length === 0 && empty('No finished lot with rates yet.', 'अभी रेट वाला कोई पूरा लॉट नहीं।')}
@@ -555,7 +648,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                             </button>
                             {r.unpriced > 0 && (
                               <span className="block text-xs text-slate-400">
-                                {t(`${count(r.unpriced, 'lot', 'lots')} left out: no rate on the bill`, `${r.unpriced} लॉट छोड़े: बिल पर रेट नहीं`)}
+                                {t(`${count(r.unpriced, 'lot', 'lots')} left out: bill not verified yet, or no rate on the bill`, `${r.unpriced} लॉट छोड़े: बिल अभी जाँचा नहीं गया, या रेट नहीं`)}
                               </span>
                             )}
                           </td>
@@ -583,7 +676,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                                               `Real cost ${perKg(c.real)} · bill rate ${perKg(c.billRate)} · aluminium ${pct(c.al, c.billed)}`,
                                               `असली लागत ${perKg(c.real)} · बिल रेट ${perKg(c.billRate)} · एल्युमिनियम ${pct(c.al, c.billed)}`,
                                             )
-                                          : t('Not counted: no rate on the bill, or no aluminium recovered', 'नहीं गिना: बिल पर रेट नहीं, या एल्युमिनियम नहीं निकला')}
+                                          : t('Not counted: bill not verified yet, no rate on the bill, or no aluminium recovered', 'नहीं गिना: बिल अभी जाँचा नहीं गया, रेट नहीं, या एल्युमिनियम नहीं निकला')}
                                       </p>
                                     </Row>
                                   )
@@ -615,6 +708,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           status={chip(entryStatus(openEntry, lots))}
           lotChip={lotChip}
           lotAction={lotAction}
+          docs={(masters.billDocuments ?? []).map((d) => ({ code: d.code, name: language === 'hi' ? d.nameHi : d.name }))}
           onClose={() => setOpenEntryId(null)}
         />
       )}
@@ -623,6 +717,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
 }
 
 function BillDetail({
+  docs,
   showCost,
   entry,
   lots,
@@ -648,6 +743,7 @@ function BillDetail({
   lotAction: (lot: IqcLot) => ReactNode
   showCost: boolean
   onClose: () => void
+  docs: { code: string; name: string }[]
 }) {
   const { t } = useLanguage()
   useEffect(() => {
@@ -712,6 +808,8 @@ function BillDetail({
             </tbody>
           </table>
         </div>
+
+        <BillPaperwork entry={entry} docs={docs} />
 
         <section className="space-y-3">
           <h3 className="text-base font-semibold text-slate-100">{t('IQC', 'आईक्यूसी')}</h3>

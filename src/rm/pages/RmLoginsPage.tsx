@@ -16,7 +16,7 @@ import {
 import type { UserRole } from '../../types/auth'
 import type { ManagedUser, UserChangeRequest } from '../../types/userManagement'
 
-const RM_ROLES: UserRole[] = ['rm_gate', 'rm_iqc']
+const RM_ROLES: UserRole[] = ['rm_gate', 'rm_iqc', 'rm_office']
 
 // Raw Material logins: same login system and approval flow as the Furnace app (Plant Head
 // proposes, Owner approves and gets a one-time PIN), but this screen shows and creates only the
@@ -64,8 +64,8 @@ export function RmLoginsPage() {
         <h1 className="text-2xl font-bold text-slate-100">{t('Raw Material logins', 'कच्चा माल लॉगिन')}</h1>
         <p className="text-sm text-slate-400">
           {t(
-            'Gate Entry and IQC Supervisor. Give each person their own login. These logins open only the Raw Material app.',
-            'गेट एंट्री और आईक्यूसी सुपरवाइज़र। हर व्यक्ति को अपना लॉगिन दें। ये लॉगिन केवल कच्चा माल ऐप खोलते हैं।',
+            'Gate Entry, IQC Supervisor and Office. Give each person their own login. These logins open only the Raw Material app.',
+            'गेट एंट्री, आईक्यूसी सुपरवाइज़र और ऑफ़िस। हर व्यक्ति को अपना लॉगिन दें। ये लॉगिन केवल कच्चा माल ऐप खोलते हैं।',
           )}
         </p>
       </header>

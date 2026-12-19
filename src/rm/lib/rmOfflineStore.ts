@@ -1,7 +1,7 @@
 // Raw Material offline storage: the upload queue for Gate Entry and IQC saves, and cached data
 // so the phone screens still open on a weak network. Same pattern as the Furnace queues
 // (src/lib/*OfflineStore.ts); listed in src/lib/pendingUploads.ts so Sign out uploads it first.
-import type { BillingType, MaterialType, Party } from './rmMastersService'
+import type { BillDocument, BillingType, MaterialType, Party } from './rmMastersService'
 import type { RmServerData } from './rmInwardService'
 
 const QUEUE_KEY = 'rm:queue'
@@ -48,6 +48,8 @@ export interface CachedMasters {
   billingTypes: BillingType[]
   materialTypes: MaterialType[]
   parties: Party[]
+  /** Older caches (before migration 51) have none. */
+  billDocuments?: BillDocument[]
 }
 
 function readJson<T>(key: string, fallback: T): T {
