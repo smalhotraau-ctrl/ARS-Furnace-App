@@ -99,7 +99,9 @@ function BillPaperwork({ entry, docs }: { entry: InwardEntry; docs: { code: stri
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-slate-100">{t('Paperwork', 'कागज़ात')}</h3>
         <div className="flex items-center gap-2">
-          {entry.verifiedAt ? (
+          {entry.verifiedAt && !entry.photoPath ? (
+            <Chip tone="info">{t('Before photos: not office-checked', 'फ़ोटो से पहले का: ऑफ़िस जाँच नहीं')}</Chip>
+          ) : entry.verifiedAt ? (
             <Chip tone="done">{t(`Office verified ${formatDate(entry.verifiedAt)}`, `ऑफ़िस ने ${formatDate(entry.verifiedAt)} को जाँचा`)}</Chip>
           ) : (
             <Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>

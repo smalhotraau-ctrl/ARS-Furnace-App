@@ -301,7 +301,13 @@ export function RmOfficePage() {
                   {t('Entered at the gate', 'गेट पर दर्ज')} · {formatDate(sel.enteredAt)} {formatTime(sel.enteredAt)}
                 </p>
                 {sel.verifiedAt ? (
-                  <Chip tone="done">{log.length ? t('Corrected and verified', 'सुधारा और जाँचा') : t('Verified', 'जाँचा गया')}</Chip>
+                  <Chip tone="done">
+                    {log.some((c) => c.field === 'note')
+                      ? t('Before photos: not office-checked', 'फ़ोटो से पहले का: ऑफ़िस जाँच नहीं')
+                      : log.length
+                        ? t('Corrected and verified', 'सुधारा और जाँचा')
+                        : t('Verified', 'जाँचा गया')}
+                  </Chip>
                 ) : (
                   <Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>
                 )}
@@ -466,12 +472,18 @@ export function RmOfficePage() {
 
               {log.length > 0 && (
                 <section className="space-y-1 border-l-2 border-slate-600 pl-3 text-xs text-slate-300">
-                  <p className="font-semibold text-slate-200">{t('Corrections', 'सुधार')}</p>
+                  <p className="font-semibold text-slate-200">{t('Record', 'रिकॉर्ड')}</p>
                   {log.map((c) => {
                     const ln = c.lineId ? sel.lines.find((x) => x.id === c.lineId) : null
                     const [en, hi] = FIELD_NAMES[c.field] ?? [c.field, c.field]
                     const fmt = (v: string | null) =>
                       c.field === 'docs_received' ? (v ? v.split(', ').map(docName).join(', ') : '—') : c.field === 'kg' && v ? formatKg(Number(v)) : v || '—'
+                    if (c.field === 'note')
+                      return (
+                        <p key={c.id}>
+                          {formatDate(c.correctedAt)} · {c.reason}
+                        </p>
+                      )
                     return (
                       <p key={c.id}>
                         {ln ? `${t('Line', 'लाइन')} ${ln.lineNo} · ` : ''}
