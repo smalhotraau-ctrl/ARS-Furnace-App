@@ -16,6 +16,7 @@ import {
   openLot,
   sortableTypes,
   takeDroppedLots,
+  takeRemovedNotices,
   unsortedLines,
   type InwardEntry,
   type InwardLine,
@@ -52,8 +53,14 @@ export function RmIqcPage() {
       const [m, d] = await Promise.all([loadMasters(), fetchRmData(30)])
       setMasters(m)
       setData(d)
+      const removed = takeRemovedNotices().length > 0
       setError(
-        takeDroppedLots().length > 0
+        removed
+          ? t(
+              'The Owner removed an IQC lot that still had unsent entries on this phone. Those entries were dropped.',
+              'मालिक ने एक आईक्यूसी लॉट हटा दिया जिसकी कुछ एंट्री इस फ़ोन पर अपलोड बाकी थीं। वे एंट्री हटा दी गईं।',
+            )
+          : takeDroppedLots().length > 0
           ? t(
               'Another IQC Supervisor had already started sorting a bill line you also opened. Their lot was kept; your weighments on it were not saved.',
               'एक बिल लाइन की छँटाई दूसरे सुपरवाइज़र ने पहले शुरू कर दी थी। उनका लॉट रखा गया; उस पर आपके वज़न सेव नहीं हुए।',
@@ -207,7 +214,9 @@ export function RmIqcPage() {
       return (
         <main className={floorWorkerPageClass(user.role)}>
           <div className="mx-auto max-w-md space-y-5">
-            <p className="text-sm text-slate-400">{t('Loading…', 'लोड हो रहा है…')}</p>
+            <p className="text-sm text-slate-400">
+              {t('This lot is not available. It may have been removed by the Owner.', 'यह लॉट उपलब्ध नहीं है। हो सकता है मालिक ने इसे हटा दिया हो।')}
+            </p>
             <SmallButton onClick={() => setView({ kind: 'home' })}>{t('Back', 'वापस')}</SmallButton>
           </div>
         </main>

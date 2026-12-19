@@ -194,7 +194,10 @@ function rowToEntry(r: Record<string, unknown>): InwardEntry {
 }
 
 function rowToLot(r: Record<string, unknown>): IqcLot {
-  const lotLines = (Array.isArray(r.iqc_lot_lines) ? r.iqc_lot_lines : []) as Record<string, unknown>[]
+  // Lines released by a removed lot belong to no lot any more (migration 53).
+  const lotLines = ((Array.isArray(r.iqc_lot_lines) ? r.iqc_lot_lines : []) as Record<string, unknown>[]).filter(
+    (x) => x.released !== true,
+  )
   const ws = (Array.isArray(r.iqc_weighments) ? r.iqc_weighments : []) as Record<string, unknown>[]
   return {
     key: String(r.idempotency_key),
@@ -227,12 +230,14 @@ async function fetchServerData(days: number): Promise<RmServerData> {
     material()
       .from('inward_entries')
       .select('*, inward_lines(*)')
+      .is('removed_at', null)
       .gte('entered_at', since)
       .order('entered_at', { ascending: false })
       .limit(500),
     material()
       .from('iqc_lots')
-      .select('*, iqc_lot_lines(inward_line_id), iqc_weighments(*), inward_entries(*, inward_lines(*))')
+      .select('*, iqc_lot_lines(inward_line_id, released), iqc_weighments(*), inward_entries(*, inward_lines(*))')
+      .is('removed_at', null)
       // Open lots and lots not yet checked are always shown, however old; the rest by date.
       .or(`finished_at.is.null,checked_at.is.null,opened_at.gte.${since}`)
       .order('opened_at', { ascending: false })
@@ -436,6 +441,23 @@ export function takeDroppedLots(): string[] {
   return droppedLots.splice(0, droppedLots.length)
 }
 
+/** Lots the Owner removed while this phone still had unsent saves for them (migration 53). */
+const removedNotices: string[] = []
+
+export function takeRemovedNotices(): string[] {
+  return removedNotices.splice(0, removedNotices.length)
+}
+
+async function lotRemoved(lotKey: string): Promise<boolean> {
+  const { data } = await material().from('iqc_lots').select('removed_at').eq('idempotency_key', lotKey).maybeSingle()
+  return !!data && data.removed_at != null
+}
+
+async function billRemoved(entryId: string): Promise<boolean> {
+  const { data } = await material().from('inward_entries').select('removed_at').eq('id', entryId).maybeSingle()
+  return !!data && data.removed_at != null
+}
+
 async function lotIdForKey(lotKey: string, cache: Map<string, string>): Promise<string | null> {
   if (cache.has(lotKey)) return cache.get(lotKey)!
   const { data } = await material().from('iqc_lots').select('id').eq('idempotency_key', lotKey).maybeSingle()
@@ -470,6 +492,7 @@ async function runRmQueueSync(): Promise<number> {
         .from('iqc_lot_lines')
         .select('inward_line_id, iqc_lots!inner(idempotency_key)')
         .in('inward_line_id', lineIds)
+        .eq('released', false)
       if (takenErr) continue
       const byOther = (taken ?? []).some((t) => {
         const lot = (Array.isArray(t.iqc_lots) ? t.iqc_lots[0] : t.iqc_lots) as { idempotency_key?: string } | null
@@ -481,6 +504,11 @@ async function runRmQueueSync(): Promise<number> {
         continue
       }
       const { row, error } = await insertIdempotent(material, 'iqc_lots', action.lot)
+      if (error && (await billRemoved(String(action.lot.inward_entry_id)))) {
+        removedNotices.push(action.lotKey)
+        removeLotActions(action.lotKey)
+        continue
+      }
       if (error || !row) continue
       lotIds.set(action.lotKey, String(row.id))
       const res = await insertManyIdempotent(
@@ -498,6 +526,11 @@ async function runRmQueueSync(): Promise<number> {
       const lotId = await lotIdForKey(action.lotKey, lotIds)
       if (!lotId) continue
       const { row, error } = await insertIdempotent(material, 'iqc_weighments', { ...action.payload, lot_id: lotId })
+      if (error && (await lotRemoved(action.lotKey))) {
+        removedNotices.push(action.lotKey)
+        removeLotActions(action.lotKey)
+        continue
+      }
       if (error || !row) continue
       removeRmQueueAction(action.queueId)
       continue
@@ -517,6 +550,11 @@ async function runRmQueueSync(): Promise<number> {
       ) || earlier.some((a) => a.kind === 'weighment_cancel')
       if (blocked) continue
       const { error } = await material().rpc('finish_iqc_lot', { p_lot_key: action.lotKey })
+      if (error && (await lotRemoved(action.lotKey))) {
+        removedNotices.push(action.lotKey)
+        removeRmQueueAction(action.queueId)
+        continue
+      }
       if (error) continue
       removeRmQueueAction(action.queueId)
     }
@@ -648,4 +686,68 @@ export async function fetchCorrections(entryIds: string[]): Promise<Correction[]
     correctedBy: String(r.corrected_by),
     correctedAt: String(r.corrected_at),
   }))
+}
+
+// ---------------------------------------------------------------------------
+// Owner removes a wrong bill or IQC lot (migration 53)
+// ---------------------------------------------------------------------------
+
+export async function removeBill(entryId: string, reason: string): Promise<void> {
+  const { error } = await material().rpc('remove_bill', { p_entry_id: entryId, p_reason: reason })
+  if (error) throw error
+}
+
+export async function removeIqcLot(lotId: string, reason: string): Promise<void> {
+  const { error } = await material().rpc('remove_iqc_lot', { p_lot_id: lotId, p_reason: reason })
+  if (error) throw error
+}
+
+export interface RemovedItem {
+  kind: 'bill' | 'lot'
+  id: string
+  label: string
+  partyId: string | null
+  removedAt: string
+  removedBy: string | null
+  reason: string
+}
+
+/** What the Owner removed in the last `days` days, newest first. */
+export async function fetchRemoved(days = 60): Promise<RemovedItem[]> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+  const [b, l] = await Promise.all([
+    material().from('inward_entries').select('id, bill_no, party_id, removed_at, removed_by, removed_reason').gte('removed_at', since),
+    material()
+      .from('iqc_lots')
+      .select('id, lot_no, removed_at, removed_by, removed_reason, inward_entries(bill_no, party_id, removed_at)')
+      .gte('removed_at', since),
+  ])
+  if (b.error) throw b.error
+  if (l.error) throw l.error
+  const items: RemovedItem[] = []
+  for (const r of b.data ?? [])
+    items.push({
+      kind: 'bill',
+      id: String(r.id),
+      label: String(r.bill_no),
+      partyId: str(r.party_id),
+      removedAt: String(r.removed_at),
+      removedBy: str(r.removed_by),
+      reason: String(r.removed_reason ?? ''),
+    })
+  for (const r of (l.data ?? []) as Record<string, unknown>[]) {
+    const e = (Array.isArray(r.inward_entries) ? r.inward_entries[0] : r.inward_entries) as Record<string, unknown> | null
+    // Lots removed together with their bill are already covered by the bill's line.
+    if (e && e.removed_at != null) continue
+    items.push({
+      kind: 'lot',
+      id: String(r.id),
+      label: `${r.lot_no ?? ''}${e ? ` · ${String(e.bill_no)}` : ''}`,
+      partyId: e ? str(e.party_id) : null,
+      removedAt: String(r.removed_at),
+      removedBy: str(r.removed_by),
+      reason: String(r.removed_reason ?? ''),
+    })
+  }
+  return items.sort((a, c) => c.removedAt.localeCompare(a.removedAt))
 }

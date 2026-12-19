@@ -5,9 +5,13 @@ import { readableError } from '../../lib/errorMessage'
 import { fetchAllUsers } from '../../lib/userManagementService'
 import { IqcReport } from '../components/IqcReport'
 import { RmDashboard } from '../components/RmDashboard'
-import { Card, Chip, ErrorBox, Notice, SmallButton, formatKg, formatTime, inputClass } from '../components/rmUi'
+import { Card, Chip, ErrorBox, Notice, SmallButton, formatDate, formatKg, formatTime, inputClass } from '../components/rmUi'
 import {
   checkIqcLot,
+  fetchRemoved,
+  removeBill,
+  type RemovedItem,
+  removeIqcLot,
   countLotsFinishedSameDay,
   fetchRmData,
   liveWeighments,
@@ -53,6 +57,7 @@ export function RmTodayPage() {
   const [busy, setBusy] = useState(false)
   const [printing, setPrinting] = useState<Printing | null>(null)
   const [clubInto, setClubInto] = useState<Record<string, string>>({})
+  const [removed, setRemoved] = useState<RemovedItem[]>([])
 
   const load = useCallback(async () => {
     try {
@@ -70,10 +75,11 @@ export function RmTodayPage() {
         usernames: new Map(users.map((u) => [u.id, u.username])),
       })
       setError(null)
+      if (user?.role === 'admin_owner') setRemoved(await fetchRemoved(60).catch(() => []))
     } catch (err) {
       setError(readableError(err, t))
     }
-  }, [t])
+  }, [t, user?.role])
 
   useEffect(() => {
     void load()
@@ -186,6 +192,18 @@ export function RmTodayPage() {
             onCheckAndPrint={(lot) => void checkAndPrint(lot)}
             onPrint={(lot) => void openPrint(lot)}
             showCost={user.role === 'admin_owner'}
+            canRemove={user.role === 'admin_owner'}
+            onRemoveBill={async (entry, reason) => {
+              await removeBill(entry.id, reason)
+              setNotice(t(`Bill ${entry.billNo} removed.`, `बिल ${entry.billNo} हटाया गया।`))
+              await load()
+            }}
+            onRemoveLot={async (lot, reason) => {
+              if (!lot.id) throw new Error(t('This lot has not reached the server yet.', 'यह लॉट अभी सर्वर तक नहीं पहुँचा।'))
+              await removeIqcLot(lot.id, reason)
+              setNotice(t(`IQC lot ${lot.lotNo ?? ''} removed. Its bill lines are back in "Waiting for IQC".`, `आईक्यूसी लॉट ${lot.lotNo ?? ''} हटाया गया। इसकी बिल लाइनें फिर "आईक्यूसी बाकी" में हैं।`))
+              await load()
+            }}
           />
 
           <section className="space-y-3">
@@ -362,6 +380,22 @@ export function RmTodayPage() {
             </section>
           )}
         </>
+      )}
+
+      {data && removed.length > 0 && (
+        <details className="rounded-2xl border border-slate-700 bg-slate-900/40 p-4">
+          <summary className="cursor-pointer text-base font-semibold text-slate-200">
+            {t(`Removed by Owner, last 60 days (${removed.length})`, `मालिक द्वारा हटाए गए, पिछले 60 दिन (${removed.length})`)}
+          </summary>
+          <ul className="mt-3 space-y-1 text-sm">
+            {removed.map((r) => (
+              <li key={`${r.kind}-${r.id}`} className="text-slate-300">
+                {r.kind === 'bill' ? t('Bill', 'बिल') : t('IQC lot', 'आईक्यूसी लॉट')} {r.label}
+                {r.partyId ? ` · ${partyName(r.partyId)}` : ''} · {formatDate(r.removedAt)} {formatTime(r.removedAt)} · {name(r.removedBy)} · “{r.reason}”
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {printing && data && (

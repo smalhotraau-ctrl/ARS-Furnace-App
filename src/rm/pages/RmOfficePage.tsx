@@ -8,6 +8,7 @@ import {
   fetchRmData,
   loadMasters,
   officeCheckBill,
+  removeBill,
   type Correction,
   type InwardEntry,
   type OfficeChanges,
@@ -16,6 +17,7 @@ import {
 import { partyLabel } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 import { photoViewUrl } from '../lib/rmPhotoStore'
+import { RemoveControl } from '../components/RmDashboard'
 
 interface LineDraft {
   id: string
@@ -464,6 +466,23 @@ export function RmOfficePage() {
                   </SmallButton>
                 )}
               </div>
+              {isOwner && (
+                <div className="border-t border-slate-700 pt-3">
+                  <RemoveControl
+                    label={t('Remove this bill (Owner)', 'यह बिल हटाएँ (मालिक)')}
+                    warning={t(
+                      'The whole bill disappears from every list and from stock, with all its IQC lots. Kept on record with your reason.',
+                      'पूरा बिल, उसके सभी आईक्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा।',
+                    )}
+                    onRemove={async (r) => {
+                      await removeBill(sel.id, r)
+                      setNotice(t(`Bill ${sel.billNo} removed.`, `बिल ${sel.billNo} हटाया गया।`))
+                      setSelId(null)
+                      await load()
+                    }}
+                  />
+                </div>
+              )}
               {sel.verifiedAt && !isOwner && (
                 <p className="text-xs text-slate-400">
                   {t('Verified and locked. Only the Owner can still correct it.', 'जाँचा और लॉक। अब केवल मालिक सुधार सकते हैं।')}
