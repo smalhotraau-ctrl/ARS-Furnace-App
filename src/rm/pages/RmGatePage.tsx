@@ -5,7 +5,8 @@ import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { floorWorkerPageClass } from '../../lib/pageLayout'
 import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
-import { entryStatus, fetchRmData, loadMasters, saveBill, type EntryStatus, type InwardEntry, type RmServerData } from '../lib/rmInwardService'
+import { entryStatus, fetchRmData, gateCorrectBill, loadMasters, saveBill, type EntryStatus, type InwardEntry, type RmServerData } from '../lib/rmInwardService'
+import { GateCorrectForm } from '../components/GateCorrectForm'
 import { GSTIN_PATTERN, addBilledItem, addParty, cleanGstin, partyLabel, type NewBilledKind } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 
@@ -51,6 +52,8 @@ export function RmGatePage() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [docs, setDocs] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+  // Bill the Gate is correcting (his own, not yet office-checked).
+  const [correctingId, setCorrectingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -275,7 +278,8 @@ export function RmGatePage() {
                 <p className="text-sm text-slate-400">{t('No trucks entered today yet.', 'आज अभी कोई गाड़ी दर्ज नहीं हुई।')}</p>
               )}
               {todays.map((e) => (
-                <Card key={e.id} className="flex items-center justify-between gap-3">
+                <div key={e.id} className="space-y-2">
+                <Card className="flex items-center justify-between gap-3">
                   <div className="min-w-0 text-sm">
                     <p className="text-base font-semibold text-slate-100">{partyNameOf(e.partyId)}</p>
                     <p className="text-slate-300">{lineText(e)}</p>
@@ -288,8 +292,31 @@ export function RmGatePage() {
                       </p>
                     )}
                   </div>
-                  {chip(entryStatus(e, data.lots))}
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    {chip(entryStatus(e, data.lots))}
+                    {!e.pending && !e.verifiedAt && e.enteredBy === user.id && correctingId !== e.id && (
+                      <SmallButton onClick={() => setCorrectingId(e.id)}>{t('Correct', 'सुधारें')}</SmallButton>
+                    )}
+                  </div>
                 </Card>
+                {correctingId === e.id && (
+                  <GateCorrectForm
+                    entry={e}
+                    parties={[
+                      ...parties,
+                      ...(masters?.parties.filter((p) => p.id === e.partyId && !p.active) ?? []),
+                    ]}
+                    lineName={(l) => (l.billingTypeCode === 'CONSUMABLES' ? typeName(l.consumableTypeId) : billedName(l.billingTypeCode))}
+                    onCancel={() => setCorrectingId(null)}
+                    onSave={async (changes, reason) => {
+                      await gateCorrectBill(e.id, changes, reason)
+                      setCorrectingId(null)
+                      setNotice(t('Corrected. The Office will see what you changed.', 'सुधार हो गया। ऑफ़िस देखेगा कि क्या बदला।'))
+                      await load()
+                    }}
+                  />
+                )}
+                </div>
               ))}
             </section>
           </>

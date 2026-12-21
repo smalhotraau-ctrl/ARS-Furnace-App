@@ -507,6 +507,9 @@ export function RmOfficePage() {
                       <p key={c.id}>
                         {ln ? `${t('Line', 'लाइन')} ${ln.lineNo} · ` : ''}
                         {t(en, hi)}: {fmt(c.oldValue)} → {fmt(c.newValue)} · {formatDate(c.correctedAt)} {formatTime(c.correctedAt)} · “{c.reason}”
+                        {c.correctedBy === sel.enteredBy && (
+                          <span className="ml-1 font-semibold text-sky-300">· {t('corrected by Gate', 'गेट ने सुधारा')}</span>
+                        )}
                       </p>
                     )
                   })}
