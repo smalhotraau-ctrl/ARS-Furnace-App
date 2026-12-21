@@ -631,8 +631,10 @@ export function HeatChargingPage() {
                     disabled={!canStartAndCharge || !activeSelected}
                     readOnly={!canStartAndCharge}
                     onStart={async (stage) => {
-                      // Never record a stage twice while it is already running.
-                      if (cycleEntries.some((e) => e.stage === stage && !e.finish_ts)) return
+                      // Never record a stage twice while it is already running: check the screen and
+                      // this phone's saved copy (the screen can briefly lag behind after a refresh).
+                      const isOpen = (e: CycleLogEntry) => e.stage === stage && !e.finish_ts
+                      if (cycleEntries.some(isOpen) || loadLocalCycleLog(selectedHeat.id).some(isOpen)) return
                       // Casting without a Final Spectro report: remind (never block).
                       if (stage === 'casting' && canStartAndCharge && !spectroReports.some((r) => r.report_type === 'final')) {
                         const choice = await new Promise<FinalReminderChoice>((resolve) => setFinalAsk(() => resolve))

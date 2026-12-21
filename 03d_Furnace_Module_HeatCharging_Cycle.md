@@ -191,3 +191,10 @@ raises no flag — this is about catching stages that ran long, not penalizing e
 ## Furnace operators per heat (owner decision, Dec 2026)
 
 The Supervisor records how many furnace operators / labour worked on the heat (usually 6-7) at the bottom of the heat screen. It prints on the heat sheet under Man Power / Crew. Whole number 1-50; a reminder shows once Cleaning is finished if it is still empty. Never blocks.
+
+### One running entry per stage (owner request, Dec 2026, migration 57)
+
+A stage can be running only once at a time on a heat: the database refuses a second unfinished entry
+for the same heat and stage (starting it again after it was finished is allowed), and the app checks
+both the screen and the phone's saved copy before starting. A refused duplicate is dropped by the app,
+not retried. Applies to stages started from 1 Dec 2026 (older test records are never edited).
