@@ -37,6 +37,7 @@ import {
   newCostingSheet,
   saveCostingSheet,
   saveMaterialStandards,
+  saveLossStandards,
   updateCostingStandards,
   type CostingSheetRecord,
   type CostingStandards,
@@ -244,6 +245,14 @@ export function CostingPage() {
           isOwner={isOwner}
           currentUserId={user.id}
           outputAlertPct={costingStandards?.output_variance_alert_pct ?? 2}
+          onSaveLossStandards={async (rows) => {
+            try {
+              await saveLossStandards(user, rows)
+              setMaterialStandards(await fetchMaterialStandards())
+            } catch (err) {
+              setError(readableError(err, t))
+            }
+          }}
           plantStandard={
             costingStandards
               ? { manpower: costingStandards.manpower_per_kg, transport: costingStandards.transport_per_kg }

@@ -185,3 +185,6 @@ above the plant standard (not against target); composition is not part of the re
 composition check); output says "loss % missing for …, fill Material Standards" when any charged
 material has no loss %, otherwise it is flagged beyond the ± limit; fuel (above target), consumables and
 electrical (above target) and loss (cost above selling price) are unchanged. Past reports stay as written.
+Loss % is compulsory (owner decision, Dec 2026): on the costing sheet, every charged material without a
+saved loss standard must have dross %, iron % and melt loss % each above 0 before the sheet can be
+completed (empty boxes show red). The values typed are saved as that material's standard for next time.

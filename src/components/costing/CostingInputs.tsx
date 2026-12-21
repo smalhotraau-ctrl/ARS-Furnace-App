@@ -12,6 +12,7 @@ export function CostingNumber({
   width = 'w-24',
   ariaLabel,
   satisfied = false,
+  missing = false,
 }: {
   value: number | null
   onChange: (value: number | null) => void
@@ -21,6 +22,8 @@ export function CostingNumber({
   ariaLabel: string
   // For "fill one of these" pairs (LSHS or PNG): no red border once the other one is filled.
   satisfied?: boolean
+  // Shown red even when it holds 0 (e.g. a compulsory loss % still at 0).
+  missing?: boolean
 }) {
   const [text, setText] = useState(value == null ? '' : String(value))
 
@@ -32,8 +35,9 @@ export function CostingNumber({
   }, [value])
 
   const empty = text.trim() === ''
-  const border =
-    tone === 'red'
+  const border = missing
+    ? 'border-red-500 bg-red-950/30'
+    : tone === 'red'
       ? empty && !satisfied
         ? 'border-red-500 bg-red-950/30'
         : 'border-slate-600 bg-slate-800'
