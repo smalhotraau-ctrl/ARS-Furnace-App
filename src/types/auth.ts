@@ -6,7 +6,9 @@ export type FurnaceFloorRole = 'supervisor' | 'qa'
 export type RmFloorRole = 'rm_gate' | 'rm_iqc'
 /** Raw Material office: checks gate entries against the paper bill (desktop). */
 export type RmOfficeRole = 'rm_office'
-export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole | RmOfficeRole
+/** Furnace finished goods: bundling and dispatch (with the big weighbridge). Phone. */
+export type FgDispatchRole = 'fg_dispatch'
+export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole | RmOfficeRole | FgDispatchRole
 
 export const ALL_USER_ROLES: UserRole[] = [
   'supervisor',
@@ -16,6 +18,7 @@ export const ALL_USER_ROLES: UserRole[] = [
   'rm_gate',
   'rm_iqc',
   'rm_office',
+  'fg_dispatch',
 ]
 
 export function isUserRole(value: string): value is UserRole {
@@ -49,4 +52,5 @@ export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFal
   rm_gate: { en: 'Gate Entry', hi: 'गेट एंट्री' },
   rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
   rm_office: { en: 'Office', hi: 'ऑफ़िस' },
+  fg_dispatch: { en: 'Dispatch', hi: 'डिस्पैच' },
 }, { en: 'Other role', hi: 'अन्य भूमिका' })

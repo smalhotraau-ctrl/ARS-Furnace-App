@@ -1,4 +1,5 @@
 import { readableError } from '../lib/errorMessage'
+import { weighbridgeVariance } from '../types/dispatch'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
@@ -35,6 +36,7 @@ import {
   fetchHeatOutputsSince,
   fetchOpenYieldFlags,
   fetchOutputEditsAwaitingAck,
+  fetchCastingSkippedOutputs,
 } from '../lib/outputService'
 import { isCompositionOutOfSpec } from '../lib/spectroCalc'
 import { fetchHeatsForSpectro, fetchSpectroReports } from '../lib/spectroService'
@@ -51,6 +53,9 @@ import type { MasterAdminChangeRequest } from '../types/masterAdmin'
 import type { HeatOutput, HeatOutputFlag } from '../types/output'
 import type { SpectroReport } from '../types/spectro'
 import type { UserChangeRequest } from '../types/userManagement'
+
+// Plant setting (migration 58): weighbridge vs small scale difference that raises an exception.
+const WEIGHBRIDGE_LIMIT_PCT = 0.5
 
 export function DashboardPage() {
   const { t } = useLanguage()
@@ -80,6 +85,7 @@ export function DashboardPage() {
   const [costingAckRequired, setCostingAckRequired] = useState(true)
   const [exceptionAcks, setExceptionAcks] = useState<Set<string>>(new Set())
   const [outputEdits, setOutputEdits] = useState<HeatOutput[]>([])
+  const [castingSkipped, setCastingSkipped] = useState<HeatOutput[]>([])
   const [weighmentHours, setWeighmentHours] = useState(() => cachedWeighmentHours())
 
   const refresh = useCallback(async () => {
@@ -133,6 +139,7 @@ export function DashboardPage() {
         nextAcks,
         nextOutputEdits,
         nextHours,
+        nextCastingSkipped,
       ] = await Promise.all([
         navigator.onLine ? fetchHeats() : Promise.resolve(loadLocalHeats()),
         fetchOpenYieldFlags(),
@@ -158,6 +165,7 @@ export function DashboardPage() {
         fetchExceptionAcks().catch(() => new Set<string>()),
         fetchOutputEditsAwaitingAck().catch(() => [] as HeatOutput[]),
         fetchWeighmentHours(),
+        fetchCastingSkippedOutputs().catch(() => [] as HeatOutput[]),
       ])
 
       setHeats(nextHeats)
@@ -167,6 +175,7 @@ export function DashboardPage() {
       setCostingAckRequired(nextCostingAck)
       setExceptionAcks(nextAcks)
       setOutputEdits(nextOutputEdits)
+      setCastingSkipped(nextCastingSkipped)
       setWeighmentHours(nextHours)
       setYieldFlags(nextFlags)
       setCycleTimeFlags(nextCycleTimeFlags)
@@ -218,6 +227,11 @@ export function DashboardPage() {
   const dispatchShortages = dispatches.filter(
     (d) => d.shortage_kg != null && d.shortage_kg > 0 && !exceptionAcks.has(ackKey('dispatch_shortage', d.id)),
   )
+  // Weighbridge net differs from the small-scale kg booked by more than the plant limit (0.5%).
+  const weighbridgeVariances = dispatches
+    .map((d) => ({ dispatch: d, v: weighbridgeVariance(d) }))
+    .filter(({ dispatch, v }) => v && Math.abs(v.pct) > WEIGHBRIDGE_LIMIT_PCT && !exceptionAcks.has(ackKey('weighbridge_variance', dispatch.id)))
+    .map(({ dispatch, v }) => ({ dispatch, net: v!.net, diffKg: v!.diffKg, pct: v!.pct }))
   const openSpectroExceptions = spectroExceptions.filter((s) => !exceptionAcks.has(ackKey('spectro_final', s.heat_id)))
   const openPlanVarianceFlags = planVarianceFlags.filter(
     (f) => !exceptionAcks.has(ackKey('plan_variance', `${f.heat_id}:${f.material_code}`)),
@@ -275,6 +289,8 @@ export function DashboardPage() {
           spectroExceptions={openSpectroExceptions}
           todaysOutputs={todaysOutputs}
           dispatchShortages={dispatchShortages}
+          weighbridgeVariances={weighbridgeVariances}
+          castingSkipped={castingSkipped.filter((o) => !exceptionAcks.has(ackKey('casting_skipped', o.id)))}
           batchPlansAwaitingReview={batchPlansAwaitingReview}
           cancelRequests={cancelRequests}
           heatNoCorrections={heatNoCorrections}

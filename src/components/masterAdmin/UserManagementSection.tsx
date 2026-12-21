@@ -26,7 +26,7 @@ interface UserManagementSectionProps {
   assignableRoles?: UserRole[]
 }
 
-const FURNACE_ASSIGNABLE_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner']
+const FURNACE_ASSIGNABLE_ROLES: UserRole[] = ['supervisor', 'qa', 'plant_head', 'admin_owner', 'fg_dispatch']
 
 export function UserManagementSection({
   users,

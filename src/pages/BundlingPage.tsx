@@ -31,7 +31,7 @@ export function BundlingPage() {
   const [savedVisible, setSavedVisible] = useState(false)
   const [pendingUploads, setPendingUploads] = useState(getDispatchPendingCount())
 
-  const canEnter = role === 'supervisor'
+  const canEnter = role === 'supervisor' || role === 'fg_dispatch'
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
 
   function showSaved() {

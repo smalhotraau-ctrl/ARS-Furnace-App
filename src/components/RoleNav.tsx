@@ -100,6 +100,11 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'master_admin', en: 'Master Admin', hi: 'मास्टर एडमिन', icon: NAV_ICONS.master_admin },
     { id: 'costing', en: 'Costing', hi: 'कॉस्टिंग', icon: NAV_ICONS.costing },
   ],
+  // Dispatch person: only bundling and dispatch (owner decision, Dec 2026).
+  fg_dispatch: [
+    { id: 'dispatch', en: 'Dispatch', hi: 'डिस्पैच', icon: NAV_ICONS.dispatch },
+    { id: 'bundling', en: 'Bundling', hi: 'बंडलिंग', icon: NAV_ICONS.bundling },
+  ],
   // Raw Material roles use the Raw Material app's own menu (src/rm), never this one.
   rm_gate: [],
   rm_office: [],

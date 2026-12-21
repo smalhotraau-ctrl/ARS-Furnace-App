@@ -38,6 +38,10 @@ interface PlantDashboardProps {
   spectroExceptions: SpectroException[]
   todaysOutputs: HeatOutput[]
   dispatchShortages: Dispatch[]
+  /** Weighbridge net vs small-scale kg beyond the plant limit (0.5%). */
+  weighbridgeVariances: Array<{ dispatch: Dispatch; net: number; diffKg: number; pct: number }>
+  /** Outputs entered without casting weights, with the Supervisor's reason (Owner reviews). */
+  castingSkipped: HeatOutput[]
   batchPlansAwaitingReview: BatchPlan[]
   cancelRequests: HeatCancelRequest[]
   heatNoCorrections: HeatNoCorrection[]
@@ -71,6 +75,8 @@ export function PlantDashboard({
   spectroExceptions,
   todaysOutputs,
   dispatchShortages,
+  weighbridgeVariances,
+  castingSkipped,
   batchPlansAwaitingReview,
   cancelRequests,
   heatNoCorrections,
@@ -176,7 +182,9 @@ export function PlantDashboard({
     cycleTimeFlags.length +
     spectroExceptions.length +
     planVarianceFlags.length +
-    dispatchShortages.length
+    dispatchShortages.length +
+    weighbridgeVariances.length +
+    (isOwner ? castingSkipped.length : 0)
 
   return (
     <div className="space-y-6">
@@ -337,6 +345,41 @@ export function PlantDashboard({
               <HeatStarted at={startedAt(f.heat_id)} />
               <span className="text-sm text-slate-300">
                 {t('Plan', 'योजना')} {f.planned_kg} kg · {t('Actual', 'वास्तविक')} {f.actual_kg.toFixed(0)} kg
+              </span>
+            </Row>
+          ))}
+        </Group>
+        {isOwner && (
+          <Group title={t('Weights not taken at casting', 'कास्टिंग पर वज़न नहीं लिया')} count={castingSkipped.length}>
+            {castingSkipped.map((o) => (
+              <Row
+                key={o.id}
+                onOpen={() => goTo('output', { heatId: o.heat_id })}
+                onAcknowledge={() => onAcknowledgeException('casting_skipped', o.id, o.heat_id)}
+              >
+                <span className="font-semibold text-slate-100">{heatNo(o.heat_id) || t('Heat', 'हीट')}</span>
+                <HeatStarted at={startedAt(o.heat_id)} />
+                <span className="text-sm text-slate-300">“{o.casting_skip_reason}”</span>
+              </Row>
+            ))}
+          </Group>
+        )}
+        <Group title={t('Weighbridge difference', 'धर्म-कांटा अंतर')} count={weighbridgeVariances.length}>
+          {weighbridgeVariances.map(({ dispatch: d, net, diffKg, pct }) => (
+            <Row
+              key={d.id}
+              onOpen={() => goTo('dispatch', { dispatchId: d.id })}
+              onAcknowledge={() => onAcknowledgeException('weighbridge_variance', d.id, null)}
+            >
+              <span className="font-semibold text-slate-100">
+                {d.party_name} · {t('Invoice', 'इनवॉइस')} {d.invoice_no}
+              </span>
+              <span className="text-sm text-slate-300">
+                {t('Weighbridge', 'धर्म-कांटा')} {Math.round(net).toLocaleString('en-IN')} kg ·{' '}
+                {t('small scale', 'छोटा कांटा')} {Math.round(d.kg_dispatched).toLocaleString('en-IN')} kg ·{' '}
+                {diffKg > 0 ? '+' : ''}
+                {Math.round(diffKg).toLocaleString('en-IN')} kg ({pct > 0 ? '+' : ''}
+                {pct.toFixed(2)}%)
               </span>
             </Row>
           ))}

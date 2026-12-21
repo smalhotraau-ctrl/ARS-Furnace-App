@@ -8,6 +8,8 @@ interface OutputEntryFormProps {
   chargedNetKg: number
   /** Correction mode (Plant Head at verification): start from the saved figures, ask for a reason. */
   initial?: { ingot_kg: number; dross_kg: number; rejection_kg: number; iron_kg: number; exceptional_label: string | null; exceptional_kg: number | null }
+  /** New entry: finished ingots and reject/SLO from the casting weights (small scale). */
+  prefill?: { ingot_kg: number; rejection_kg: number; batches: number }
   onCancel?: () => void
   onSubmit: (values: {
     ingot_kg: number
@@ -22,13 +24,14 @@ interface OutputEntryFormProps {
 // Supervisor's output entry — numeric only, burn loss always derived, never entered (03f §1).
 // Iron is a fourth core field, equally weighted with Ingot/Dross/Rejection — required, never
 // folded into Dross.
-export function OutputEntryForm({ chargedNetKg, initial, onCancel, onSubmit }: OutputEntryFormProps) {
+export function OutputEntryForm({ chargedNetKg, initial, prefill, onCancel, onSubmit }: OutputEntryFormProps) {
   const { t } = useLanguage()
   const correcting = Boolean(initial)
   const str = (v: number | null | undefined) => (v == null ? '' : String(v))
-  const [ingotKg, setIngotKg] = useState(str(initial?.ingot_kg))
+  const fromCasting = !initial && prefill && prefill.batches > 0 ? prefill : null
+  const [ingotKg, setIngotKg] = useState(str(initial?.ingot_kg ?? (fromCasting ? Math.round(fromCasting.ingot_kg * 100) / 100 : undefined)))
   const [drossKg, setDrossKg] = useState(str(initial?.dross_kg))
-  const [rejectionKg, setRejectionKg] = useState(str(initial?.rejection_kg))
+  const [rejectionKg, setRejectionKg] = useState(str(initial?.rejection_kg ?? (fromCasting ? Math.round(fromCasting.rejection_kg * 100) / 100 : undefined)))
   const [ironKg, setIronKg] = useState(str(initial?.iron_kg))
   const [exceptionalLabel, setExceptionalLabel] = useState(initial?.exceptional_label ?? '')
   const [exceptionalKg, setExceptionalKg] = useState(str(initial?.exceptional_kg))
@@ -50,7 +53,11 @@ export function OutputEntryForm({ chargedNetKg, initial, onCancel, onSubmit }: O
     return computeRecoveryBreakdown(chargedNetKg, parsed.ingot, parsed.dross, parsed.rejection, parsed.iron, parsed.exceptional)
   }, [parsed, chargedNetKg])
 
-  const canSubmit = Boolean(parsed) && chargedNetKg > 0 && !submitting && (!correcting || note.trim().length > 0)
+  // No casting weights recorded: the old way (whole weights at the end) is still allowed, but the
+  // Supervisor must say why; the Owner reviews it (owner decision, Dec 2026).
+  const needsSkipReason = !correcting && !fromCasting
+  const canSubmit =
+    Boolean(parsed) && chargedNetKg > 0 && !submitting && ((!correcting && !needsSkipReason) || note.trim().length > 0)
 
   async function handleSave() {
     if (!parsed) return
@@ -87,6 +94,52 @@ export function OutputEntryForm({ chargedNetKg, initial, onCancel, onSubmit }: O
           {t(
             'The Owner will see the original and corrected figures and acknowledge the change.',
             'मालिक मूल और सुधरे आंकड़े देखकर बदलाव स्वीकार करेंगे।',
+          )}
+        </p>
+      )}
+
+      {needsSkipReason && (
+        <div className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-950/30 p-4">
+          <p className="font-semibold text-amber-100">
+            {t(
+              'No casting weights were recorded for this heat. Why were the batches not weighed during casting?',
+              'इस हीट के कास्टिंग वज़न दर्ज नहीं हुए। कास्टिंग के समय बैच क्यों नहीं तौले गए?',
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              [t('Scale / machine breakdown', 'कांटा / मशीन खराब'), 'Scale / machine breakdown'],
+              [t('Forklift breakdown', 'फोर्कलिफ्ट खराब'), 'Forklift breakdown'],
+              [t('No staff at the scale', 'कांटे पर कोई नहीं था'), 'No staff at the scale'],
+            ].map(([label, value]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setNote(value)}
+                className={`min-h-10 rounded-full px-3 text-sm font-semibold ${
+                  note === value ? 'bg-amber-400 text-on-accent' : 'border border-amber-500/50 text-amber-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            aria-label={t('Reason casting weights were not recorded', 'कास्टिंग वज़न दर्ज न होने का कारण')}
+            placeholder={t('Reason (required). The Owner will review it.', 'कारण (ज़रूरी)। मालिक इसे देखेंगे।')}
+            className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base"
+          />
+        </div>
+      )}
+
+      {fromCasting && (
+        <p className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-100">
+          {t(
+            `Ingots and reject are filled from the casting weights (${fromCasting.batches} batches on the small scale). Check them, then add dross and iron.`,
+            `इंगट और रिजेक्ट कास्टिंग वज़न (${fromCasting.batches} बैच, छोटा कांटा) से भरे हैं। जाँचें, फिर ड्रॉस और आयरन डालें।`,
           )}
         </p>
       )}

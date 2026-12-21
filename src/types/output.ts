@@ -30,6 +30,8 @@ export interface HeatOutput {
   verified_at: string | null
   recorded_by: string
   recorded_at: string
+  /** Set when no casting weights were recorded: the Supervisor's reason, for the Owner (migration 58). */
+  casting_skip_reason?: string | null
   // Plant Head correction at verification (migration 43); the Owner acknowledges it.
   edited_by?: string | null
   edited_at?: string | null

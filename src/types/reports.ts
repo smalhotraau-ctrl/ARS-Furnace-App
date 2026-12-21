@@ -38,6 +38,7 @@ const REPORT_TYPES_BY_ROLE: Record<UserRole, ReportRecordType[]> = {
   rm_gate: [],
   rm_office: [],
   rm_iqc: [],
+  fg_dispatch: [],
 }
 
 export function reportTypesForRole(role: UserRole): ReportRecordType[] {
