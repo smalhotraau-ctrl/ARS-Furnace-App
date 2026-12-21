@@ -35,6 +35,8 @@ interface BatchCostingSheetProps {
   currentUserId: string
   /** Output % limit from Costing Standards: beyond it, the Plant Head must file an action. */
   outputAlertPct: number
+  /** Plant standard manpower / transport ₹/kg: the report flags a heat only above these. */
+  plantStandard: { manpower: number; transport: number } | null
   ackRequired: boolean
   gradePremium: number | null
   // Premium and acknowledgement actions; each returns the sheet as now saved.
@@ -128,6 +130,7 @@ export function BatchCostingSheet({
   isOwner,
   currentUserId,
   outputAlertPct,
+  plantStandard,
   ackRequired,
   gradePremium,
   onRequestPremium,
@@ -221,7 +224,19 @@ export function BatchCostingSheet({
   }
   const selling = sellingPrice(sheet)
   const r = result
-  const issues = costingIssues(sheet, r, outputAlertPct)
+  // A charged material with no loss % on this sheet and none in Material Standards.
+  const lossStandardMissing = [
+    ...new Set(
+      lines
+        .filter(
+          (l) =>
+            Number(l.dross_pct) + Number(l.iron_pct) + Number(l.melt_loss_pct) === 0 &&
+            !standards.find((s) => s.material_code === l.material_code)?.has_loss_standard,
+        )
+        .map((l) => l.material_name),
+    ),
+  ]
+  const issues = costingIssues(sheet, r, outputAlertPct, { plantStandard, lossStandardMissing })
   const reportMissing = issues.length > 0 && !sheet.atr_text?.trim()
   const blockers = [...r.missing, ...(reportMissing ? [t('Action Taken Report', 'कार्रवाई रिपोर्ट')] : [])]
   function setReport(text: string) {

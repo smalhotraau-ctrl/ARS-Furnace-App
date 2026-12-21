@@ -244,6 +244,11 @@ export function CostingPage() {
           isOwner={isOwner}
           currentUserId={user.id}
           outputAlertPct={costingStandards?.output_variance_alert_pct ?? 2}
+          plantStandard={
+            costingStandards
+              ? { manpower: costingStandards.manpower_per_kg, transport: costingStandards.transport_per_kg }
+              : null
+          }
           ackRequired={ackRequired}
           gradePremium={gradePremiums.get(open.heat.grade_code) ?? null}
           onRequestPremium={(sheet, premium, note) => sheetAction(sheet.heat_id, () => requestPremium(user, sheet.id!, premium, note))}

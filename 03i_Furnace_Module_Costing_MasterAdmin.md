@@ -177,3 +177,11 @@ programming problem, not just an averaged flag).
       like rate master, and feed Batch Plan's estimate only — no effect on real heat_costing.
 - [ ] Cycle stage time standards are Plant-Head-maker/Owner-checker, one row per stage, feeding
       the cycle-log nudge and the over-time flag only — never blocks anything on the floor.
+
+### Action Taken Report rules (owner decision, Dec 2026)
+
+After reviewing the first 10 reports: manpower and transport are flagged only when a heat's figure is
+above the plant standard (not against target); composition is not part of the report (Spectro is the
+composition check); output says "loss % missing for …, fill Material Standards" when any charged
+material has no loss %, otherwise it is flagged beyond the ± limit; fuel (above target), consumables and
+electrical (above target) and loss (cost above selling price) are unchanged. Past reports stay as written.
