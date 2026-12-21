@@ -19,6 +19,10 @@ function rowToManagedUser(row: Record<string, unknown>): ManagedUser {
     role: role as UserRole,
     active: Boolean(row.active),
     created_at: String(row.created_at),
+    assigned_roles:
+      Array.isArray(row.assigned_roles) && row.assigned_roles.length > 0
+        ? (row.assigned_roles.map(String) as UserRole[])
+        : [role as UserRole],
   }
 }
 
@@ -45,8 +49,9 @@ export function roleBelongsTo(role: UserRole, scope: LoginScope): boolean {
   return scope === 'rm' ? isRmOnlyRole(role) : !isRmOnlyRole(role)
 }
 
+// A person with roles in both apps (e.g. Plant Head + Office) is listed in both.
 export function usersInScope(users: ManagedUser[], scope: LoginScope): ManagedUser[] {
-  return users.filter((u) => roleBelongsTo(u.role, scope))
+  return users.filter((u) => [u.role, ...u.assigned_roles].some((r) => roleBelongsTo(r, scope)))
 }
 
 export function requestsInScope(requests: UserChangeRequest[], scope: LoginScope): UserChangeRequest[] {
@@ -63,7 +68,10 @@ export function normalizeUsername(raw: string): string {
 }
 
 export async function fetchAllUsers(): Promise<ManagedUser[]> {
-  const { data, error } = await common().from('users').select('id, username, role, active, created_at').order('username')
+  const { data, error } = await common()
+    .from('users')
+    .select('id, username, role, active, created_at, assigned_roles')
+    .order('username')
   if (error) throw error
   return (data ?? []).map((row) => rowToManagedUser(row as Record<string, unknown>))
 }
@@ -187,6 +195,12 @@ async function markRequest(
 // Owner only. PINs are never stored readably (only as the login password's one-way hash), so a
 // forgotten PIN cannot be looked up — it is reset. The Edge Function sets a new random 6-digit
 // PIN, logs the reset, and returns the PIN once for the Owner to hand over.
+/** Owner only (checked by the database): set the roles a person may work as. */
+export async function setUserRoles(target: ManagedUser, roles: UserRole[]): Promise<void> {
+  const { error } = await common().rpc('set_user_roles', { target: target.id, roles })
+  if (error) throw error
+}
+
 export async function resetUserPin(target: ManagedUser): Promise<{ username: string; pin: string }> {
   const { data, error } = await supabase.functions.invoke('reset-furnace-user-pin', { body: { userId: target.id } })
   const body = (data ?? {}) as { pin?: string; username?: string; error?: string }

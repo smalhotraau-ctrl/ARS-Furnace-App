@@ -37,6 +37,8 @@ export interface AppUser {
   role: UserRole
   // Only the owner's own login: may switch role for testing (database-enforced, migration 36).
   canSwitchRole?: boolean
+  /** Roles the Owner assigned to this person (migration 52). 2+ roles = "Working as" switch. */
+  assignedRoles?: UserRole[]
 }
 
 export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFallback({

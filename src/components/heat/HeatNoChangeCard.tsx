@@ -1,0 +1,149 @@
+import { useState } from 'react'
+import type { Heat, HeatNoCorrection } from '../../types/heat'
+import { useLanguage } from '../../context/LanguageContext'
+import { BilingualText } from '../ui/BilingualText'
+
+interface HeatNoChangeCardProps {
+  heat: Heat
+  /** Supervisor (heat not closed), Plant Head and Owner can change the number directly. */
+  canChange: boolean
+  /** Plant Head / Owner check changes made by someone else. */
+  canAcknowledge: boolean
+  currentUserId: string
+  /** Changes on this heat that are still waiting for a check (status 'applied'). */
+  unchecked: HeatNoCorrection[]
+  onChange: (newHeatNo: string, reason: string) => Promise<{ error?: { en: string; hi: string } }>
+  onAcknowledge: (correctionId: string) => Promise<void>
+}
+
+export function HeatNoChangeCard({
+  heat,
+  canChange,
+  canAcknowledge,
+  currentUserId,
+  unchecked,
+  onChange,
+  onAcknowledge,
+}: HeatNoChangeCardProps) {
+  const { t } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState('')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<{ en: string; hi: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (!canChange && unchecked.length === 0) return null
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await onChange(value, reason)
+      if (result.error) setError(result.error)
+      else {
+        setOpen(false)
+        setValue('')
+        setReason('')
+      }
+    } catch (err) {
+      setError({ en: err instanceof Error ? err.message : 'Could not change the heat number.', hi: 'हीट नंबर नहीं बदला जा सका।' })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="space-y-3">
+      {unchecked.map((c) => {
+        const mine = c.requested_by === currentUserId
+        return (
+          <div key={c.id} className="rounded-2xl border border-amber-500/50 bg-amber-950/30 p-4">
+            <p className="font-semibold text-amber-100">
+              {t('Heat no. changed', 'हीट नं. बदला गया')}: {c.original_heat_no} → {c.requested_heat_no}
+            </p>
+            <p className="text-sm text-slate-300">{c.reason}</p>
+            {canAcknowledge && !mine ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true)
+                  await onAcknowledge(c.id)
+                  setBusy(false)
+                }}
+                className="mt-2 min-h-11 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
+              >
+                {t('Acknowledge change', 'बदलाव स्वीकार करें')}
+              </button>
+            ) : (
+              <p className="mt-1 text-xs text-slate-400">
+                {mine && canAcknowledge
+                  ? t('Waiting for the Owner or Plant Head to check (not you).', 'आपका बदलाव: मालिक या प्लांट हेड जांचेंगे।')
+                  : t('Waiting for Plant Head or Owner to check.', 'प्लांट हेड या मालिक की जांच बाकी।')}
+              </p>
+            )}
+          </div>
+        )
+      })}
+
+      {canChange &&
+        (!open ? (
+          <button
+            type="button"
+            onClick={() => {
+              setValue(heat.heat_no.trim())
+              setOpen(true)
+            }}
+            className="min-h-11 text-sm font-semibold text-sky-300 underline underline-offset-4"
+          >
+            ✏️ {t('Change heat number', 'हीट नंबर बदलें')}
+          </button>
+        ) : (
+          <div className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/60 p-4">
+            <BilingualText as="h3" en="Change heat number" hi="हीट नंबर बदलें" className="font-bold" />
+            <input
+              value={value}
+              disabled={busy}
+              onChange={(e) => setValue(e.target.value.toUpperCase())}
+              autoCapitalize="characters"
+              aria-label={t('New heat number', 'नया हीट नंबर')}
+              className="min-h-14 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
+            />
+            <input
+              value={reason}
+              disabled={busy}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={t('Why? (optional) e.g. matches heat sheet', 'क्यों? (वैकल्पिक) जैसे हीट शीट से मिलाया')}
+              className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-base"
+            />
+            <p className="text-xs text-slate-400">
+              {t('Plant Head or Owner will see and check this change.', 'प्लांट हेड या मालिक यह बदलाव देखेंगे।')}
+            </p>
+            {error && (
+              <p className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-red-200">{t(error.en, error.hi)}</p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false)
+                  setError(null)
+                }}
+                className="min-h-12 rounded-xl border border-slate-600 text-sm font-semibold text-slate-200"
+              >
+                {t('Cancel', 'रद्द करें')}
+              </button>
+              <button
+                type="button"
+                disabled={busy || !value.trim()}
+                onClick={() => void save()}
+                className="min-h-12 rounded-xl bg-emerald-500 text-base font-semibold text-on-accent disabled:opacity-50"
+              >
+                {busy ? t('Saving…', 'सेव हो रहा है…') : t('Save number', 'नंबर सेव करें')}
+              </button>
+            </div>
+          </div>
+        ))}
+    </section>
+  )
+}

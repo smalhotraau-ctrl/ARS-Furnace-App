@@ -163,6 +163,11 @@ raises no flag — this is about catching stages that ran long, not penalizing e
 ## Acceptance criteria
 
 - [ ] Heat numbers are system-generated in the `AH26-10` format, never manually typed.
+  - **Changed Dec 2026 (owner decision, migration 51):** the app suggests the next number in this
+    format and the Supervisor confirms or changes it when starting the heat (to match the paper heat
+    sheet). Supervisor (heat not closed), Plant Head and Owner can also change it later on the heat.
+    Every change is logged and checked (acknowledged) by the Plant Head or Owner, never by the person
+    who made it. Numbers must be unique; a change needs a connection so duplicates are caught.
 - [ ] Starting a heat requires connectivity except via the explicit Emergency Start path,
       which uses a placeholder code auto-upgraded on sync.
 - [ ] Database-level constraint prevents a second active heat on the same furnace.
