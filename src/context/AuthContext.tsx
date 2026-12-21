@@ -49,6 +49,9 @@ async function loadUserProfile(userId: string): Promise<AppUser | null> {
     username: data.username,
     role: data.role,
     canSwitchRole: data.can_switch_role === true,
+    assignedRoles: Array.isArray(data.assigned_roles)
+      ? (data.assigned_roles as string[]).filter(isUserRole)
+      : [data.role],
   }
 }
 
@@ -62,7 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function init() {
       if (DEV_USER_ID && DEV_ROLE && isUserRole(DEV_ROLE)) {
         if (mounted) {
-          setUser({ id: DEV_USER_ID, username: 'dev-user', role: DEV_ROLE })
+          // Local testing only: VITE_DEV_ROLES="plant_head,rm_office" gives the dev user several roles.
+          const devRoles = String(import.meta.env.VITE_DEV_ROLES ?? '').split(',').filter(isUserRole)
+          setUser({ id: DEV_USER_ID, username: 'dev-user', role: DEV_ROLE, assignedRoles: devRoles.length ? devRoles : [DEV_ROLE] })
           setLoading(false)
         }
         return

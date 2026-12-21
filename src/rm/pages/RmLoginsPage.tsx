@@ -11,6 +11,7 @@ import {
   proposeUserRevoke,
   requestsInScope,
   resetUserPin,
+  setUserRoles,
   usersInScope,
 } from '../../lib/userManagementService'
 import type { UserRole } from '../../types/auth'
@@ -93,6 +94,11 @@ export function RmLoginsPage() {
           onProposeRevoke={(target: ManagedUser) =>
             guarded(async () => {
               await proposeUserRevoke(user, target)
+            })
+          }
+          onSetRoles={(target: ManagedUser, roles: UserRole[]) =>
+            guarded(async () => {
+              await setUserRoles(target, roles)
             })
           }
           onResetPin={(target: ManagedUser) =>

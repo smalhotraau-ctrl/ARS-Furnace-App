@@ -36,6 +36,7 @@ import {
   proposeUserRevoke,
   requestsInScope,
   resetUserPin,
+  setUserRoles,
   usersInScope,
 } from '../lib/userManagementService'
 import type {
@@ -410,6 +411,11 @@ export function MasterAdminPage() {
           onProposeRevoke={(target: ManagedUser) =>
             guarded(async () => {
               await proposeUserRevoke(user, target)
+            })
+          }
+          onSetRoles={(target: ManagedUser, roles: UserRole[]) =>
+            guarded(async () => {
+              await setUserRoles(target, roles)
             })
           }
           onResetPin={(target: ManagedUser) =>

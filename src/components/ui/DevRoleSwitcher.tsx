@@ -8,7 +8,9 @@ import { readableError } from '../../lib/errorMessage'
 
 const ALL_ROLES: UserRole[] = ALL_USER_ROLES
 
-// Test mode: lets the OWNER's own login act as any role, to try a heat end to end.
+// Two uses of the same switch:
+// - "Working as": a person the Owner gave 2+ roles (migration 52) switches between THOSE roles.
+// - Test mode: lets the OWNER's own login act as any role, to try a heat end to end.
 // Shown only when the login has can_switch_role (migration 36 sets it for the owner only); the
 // database function common.switch_my_role() refuses everyone else, so hiding it here is not the
 // protection — it is just tidy.
@@ -20,7 +22,10 @@ export function DevRoleSwitcher({ user }: { user: AppUser }) {
   const { t } = useLanguage()
   const [updating, setUpdating] = useState(false)
 
-  if (!user.canSwitchRole) return null
+  const testMode = user.canSwitchRole === true
+  const ownRoles = user.assignedRoles ?? [user.role]
+  if (!testMode && ownRoles.length < 2) return null
+  const roles = testMode ? ALL_ROLES : ALL_ROLES.filter((r) => ownRoles.includes(r))
 
   async function handleChange(nextRole: UserRole) {
     if (nextRole === user.role || updating) return
@@ -58,16 +63,24 @@ export function DevRoleSwitcher({ user }: { user: AppUser }) {
   }
 
   return (
-    <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-950/30 px-2 py-1">
-      <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">{t('Test mode', 'टेस्ट मोड')}</span>
+    <div
+      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 ${
+        testMode ? 'border-amber-500/50 bg-amber-950/30' : 'border-emerald-500/50 bg-emerald-950/30'
+      }`}
+    >
+      <span className={`text-[10px] font-bold uppercase tracking-wide ${testMode ? 'text-amber-300' : 'text-emerald-300'}`}>
+        {testMode ? t('Test mode', 'टेस्ट मोड') : t('Working as', 'भूमिका')}
+      </span>
       <select
         value={user.role}
         disabled={updating}
         onChange={(e) => void handleChange(e.target.value as UserRole)}
-        className="min-h-8 rounded-md border border-amber-500/40 bg-slate-900 px-2 text-xs font-semibold text-amber-100 disabled:opacity-50"
-        aria-label={t('Act as role (test mode)', 'भूमिका बदलें (टेस्ट मोड)')}
+        className={`min-h-8 rounded-md border bg-slate-900 px-2 text-xs font-semibold disabled:opacity-50 ${
+          testMode ? 'border-amber-500/40 text-amber-100' : 'border-emerald-500/40 text-emerald-100'
+        }`}
+        aria-label={testMode ? t('Act as role (test mode)', 'भूमिका बदलें (टेस्ट मोड)') : t('Working as role', 'किस भूमिका में काम')}
       >
-        {ALL_ROLES.map((role) => (
+        {roles.map((role) => (
           <option key={role} value={role}>
             {t(ROLE_LABELS[role].en, ROLE_LABELS[role].hi)}
           </option>
