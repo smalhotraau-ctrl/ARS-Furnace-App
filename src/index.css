@@ -297,3 +297,58 @@ button.bg-red-600\/80:active {
     print-color-adjust: exact;
   }
 }
+
+/* ---- Sign-in page: "Recycle loop" (owner choice, Dec 2026). Brand lime from the ARS logo. ---- */
+.ars-login {
+  --login-bg: #f4f7ee;
+  --login-ink: #0f172a;
+  --login-mute: #4b5563;
+  --login-card: #ffffff;
+  --login-line: #d6dccb;
+  background: radial-gradient(circle at 50% 0%, rgb(212 242 10 / 0.22), transparent 55%), var(--login-bg);
+  color: var(--login-ink);
+}
+html.dark .ars-login {
+  --login-bg: #0b0f0a;
+  --login-ink: #eef5df;
+  --login-mute: #a3ad97;
+  --login-card: #141a12;
+  --login-line: #2b3526;
+}
+.ars-login-title { letter-spacing: -0.01em; }
+.ars-login-mute { color: var(--login-mute); }
+.ars-login-card { background: var(--login-card); border: 1px solid var(--login-line); box-shadow: 0 20px 50px rgb(60 80 0 / 0.12); }
+.ars-login-ring { position: relative; display: grid; width: 7rem; height: 7rem; place-items: center; }
+.ars-login-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 3px dashed #c7e600;
+  animation: ars-login-spin 14s linear infinite;
+}
+.ars-login-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0.6rem;
+  border-radius: 9999px;
+  background: var(--login-card);
+  box-shadow: 0 10px 30px rgb(120 160 0 / 0.25);
+}
+@media (min-width: 1024px) { .ars-login-ring { width: 9rem; height: 9rem; } }
+@keyframes ars-login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ars-login-ring::before { animation: none; } }
+.ars-login-input {
+  border: 1.5px solid var(--login-line);
+  background: transparent;
+  color: var(--login-ink);
+  outline: none;
+}
+.ars-login-input::placeholder { color: var(--login-mute); opacity: 0.8; }
+.ars-login-input:focus { border-color: #a3c400; box-shadow: 0 0 0 4px rgb(212 242 10 / 0.35); }
+.ars-login-box { border: 1.5px solid var(--login-line); transition: all 0.15s; }
+.ars-login-box.is-filled { background: #d4f20a; border-color: #a3c400; color: #1a2400; }
+.ars-login-box.is-current { border-color: #a3c400; box-shadow: 0 0 0 3px rgb(212 242 10 / 0.35); }
+.ars-login-key { border: 1px solid var(--login-line); background: transparent; color: var(--login-ink); }
+.ars-login-key:active { background: rgb(212 242 10 / 0.3); }
+.ars-login-go { background: #d4f20a; color: #1a2400; box-shadow: 0 10px 25px rgb(160 190 0 / 0.3); }
