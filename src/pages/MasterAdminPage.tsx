@@ -413,6 +413,14 @@ export function MasterAdminPage() {
               await proposeUserRevoke(user, target)
             })
           }
+          onCreateDirect={(username: string, nextRole: UserRole) =>
+            guarded(async () => {
+              // Owner: the request is created and approved in one go; the PIN shows once.
+              const request = await proposeUserCreate(user, { username, role: nextRole })
+              const result = await decideUserChangeRequest(user, request, true, 'Created directly by Owner')
+              if (result.pin) setRevealedPin({ username: request.payload.username, pin: result.pin })
+            })
+          }
           onSetRoles={(target: ManagedUser, roles: UserRole[]) =>
             guarded(async () => {
               await setUserRoles(target, roles)

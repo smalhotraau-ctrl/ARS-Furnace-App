@@ -655,6 +655,12 @@ export async function officeCheckBill(entryId: string, changes: OfficeChanges, r
   if (error) throw error
 }
 
+/** Gate corrects a bill he entered, until the Office checks it (migration 55). Each change is logged. */
+export async function gateCorrectBill(entryId: string, changes: OfficeChanges, reason: string): Promise<void> {
+  const { error } = await material().rpc('gate_correct_bill', { p_entry_id: entryId, p_changes: changes, p_reason: reason })
+  if (error) throw error
+}
+
 export interface Correction {
   id: string
   entryId: string
