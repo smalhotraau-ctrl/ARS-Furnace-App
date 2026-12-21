@@ -19,6 +19,7 @@ import { SpectroPage } from './pages/SpectroPage'
 import { RmApp } from './rm/RmApp'
 import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary'
 import { UpdateChecker } from './components/ui/UpdateChecker'
+import { SessionLimitWatcher } from './components/ui/SessionLimitWatcher'
 import { canSwitchApps, loadActiveApp, saveActiveApp, type ActiveApp } from './rm/lib/rmAccess'
 
 function AppShell() {
@@ -98,6 +99,7 @@ function App() {
       <LanguageProvider>
         <UpdateChecker />
         <AuthProvider>
+          <SessionLimitWatcher />
           <NavigationProvider>
             <AppShell />
           </NavigationProvider>
