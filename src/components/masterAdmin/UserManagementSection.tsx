@@ -13,6 +13,8 @@ interface UserManagementSectionProps {
   revealedPin: { username: string; pin: string } | null
   onDismissPin: () => void
   onProposeCreate: (username: string, role: UserRole) => Promise<void>
+  // Owner only: create a login straight away (no approval step); the PIN shows once.
+  onCreateDirect?: (username: string, role: UserRole) => Promise<void>
   onProposeRevoke: (target: ManagedUser) => Promise<void>
   onDecide: (request: UserChangeRequest, approve: boolean, note: string | null) => Promise<void>
   // Owner only: set a new PIN for a login that forgot theirs (shown once via revealedPin).
@@ -34,6 +36,7 @@ export function UserManagementSection({
   revealedPin,
   onDismissPin,
   onProposeCreate,
+  onCreateDirect,
   onProposeRevoke,
   onDecide,
   onResetPin,
@@ -127,11 +130,14 @@ export function UserManagementSection({
   const decided = requests.filter((r) => r.status !== 'pending')
   const pendingRevokeIds = new Set(pending.filter((r) => r.action === 'revoke' && r.target_id).map((r) => r.target_id as string))
 
+  const ownerCreates = canDecide && Boolean(onCreateDirect)
+
   async function submitCreate() {
     if (!username.trim()) return
     setSubmitting(true)
     try {
-      await onProposeCreate(username, role)
+      if (ownerCreates && onCreateDirect) await onCreateDirect(username, role)
+      else await onProposeCreate(username, role)
       setUsername('')
       setRole(assignableRoles[0])
     } finally {
@@ -144,8 +150,8 @@ export function UserManagementSection({
       <BilingualText as="h2" en="User Management" hi="यूज़र प्रबंधन" className="text-lg font-semibold text-slate-100" />
       <p className="text-sm text-slate-400">
         {t(
-          'Plant Head proposes a new login or a revoke; Owner always approves. This cannot be auto-approved.',
-          'प्लांट प्रमुख नया लॉगिन या रद्द करने का प्रस्ताव करता है; मालिक हमेशा स्वीकृति देते हैं। यह स्वतः स्वीकृत नहीं हो सकता।',
+          'Owner creates logins directly. Plant Head can propose a new login or a revoke for the Owner to approve.',
+          'मालिक सीधे लॉगिन बनाते हैं। प्लांट प्रमुख नया लॉगिन या रद्द करने का प्रस्ताव मालिक की स्वीकृति के लिए भेज सकता है।',
         )}
       </p>
 
@@ -174,9 +180,13 @@ export function UserManagementSection({
         </div>
       )}
 
-      {canPropose && (
+      {(canPropose || ownerCreates) && (
         <div className="space-y-3 rounded-2xl border border-slate-700 bg-slate-900/50 p-4">
-          <BilingualText as="h3" en="Propose new login" hi="नया लॉगिन प्रस्तावित करें" className="font-semibold text-slate-100" />
+          {ownerCreates ? (
+            <BilingualText as="h3" en="Create new login" hi="नया लॉगिन बनाएँ" className="font-semibold text-slate-100" />
+          ) : (
+            <BilingualText as="h3" en="Propose new login" hi="नया लॉगिन प्रस्तावित करें" className="font-semibold text-slate-100" />
+          )}
           <div className="space-y-3 lg:grid lg:grid-cols-[1fr_1fr_auto] lg:items-end lg:gap-3 lg:space-y-0">
             <label className="block space-y-1">
               <span className="text-sm font-semibold text-slate-300">{t('Username *', 'उपयोगकर्ता नाम *')}</span>
@@ -207,7 +217,11 @@ export function UserManagementSection({
               onClick={() => void submitCreate()}
               className="min-h-12 w-full rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-on-accent disabled:opacity-50 lg:w-auto"
             >
-              {t('Submit for Owner approval', 'मालिक की स्वीकृति के लिए भेजें')}
+              {submitting
+                ? t('Creating…', 'बन रहा है…')
+                : ownerCreates
+                  ? t('Create login', 'लॉगिन बनाएँ')
+                  : t('Submit for Owner approval', 'मालिक की स्वीकृति के लिए भेजें')}
             </button>
           </div>
         </div>
