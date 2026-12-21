@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
 import {
+  BLOCK_TYPES,
   entryStatus,
   isLotFinished,
   liveWeighments,
   lotBilledKg,
+  lotBlocks,
+  lotNeedsSleeveWeight,
+  lotSleeveIron,
   unsortedLines,
   type EntryStatus,
   type InwardEntry,
@@ -70,11 +74,19 @@ export function lotCost(lot: IqcLot, entry: InwardEntry | undefined, isAl: (type
   if (lines.length === 0 || lines.some((l) => l.ratePerKg == null)) return null
   const value = lines.reduce((a, l) => a + l.kg * (l.ratePerKg ?? 0), 0)
   const billed = lines.reduce((a, l) => a + l.kg, 0)
-  const al = liveWeighments(lot)
-    .filter((w) => isAl(w.materialTypeId))
-    .reduce((a, w) => a + w.kg, 0)
+  // Engine blocks: no honest aluminium figure until the Owner sets the sleeve weight.
+  if (lotSleeveIron(lot) == null) return null
+  const al = lotAluminiumKg(lot, isAl)
   if (billed <= 0) return null
   return { value, billed, al, billRate: value / billed, real: al > 0 ? value / al : null }
+}
+
+/** Aluminium in a lot: aluminium weighed, less the iron in engine-block sleeves once the Owner has set it. */
+export function lotAluminiumKg(lot: IqcLot, isAl: (typeId: string) => boolean): number {
+  const weighed = liveWeighments(lot)
+    .filter((w) => isAl(w.materialTypeId))
+    .reduce((a, w) => a + w.kg, 0)
+  return Math.max(weighed - (lotSleeveIron(lot) ?? 0), 0)
 }
 
 function extraText(real: number, billRate: number): string {
@@ -170,7 +182,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
       .map((l) => `${l.billingTypeCode === 'CONSUMABLES' ? typeName(l.consumableTypeId) : billedName(l.billingTypeCode)} ${formatKg(l.kg)}`)
       .join(' + ')
   const weighed = (lot: IqcLot) => liveWeighments(lot).reduce((a, w) => a + w.kg, 0)
-  const alKg = (lot: IqcLot) => liveWeighments(lot).filter((w) => isAl(w.materialTypeId)).reduce((a, w) => a + w.kg, 0)
+  const alKg = (lot: IqcLot) => lotAluminiumKg(lot, isAl)
   const since = (iso: string) => {
     const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000))
     const h = Math.floor(mins / 60)
@@ -231,12 +243,10 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
       } else s.unpriced += 1
       s.lots.push(l)
       s.billed += lotBilledKg(l, e)
-      s.al += liveWeighments(l)
-        .filter((w) => {
-          const mt = masters.materialTypes.find((x) => x.id === w.materialTypeId)
-          return mt ? materialGroupOf(mt) === 'aluminium' : false
-        })
-        .reduce((a, w) => a + w.kg, 0)
+      s.al += lotAluminiumKg(l, (id) => {
+        const mt = masters.materialTypes.find((x) => x.id === id)
+        return mt ? materialGroupOf(mt) === 'aluminium' : false
+      })
       s.weighed += liveWeighments(l).reduce((a, w) => a + w.kg, 0)
       m.set(e.partyId, s)
     }
@@ -333,7 +343,13 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
     )
 
   const lotAction = (lot: IqcLot) =>
-    lot.finishedAt && !lot.checkedAt ? (
+    lot.finishedAt && !lot.checkedAt && lotNeedsSleeveWeight(lot) ? (
+      <Chip tone="wait">
+        {showCost
+          ? t('Enter sleeve weight in "To check" below', 'नीचे "जाँच बाकी" में स्लीव का वज़न डालें')
+          : t('Waiting for Owner: sleeve weight', 'मालिक का इंतज़ार: स्लीव का वज़न')}
+      </Chip>
+    ) : lot.finishedAt && !lot.checkedAt ? (
       <SmallButton primary disabled={busy} onClick={() => onCheckAndPrint(lot)}>
         {t('Check and print', 'जाँचें और प्रिंट करें')}
       </SmallButton>
@@ -822,6 +838,10 @@ function BillDetail({
   onRemoveLot?: (lot: IqcLot, reason: string) => Promise<void>
 }) {
   const { t } = useLanguage()
+  const blockName = (k: string) => {
+    const b = BLOCK_TYPES.find((x) => x.key === k)
+    return b ? t(b.en, b.hi) : k
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -905,7 +925,9 @@ function BillDetail({
             }
             const billed = lotBilledKg(lot, entry)
             const total = ws.reduce((a, w) => a + w.kg, 0)
-            const al = ws.filter((w) => isAl(w.materialTypeId)).reduce((a, w) => a + w.kg, 0)
+            const al = lotAluminiumKg(lot, isAl)
+            const blocks = lotBlocks(lot)
+            const sleeveIron = lotSleeveIron(lot)
             const diff = total - billed
             const cost = showCost && isLotFinished(lot) ? lotCost(lot, entry, isAl) : null
             return (
@@ -956,6 +978,19 @@ function BillDetail({
                   {lot.finishedAt ? ` · ${t('finished by', 'पूरा किया')} ${userName(lot.finishedBy)}` : ''}
                   {lot.checkedAt ? ` · ${t('checked by', 'जाँचा')} ${userName(lot.checkedBy)}` : ''}
                 </p>
+                {blocks.length > 0 && (
+                  <p className="text-sm text-slate-300">
+                    {t('Engine blocks', 'इंजन ब्लॉक')}:{' '}
+                    {blocks.map((r) => `${r.blocks} × ${blockName(r.key)}`).join(' · ')} ·{' '}
+                    {t(`${blocks.reduce((x, r) => x + r.sleeves, 0)} iron sleeves`, `${blocks.reduce((x, r) => x + r.sleeves, 0)} लोहे की स्लीव`)} ·{' '}
+                    {sleeveIron == null
+                      ? t('sleeve weight not set yet', 'स्लीव का वज़न अभी नहीं डाला')
+                      : t(
+                          `iron in sleeves ${formatKg(sleeveIron)} (comes out in the furnace; aluminium above is after this)`,
+                          `स्लीव का लोहा ${formatKg(sleeveIron)} (भट्टी में निकलता है; ऊपर का एल्युमिनियम इसके बाद का है)`,
+                        )}
+                  </p>
+                )}
                 {cost && cost.real != null && (
                   <p className="rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
                     {t(

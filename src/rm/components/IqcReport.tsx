@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../context/LanguageContext'
-import { liveWeighments, lotBilledKg, type InwardEntry, type IqcLot } from '../lib/rmInwardService'
+import { BLOCK_TYPES, liveWeighments, lotBilledKg, lotBlocks, lotSleeveIron, type InwardEntry, type IqcLot } from '../lib/rmInwardService'
 import { MATERIAL_GROUP_LABELS, materialGroupOf, type MaterialType } from '../lib/rmMastersService'
 import { formatDate, formatKg, formatTime } from './rmUi'
 
@@ -67,7 +67,15 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
   const billedLines = entry.lines.filter((l) => lot.lineIds.includes(l.id))
   const billed = lotBilledKg(lot, entry)
   const total = rows.reduce((a, r) => a + r.kg, 0)
-  const al = rows.filter((r) => r.group === 'aluminium').reduce((a, r) => a + r.kg, 0)
+  const alWeighed = rows.filter((r) => r.group === 'aluminium').reduce((a, r) => a + r.kg, 0)
+  // Engine blocks: the iron sleeves stay in stock (they come out in the furnace) but are not aluminium.
+  const blocks = lotBlocks(lot)
+  const sleeveIron = lotSleeveIron(lot) ?? 0
+  const al = Math.max(alWeighed - sleeveIron, 0)
+  const blockName = (k: string) => {
+    const b = BLOCK_TYPES.find((x) => x.key === k)
+    return b ? t(b.en, b.hi) : k
+  }
   const diff = total - billed
   const share = billed > 0 ? Math.min(al / billed, 1) : 0
   const when = lot.finishedAt ?? lot.openedAt
@@ -181,6 +189,40 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
               </tr>
             </tbody>
           </table>
+
+          {blocks.length > 0 && (
+            <div className="mt-4 rounded-lg border border-[#e2e8f0] p-3 text-sm">
+              <p className="mb-1 font-semibold text-[#334155]">{t('Engine blocks: iron sleeves', 'इंजन ब्लॉक: लोहे की स्लीव')}</p>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="text-left text-xs text-[#64748b]">
+                    <th className="py-1 font-semibold">{t('Block type', 'ब्लॉक प्रकार')}</th>
+                    <th className="py-1 text-right font-semibold">{t('Blocks', 'ब्लॉक')}</th>
+                    <th className="py-1 text-right font-semibold">{t('Sleeves', 'स्लीव')}</th>
+                    <th className="py-1 text-right font-semibold">{t('Kg per sleeve', 'प्रति स्लीव किलो')}</th>
+                    <th className="py-1 text-right font-semibold">{t('Iron kg', 'लोहा किलो')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {blocks.map((r) => (
+                    <tr key={r.key} className="border-t border-[#e2e8f0]">
+                      <td className="py-1">{blockName(r.key)}</td>
+                      <td className="py-1 text-right tabular-nums">{r.blocks}</td>
+                      <td className="py-1 text-right tabular-nums">{r.sleeves}</td>
+                      <td className="py-1 text-right tabular-nums">{r.kgPerSleeve == null ? '—' : formatKg(r.kgPerSleeve)}</td>
+                      <td className="py-1 text-right tabular-nums">{r.ironKg == null ? '—' : formatKg(r.ironKg)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-xs text-[#475569]">
+                {t(
+                  `Aluminium weighed ${formatKg(alWeighed)} − iron in sleeves ${formatKg(sleeveIron)} = aluminium ${formatKg(al)}. The blocks go into the furnace whole; the iron comes out there.`,
+                  `तौला एल्युमिनियम ${formatKg(alWeighed)} − स्लीव का लोहा ${formatKg(sleeveIron)} = एल्युमिनियम ${formatKg(al)}। ब्लॉक पूरे भट्टी में जाते हैं; लोहा वहीं निकलता है।`,
+                )}
+              </p>
+            </div>
+          )}
 
           {documents && documents.length > 0 && (
             <div className="mt-4 text-xs">

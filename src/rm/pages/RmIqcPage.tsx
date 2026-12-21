@@ -5,7 +5,11 @@ import { readableError } from '../../lib/errorMessage'
 import { floorWorkerPageClass } from '../../lib/pageLayout'
 import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, dayIst, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
 import {
+  BLOCK_TYPES,
   addWeighment,
+  lotBlocks,
+  type BlockCounts,
+  type BlockKey,
   cancelWeighment,
   fetchRmData,
   finishLot,
@@ -41,6 +45,7 @@ export function RmIqcPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [typeId, setTypeId] = useState('')
   const [kg, setKg] = useState('')
+  const [blocks, setBlocks] = useState<BlockCounts>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [newOpen, setNewOpen] = useState(false)
   const [newName, setNewName] = useState('')
@@ -151,8 +156,13 @@ export function RmIqcPage() {
     const n = Number(kg)
     if (!typeId) return setFormError(t('Choose the material.', 'माल चुनें।'))
     if (!(n > 0)) return setFormError(t('Enter the kg from the scale.', 'काँटे का किलो डालें।'))
-    addWeighment(user!.id, lot.key, typeId, n)
+    const isBlocks = masters?.materialTypes.find((m) => m.id === typeId)?.ironSleeves === true
+    const counted = Object.fromEntries(Object.entries(blocks).filter(([, v]) => (v ?? 0) > 0)) as BlockCounts
+    if (isBlocks && Object.keys(counted).length === 0)
+      return setFormError(t('Count the blocks in this weighment.', 'इस वज़न में ब्लॉक गिनें।'))
+    addWeighment(user!.id, lot.key, typeId, n, isBlocks ? counted : undefined)
     setKg('')
+    setBlocks({})
     setFormError(null)
     setNotice(t(`Saved: ${typeName(typeId)} ${formatKg(n)}.`, `सेव हुआ: ${typeName(typeId)} ${formatKg(n)}।`))
     void load()
@@ -265,6 +275,51 @@ export function RmIqcPage() {
                   onChange={(ev) => setKg(ev.target.value)}
                 />
               </div>
+              {masters?.materialTypes.find((m) => m.id === typeId)?.ironSleeves && (
+                <div className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-950/30 p-3">
+                  <p className="text-sm font-semibold text-slate-100">{t('How many blocks in this weighment?', 'इस वज़न में कितने ब्लॉक?')}</p>
+                  {BLOCK_TYPES.map((b) => (
+                    <div key={b.key} className="flex items-center justify-between gap-2 border-t border-slate-700/60 py-1 first:border-t-0">
+                      <span className="text-sm text-slate-200">{t(b.en, b.hi)}</span>
+                      <span className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={t(`One less: ${b.en}`, `एक कम: ${b.hi}`)}
+                          onClick={() => setBlocks((c) => ({ ...c, [b.key]: Math.max(0, (c[b.key] ?? 0) - 1) }))}
+                          className="h-11 w-11 rounded-lg border border-slate-600 text-xl font-bold text-slate-100"
+                        >
+                          −
+                        </button>
+                        <input
+                          aria-label={t(`Count: ${b.en}`, `गिनती: ${b.hi}`)}
+                          inputMode="numeric"
+                          className="h-11 w-14 rounded-lg border border-slate-600 bg-slate-900 text-center text-lg font-bold tabular-nums text-slate-100"
+                          value={blocks[b.key] ?? 0}
+                          onChange={(ev) => {
+                            const v = Math.max(0, Math.floor(Number(ev.target.value) || 0))
+                            setBlocks((c) => ({ ...c, [b.key as BlockKey]: v }))
+                          }}
+                        />
+                        <button
+                          type="button"
+                          aria-label={t(`One more: ${b.en}`, `एक और: ${b.hi}`)}
+                          onClick={() => setBlocks((c) => ({ ...c, [b.key]: (c[b.key] ?? 0) + 1 }))}
+                          className="h-11 w-11 rounded-lg border border-slate-600 text-xl font-bold text-slate-100"
+                        >
+                          +
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                  <p className="pt-1 text-xs text-slate-300">
+                    {(() => {
+                      const nb = BLOCK_TYPES.reduce((a, b) => a + (blocks[b.key] ?? 0), 0)
+                      const ns = BLOCK_TYPES.reduce((a, b) => a + (blocks[b.key] ?? 0) * b.sleeves, 0)
+                      return t(`${nb} blocks/kits · ${ns} iron sleeves. The Owner enters the sleeve weight later.`, `${nb} ब्लॉक/किट · ${ns} लोहे की स्लीव। स्लीव का वज़न बाद में मालिक डालेंगे।`)
+                    })()}
+                  </p>
+                </div>
+              )}
               {formError && <ErrorBox>{formError}</ErrorBox>}
               <BigButton onClick={() => saveWeighment(lot)} sub={t('वज़न सेव करें', 'Save weighment')}>
                 {t('Save weighment', 'वज़न सेव करें')}
@@ -305,6 +360,14 @@ export function RmIqcPage() {
                 <span className="tabular-nums text-slate-100">{formatKg(s.kg)}</span>
               </div>
             ))}
+            {lotBlocks(lot).length > 0 && (
+              <p className="text-xs text-amber-300">
+                {lotBlocks(lot)
+                  .map((b) => `${b.blocks} × ${t(BLOCK_TYPES.find((x) => x.key === b.key)!.en, BLOCK_TYPES.find((x) => x.key === b.key)!.hi)}`)
+                  .join(' · ')}{' '}
+                · {t(`${lotBlocks(lot).reduce((a, b) => a + b.sleeves, 0)} sleeves`, `${lotBlocks(lot).reduce((a, b) => a + b.sleeves, 0)} स्लीव`)}
+              </p>
+            )}
             <div className="mt-1 flex justify-between border-t border-slate-700 pt-1">
               <span className="text-slate-300">{t('Weighed so far', 'अब तक तौला')}</span>
               <b className="tabular-nums text-slate-100">{formatKg(total)}</b>
@@ -331,6 +394,13 @@ export function RmIqcPage() {
               <Card key={w.key} className="flex items-center justify-between gap-3">
                 <div className={`text-sm ${w.cancelled ? 'text-slate-500 line-through' : 'text-slate-100'}`}>
                   {typeName(w.materialTypeId)} · <span className="tabular-nums">{formatKg(w.kg)}</span>
+                  {w.blockCounts && (
+                    <span className="block text-xs text-amber-300 no-underline">
+                      {BLOCK_TYPES.filter((b) => (w.blockCounts?.[b.key] ?? 0) > 0)
+                        .map((b) => `${w.blockCounts?.[b.key]} × ${t(b.en, b.hi)}`)
+                        .join(' · ')}
+                    </span>
+                  )}
                   <span className="block text-xs text-slate-400 no-underline">
                     {formatTime(w.createdAt)}
                     {w.createdBy === user.id ? ` · ${t('you', 'आप')}` : ''}

@@ -5,6 +5,7 @@ import { readableError } from '../../lib/errorMessage'
 import { fetchAllUsers } from '../../lib/userManagementService'
 import { IqcReport } from '../components/IqcReport'
 import { RmDashboard } from '../components/RmDashboard'
+import { SleeveWeightForm, lotBlocksKg } from '../components/SleeveWeightForm'
 import { Card, Chip, ErrorBox, Notice, SmallButton, formatDate, formatKg, formatTime, inputClass } from '../components/rmUi'
 import {
   checkIqcLot,
@@ -17,6 +18,7 @@ import {
   liveWeighments,
   loadMasters,
   lotBilledKg,
+  lotNeedsSleeveWeight,
   type InwardEntry,
   type IqcLot,
 } from '../lib/rmInwardService'
@@ -235,9 +237,24 @@ export function RmTodayPage() {
                       {formatKg(liveWeighments(lot).reduce((a, w) => a + w.kg, 0))} / {t('bill', 'बिल')} {formatKg(lotBilledKg(lot, e))}
                     </p>
                   </div>
-                  <SmallButton primary disabled={busy} onClick={() => void checkAndPrint(lot)}>
-                    {t('Check and print', 'जाँचें और प्रिंट करें')}
-                  </SmallButton>
+                  {lotNeedsSleeveWeight(lot) ? (
+                    user.role === 'admin_owner' ? (
+                      <SleeveWeightForm
+                        lot={lot}
+                        blocksKg={lotBlocksKg(lot)}
+                        onSaved={() => {
+                          setNotice(t(`Sleeve weight saved for lot ${lot.lotNo ?? ''}. It can now be checked and printed.`, `लॉट ${lot.lotNo ?? ''} का स्लीव वज़न सेव हुआ। अब जाँच कर प्रिंट कर सकते हैं।`))
+                          void load()
+                        }}
+                      />
+                    ) : (
+                      <Chip tone="wait">{t('Waiting for Owner: sleeve weight', 'मालिक का इंतज़ार: स्लीव का वज़न')}</Chip>
+                    )
+                  ) : (
+                    <SmallButton primary disabled={busy} onClick={() => void checkAndPrint(lot)}>
+                      {t('Check and print', 'जाँचें और प्रिंट करें')}
+                    </SmallButton>
+                  )}
                 </Card>
               )
             })}
