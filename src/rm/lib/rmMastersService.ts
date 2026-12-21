@@ -36,6 +36,8 @@ export interface MaterialType {
   /** Set when Plant Head clubbed this type into another: its kg count under that one. */
   clubbedInto: string | null
   createdBy: string | null
+  /** Engine blocks and bike kits: weighed whole, counted by block type (migration 56). */
+  ironSleeves: boolean
 }
 
 /** How the Raw Material screens group materials. */
@@ -94,7 +96,7 @@ export async function fetchBillingTypes(): Promise<BillingType[]> {
 export async function fetchMaterialTypes(): Promise<MaterialType[]> {
   const { data, error } = await material()
     .from('material_types')
-    .select('id, code, name, billing_type_code, category, counts_as_usable, sort_order, active, approval, clubbed_into, created_by')
+    .select('id, code, name, billing_type_code, category, counts_as_usable, sort_order, active, approval, clubbed_into, created_by, iron_sleeves')
     .order('sort_order')
   if (error) throw error
   return (data ?? []).map((r) => ({
@@ -109,6 +111,7 @@ export async function fetchMaterialTypes(): Promise<MaterialType[]> {
     approval: r.approval === 'pending' ? 'pending' : 'approved',
     clubbedInto: r.clubbed_into == null ? null : String(r.clubbed_into),
     createdBy: r.created_by == null ? null : String(r.created_by),
+    ironSleeves: r.iron_sleeves === true,
   }))
 }
 

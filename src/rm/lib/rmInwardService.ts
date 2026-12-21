@@ -58,6 +58,62 @@ export interface Weighment {
   createdAt: string
   cancelled: boolean
   pending?: boolean
+  /** Engine blocks only: how many blocks of each type, e.g. {"2": 10, "bike": 5}. */
+  blockCounts?: BlockCounts | null
+}
+
+// ---------------------------------------------------------------------------
+// Engine blocks and bike kits (migration 56)
+// ---------------------------------------------------------------------------
+
+export type BlockKey = '2' | '3' | '4' | '6' | '8' | 'bike'
+export type BlockCounts = Partial<Record<BlockKey, number>>
+
+/** Block types IQC counts, and how many iron sleeves one of them holds. */
+export const BLOCK_TYPES: { key: BlockKey; sleeves: number; en: string; hi: string }[] = [
+  { key: '2', sleeves: 2, en: '2-cylinder blocks', hi: '2-सिलेंडर ब्लॉक' },
+  { key: '3', sleeves: 3, en: '3-cylinder blocks', hi: '3-सिलेंडर ब्लॉक' },
+  { key: '4', sleeves: 4, en: '4-cylinder blocks', hi: '4-सिलेंडर ब्लॉक' },
+  { key: '6', sleeves: 6, en: '6-cylinder blocks', hi: '6-सिलेंडर ब्लॉक' },
+  { key: '8', sleeves: 8, en: '8-cylinder blocks', hi: '8-सिलेंडर ब्लॉक' },
+  { key: 'bike', sleeves: 1, en: 'Bike kits (1 sleeve each)', hi: 'बाइक किट (हर एक में 1 स्लीव)' },
+]
+
+export interface BlockSummaryRow {
+  key: BlockKey
+  blocks: number
+  sleeves: number
+  kgPerSleeve: number | null
+  ironKg: number | null
+}
+
+/** Blocks counted in a lot (live weighments only), by type. Empty when the lot has no blocks. */
+export function lotBlocks(lot: IqcLot): BlockSummaryRow[] {
+  const total: BlockCounts = {}
+  for (const w of liveWeighments(lot))
+    for (const [k, n] of Object.entries(w.blockCounts ?? {})) total[k as BlockKey] = (total[k as BlockKey] ?? 0) + Number(n)
+  return BLOCK_TYPES.filter((b) => (total[b.key] ?? 0) > 0).map((b) => {
+    const blocks = total[b.key] ?? 0
+    const kgPer = lot.sleeveKg?.[b.key] ?? null
+    return { key: b.key, blocks, sleeves: blocks * b.sleeves, kgPerSleeve: kgPer, ironKg: kgPer == null ? null : blocks * b.sleeves * kgPer }
+  })
+}
+
+/** Iron in the sleeves of a lot's blocks: 0 without blocks, null until the Owner enters the sleeve weight. */
+export function lotSleeveIron(lot: IqcLot): number | null {
+  const rows = lotBlocks(lot)
+  if (rows.length === 0) return 0
+  if (rows.some((r) => r.ironKg == null)) return null
+  return rows.reduce((a, r) => a + (r.ironKg ?? 0), 0)
+}
+
+export function lotNeedsSleeveWeight(lot: IqcLot): boolean {
+  return lotBlocks(lot).length > 0 && !lot.sleeveKg
+}
+
+export async function setSleeveWeights(lotId: string, kg: Partial<Record<BlockKey, number>>): Promise<void> {
+  const { error } = await material().rpc('set_sleeve_weights', { p_lot_id: lotId, p_kg: kg })
+  if (error) throw error
 }
 
 export interface IqcLot {
@@ -76,6 +132,8 @@ export interface IqcLot {
   weighments: Weighment[]
   pending?: boolean
   finishPending?: boolean
+  /** Kg of one iron sleeve per block type, entered by the Owner at the final check. */
+  sleeveKg?: Partial<Record<BlockKey, number>> | null
 }
 
 export interface RmServerData {
@@ -211,6 +269,7 @@ function rowToLot(r: Record<string, unknown>): IqcLot {
     finishedAt: str(r.finished_at),
     checkedBy: str(r.checked_by),
     checkedAt: str(r.checked_at),
+    sleeveKg: r.sleeve_kg && typeof r.sleeve_kg === 'object' ? (r.sleeve_kg as Partial<Record<BlockKey, number>>) : null,
     weighments: ws
       .map((w) => ({
         key: String(w.idempotency_key),
@@ -219,6 +278,7 @@ function rowToLot(r: Record<string, unknown>): IqcLot {
         createdBy: String(w.created_by),
         createdAt: String(w.created_at),
         cancelled: w.cancelled_at != null,
+        blockCounts: w.block_counts && typeof w.block_counts === 'object' ? (w.block_counts as BlockCounts) : null,
       }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
   }
@@ -305,6 +365,7 @@ function mergeWithQueue(server: RmServerData): RmServerData {
           createdAt: a.queuedAt,
           cancelled: false,
           pending: true,
+          blockCounts: (p.block_counts as BlockCounts | undefined) ?? null,
         })
     } else if (a.kind === 'weighment_cancel') {
       for (const lot of lots) for (const w of lot.weighments) if (w.key === a.weighmentKey) w.cancelled = true
@@ -406,11 +467,17 @@ export function openLot(userId: string, inwardEntryId: string, lineIds: string[]
   return lotKey
 }
 
-export function addWeighment(userId: string, lotKey: string, materialTypeId: string, kg: number): void {
+export function addWeighment(userId: string, lotKey: string, materialTypeId: string, kg: number, blockCounts?: BlockCounts): void {
   enqueueRmAction({
     kind: 'weighment',
     lotKey,
-    payload: { idempotency_key: crypto.randomUUID(), material_type_id: materialTypeId, kg, created_by: userId },
+    payload: {
+      idempotency_key: crypto.randomUUID(),
+      material_type_id: materialTypeId,
+      kg,
+      created_by: userId,
+      ...(blockCounts ? { block_counts: blockCounts } : {}),
+    },
   })
   kick()
 }
