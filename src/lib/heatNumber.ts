@@ -21,6 +21,24 @@ export function isPendingSyncHeatNo(heatNo: string): boolean {
   return heatNo.startsWith('PENDING-SYNC-')
 }
 
+// Every heat number has one style (owner decision, Dec 2026): furnace letter + month letter + year,
+// a dash, then the heat's number in 2 or 3 digits, e.g. AL26-07. Only the number part may change.
+export const HEAT_NO_PATTERN = /^[A-Z]{2}[0-9]{2}-[0-9]{2,3}$/
+
+/** Prefix + the typed number -> full heat number (pads 7 to 07), or null if the number isn't 1–999. */
+export function heatNoFromNumber(prefix: string, typed: string): string | null {
+  const digits = typed.trim()
+  if (!/^[0-9]{1,3}$/.test(digits)) return null
+  const n = Number(digits)
+  if (n < 1) return null
+  return `${prefix}${n > 99 ? String(n).padStart(3, '0') : String(n).padStart(2, '0')}`
+}
+
+/** The part before the number, e.g. "AL26-" from "AL26-07"; null if the heat number is off-format. */
+export function prefixOfHeatNo(heatNo: string): string | null {
+  return HEAT_NO_PATTERN.test(heatNo) ? heatNo.slice(0, heatNo.lastIndexOf('-') + 1) : null
+}
+
 export function heatNoPrefix(furnaceLetter: string, startDate: Date): string {
   const year = String(startDate.getFullYear()).slice(-2)
   return `${furnaceLetter.toUpperCase()}${monthLetter(startDate)}${year}-`

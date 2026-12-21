@@ -38,6 +38,7 @@ import {
   fetchHeatNoCorrections,
   acknowledgeHeatNoChange,
   changeHeatNo,
+  heatNoPrefixFor,
   suggestHeatNo,
   fetchHeats,
   fetchMainFurnacesForHeat,
@@ -503,6 +504,7 @@ export function HeatChargingPage() {
                 }
                 return result
               }}
+              getPrefix={() => heatNoPrefixFor(selectedHeat).catch(() => null)}
               onAcknowledge={async (id) => {
                 acknowledgeHeatNoChange(user!, id)
                 setHeatNoChanges((prev) => prev.filter((c) => c.id !== id))

@@ -46,6 +46,7 @@ import {
   isPendingSyncHeatNo,
   nextSequenceFromHeatNos,
   pendingSyncHeatNo,
+  HEAT_NO_PATTERN,
 } from './heatNumber'
 import type { AppUser } from '../types/auth'
 import type {
@@ -446,7 +447,7 @@ export async function startHeat(
   if (!emergency && params.heat_no) {
     const typed = normalizeHeatNo(params.heat_no)
     if (typed !== suggestedNo) {
-      const problem = heatNoProblem(typed)
+      const problem = heatNoProblem(typed, suggestedNo.slice(0, suggestedNo.lastIndexOf('-') + 1))
       if (problem) return { heat: {} as Heat, error: problem.en }
       if (await isHeatNoTaken(typed)) return { heat: {} as Heat, error: `Heat number ${typed} is already used by another heat.` }
       heatNo = typed
@@ -499,14 +500,21 @@ export function normalizeHeatNo(value: string): string {
 }
 
 /** Readable reason a heat number can't be used, or null when it is fine. */
-export function heatNoProblem(heatNo: string): { en: string; hi: string } | null {
-  if (heatNo.length < 3 || heatNo.length > 20) {
-    return { en: 'Heat number must be 3 to 20 characters.', hi: 'हीट नंबर 3 से 20 अक्षर का होना चाहिए।' }
-  }
-  if (!/^[A-Z0-9][A-Z0-9\-/]*$/.test(heatNo)) {
-    return { en: 'Use only letters, numbers, - and /.', hi: 'केवल अक्षर, अंक, - और / इस्तेमाल करें।' }
+export function heatNoProblem(heatNo: string, prefix: string): { en: string; hi: string } | null {
+  if (!HEAT_NO_PATTERN.test(heatNo) || !heatNo.startsWith(prefix)) {
+    return {
+      en: `Heat number must look like ${prefix}07: only the number after "${prefix}" can change.`,
+      hi: `हीट नंबर ${prefix}07 जैसा होना चाहिए: "${prefix}" के बाद सिर्फ़ नंबर बदल सकता है।`,
+    }
   }
   return null
+}
+
+/** The fixed part of a heat's number: its furnace letter, the month and year it started. */
+export async function heatNoPrefixFor(heat: Pick<Heat, 'furnace_code' | 'created_at'>): Promise<string | null> {
+  const info = await fetchFurnaceWithLetter(heat.furnace_code)
+  if (!info?.heat_code_letter) return null
+  return heatNoPrefix(info.heat_code_letter, new Date(heat.created_at))
 }
 
 /** True when another heat (on the server or still on this phone) already has this number. */
@@ -559,11 +567,13 @@ export async function changeHeatNo(
   if (next === normalizeHeatNo(heat.heat_no)) {
     return { error: { en: 'That is already the heat number.', hi: 'यही पहले से हीट नंबर है।' } }
   }
-  const problem = heatNoProblem(next)
-  if (problem) return { error: problem }
   if (!navigator.onLine) {
     return { error: { en: 'Connect to the internet to change the heat number.', hi: 'हीट नंबर बदलने के लिए इंटरनेट चाहिए।' } }
   }
+  const prefix = await heatNoPrefixFor(heat)
+  if (!prefix) return { error: { en: 'This furnace has no heat code letter set.', hi: 'इस फर्नेस का हीट कोड अक्षर सेट नहीं है।' } }
+  const problem = heatNoProblem(next, prefix)
+  if (problem) return { error: problem }
   if (await isHeatNoTaken(next, heat.id)) {
     return { error: { en: `Heat number ${next} is already used by another heat.`, hi: `हीट नंबर ${next} पहले से किसी और हीट का है।` } }
   }

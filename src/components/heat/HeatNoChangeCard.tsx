@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Heat, HeatNoCorrection } from '../../types/heat'
 import { useLanguage } from '../../context/LanguageContext'
 import { BilingualText } from '../ui/BilingualText'
+import { heatNoFromNumber } from '../../lib/heatNumber'
 
 interface HeatNoChangeCardProps {
   heat: Heat
@@ -14,6 +15,8 @@ interface HeatNoChangeCardProps {
   unchecked: HeatNoCorrection[]
   onChange: (newHeatNo: string, reason: string) => Promise<{ error?: { en: string; hi: string } }>
   onAcknowledge: (correctionId: string) => Promise<void>
+  /** Fixed part of this heat's number (furnace, month, year), e.g. CL26-. */
+  getPrefix: () => Promise<string | null>
 }
 
 export function HeatNoChangeCard({
@@ -24,6 +27,7 @@ export function HeatNoChangeCard({
   unchecked,
   onChange,
   onAcknowledge,
+  getPrefix,
 }: HeatNoChangeCardProps) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
@@ -31,6 +35,7 @@ export function HeatNoChangeCard({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<{ en: string; hi: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [prefix, setPrefix] = useState<string | null>(null)
 
   if (!canChange && unchecked.length === 0) return null
 
@@ -38,7 +43,13 @@ export function HeatNoChangeCard({
     setBusy(true)
     setError(null)
     try {
-      const result = await onChange(value, reason)
+      const full = prefix ? heatNoFromNumber(prefix, value) : null
+      if (!full) {
+        setError({ en: 'Type the heat number (1 to 999).', hi: 'हीट नंबर डालें (1 से 999)।' })
+        setBusy(false)
+        return
+      }
+      const result = await onChange(full, reason)
       if (result.error) setError(result.error)
       else {
         setOpen(false)
@@ -90,8 +101,11 @@ export function HeatNoChangeCard({
           <button
             type="button"
             onClick={() => {
-              setValue(heat.heat_no.trim())
+              // Keep the number the heat already has (CL37 or CL26-37 -> 37).
+              setValue((heat.heat_no.match(/(\d{1,3})\s*$/)?.[1] ?? '').replace(/^0+(?=\d)/, ''))
               setOpen(true)
+              setPrefix(null)
+              void getPrefix().then(setPrefix)
             }}
             className="min-h-11 text-sm font-semibold text-sky-300 underline underline-offset-4"
           >
@@ -100,14 +114,18 @@ export function HeatNoChangeCard({
         ) : (
           <div className="space-y-3 rounded-2xl border border-slate-700 bg-slate-800/60 p-4">
             <BilingualText as="h3" en="Change heat number" hi="हीट नंबर बदलें" className="font-bold" />
-            <input
-              value={value}
-              disabled={busy}
-              onChange={(e) => setValue(e.target.value.toUpperCase())}
-              autoCapitalize="characters"
-              aria-label={t('New heat number', 'नया हीट नंबर')}
-              className="min-h-14 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
-            />
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-extrabold tracking-wide text-emerald-300">{prefix ?? '…'}</span>
+              <input
+                value={value}
+                disabled={busy || !prefix}
+                inputMode="numeric"
+                maxLength={3}
+                onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                aria-label={t('New heat number (only the number part)', 'नया हीट नंबर (सिर्फ़ नंबर)')}
+                className="min-h-14 w-28 rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
+              />
+            </div>
             <input
               value={reason}
               disabled={busy}
@@ -135,7 +153,7 @@ export function HeatNoChangeCard({
               </button>
               <button
                 type="button"
-                disabled={busy || !value.trim()}
+                disabled={busy || !value.trim() || !prefix}
                 onClick={() => void save()}
                 className="min-h-12 rounded-xl bg-emerald-500 text-base font-semibold text-on-accent disabled:opacity-50"
               >
