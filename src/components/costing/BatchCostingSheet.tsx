@@ -35,6 +35,10 @@ interface BatchCostingSheetProps {
   currentUserId: string
   /** Output % limit from Costing Standards: beyond it, the Plant Head must file an action. */
   outputAlertPct: number
+  /** Plant standard manpower / transport ₹/kg: the report flags a heat only above these. */
+  plantStandard: { manpower: number; transport: number } | null
+  /** Saves loss % typed here for materials that had no standard yet, so the next sheet has them. */
+  onSaveLossStandards: (rows: Array<{ material_code: string; dross_pct: number; iron_pct: number; melt_loss_pct: number }>) => Promise<void>
   ackRequired: boolean
   gradePremium: number | null
   // Premium and acknowledgement actions; each returns the sheet as now saved.
@@ -128,6 +132,8 @@ export function BatchCostingSheet({
   isOwner,
   currentUserId,
   outputAlertPct,
+  plantStandard,
+  onSaveLossStandards,
   ackRequired,
   gradePremium,
   onRequestPremium,
@@ -192,9 +198,28 @@ export function BatchCostingSheet({
       prev.map((l) => (l.material_code === code ? { ...l, composition: { ...l.composition, [el]: value ?? 0 } } : l)),
     )
 
+  // Dross %, iron % and melt loss % are each compulsory for a material with no saved standard
+  // (owner decision, Dec 2026), so expected output and the Action Taken Report are real.
+  const lossComplete = (l: Pick<StoredCostingLine, 'dross_pct' | 'iron_pct' | 'melt_loss_pct'>) =>
+    Number(l.dross_pct) > 0 && Number(l.iron_pct) > 0 && Number(l.melt_loss_pct) > 0
+
   async function save(complete: boolean) {
     setSaving(true)
     try {
+      // Loss % typed here for a material with no standard yet becomes its standard (Material Standards).
+      const newStandards = lines
+        .filter(
+          (l) =>
+            !standards.find((s) => s.material_code === l.material_code)?.has_loss_standard &&
+            lossComplete(l),
+        )
+        .map((l) => ({
+          material_code: l.material_code,
+          dross_pct: Number(l.dross_pct),
+          iron_pct: Number(l.iron_pct),
+          melt_loss_pct: Number(l.melt_loss_pct),
+        }))
+      if (newStandards.length > 0) await onSaveLossStandards(newStandards)
       const stored: StoredCostingLine[] = lines.map(({ kg: _kg, material_name: _name, ...rest }) => {
         void _kg
         void _name
@@ -221,9 +246,38 @@ export function BatchCostingSheet({
   }
   const selling = sellingPrice(sheet)
   const r = result
-  const issues = costingIssues(sheet, r, outputAlertPct)
+  // A charged material with no loss % on this sheet and none in Material Standards.
+  const lossStandardMissing = [
+    ...new Set(
+      lines
+        .filter(
+          (l) =>
+            !lossComplete(l) &&
+            !standards.find((s) => s.material_code === l.material_code)?.has_loss_standard,
+        )
+        .map((l) => l.material_name),
+    ),
+  ]
+  const issues = costingIssues(sheet, r, outputAlertPct, { plantStandard, lossStandardMissing })
   const reportMissing = issues.length > 0 && !sheet.atr_text?.trim()
-  const blockers = [...r.missing, ...(reportMissing ? [t('Action Taken Report', 'कार्रवाई रिपोर्ट')] : [])]
+  // Loss % is compulsory for every charged material (owner decision, Dec 2026), so expected output
+  // is real; the sheet cannot be completed until each has a value.
+  const lossMissingCodes = new Set(
+    lines
+      .filter(
+        (l) =>
+          !lossComplete(l) &&
+          !standards.find((s) => s.material_code === l.material_code)?.has_loss_standard,
+      )
+      .map((l) => l.material_code),
+  )
+  const blockers = [
+    ...r.missing,
+    ...(lossStandardMissing.length > 0
+      ? [`${t('Dross %, iron % and melt loss % for', 'ड्रॉस %, आयरन % और मेल्ट लॉस %')}: ${lossStandardMissing.join(', ')}`]
+      : []),
+    ...(reportMissing ? [t('Action Taken Report', 'कार्रवाई रिपोर्ट')] : []),
+  ]
   function setReport(text: string) {
     setSheet((prev) => ({ ...prev, atr_text: text, atr_by: currentUserId, atr_at: new Date().toISOString() }))
   }
@@ -482,13 +536,13 @@ export function BatchCostingSheet({
                   </td>
                   <Td className="font-semibold">{fmt(l.rate)}</Td>
                   <Td>
-                    <CostingNumber tone="blue" width="w-16" ariaLabel={`Dross % for ${l.material_name}`} value={l.dross_pct} onChange={(v) => setLine(l.material_code, { dross_pct: v ?? 0 })} />
+                    <CostingNumber tone="blue" missing={lossMissingCodes.has(l.material_code) && !(Number(l.dross_pct) > 0)} width="w-16" ariaLabel={`Dross % for ${l.material_name}`} value={l.dross_pct} onChange={(v) => setLine(l.material_code, { dross_pct: v ?? 0 })} />
                   </Td>
                   <Td>
-                    <CostingNumber tone="blue" width="w-16" ariaLabel={`Iron % for ${l.material_name}`} value={l.iron_pct} onChange={(v) => setLine(l.material_code, { iron_pct: v ?? 0 })} />
+                    <CostingNumber tone="blue" missing={lossMissingCodes.has(l.material_code) && !(Number(l.iron_pct) > 0)} width="w-16" ariaLabel={`Iron % for ${l.material_name}`} value={l.iron_pct} onChange={(v) => setLine(l.material_code, { iron_pct: v ?? 0 })} />
                   </Td>
                   <Td>
-                    <CostingNumber tone="blue" width="w-16" ariaLabel={`Melt loss % for ${l.material_name}`} value={l.melt_loss_pct} onChange={(v) => setLine(l.material_code, { melt_loss_pct: v ?? 0 })} />
+                    <CostingNumber tone="blue" missing={lossMissingCodes.has(l.material_code) && !(Number(l.melt_loss_pct) > 0)} width="w-16" ariaLabel={`Melt loss % for ${l.material_name}`} value={l.melt_loss_pct} onChange={(v) => setLine(l.material_code, { melt_loss_pct: v ?? 0 })} />
                   </Td>
                   <Td>{fmt(l.recovery_pct)}</Td>
                   <Td>{fmt(l.expected_output_kg, 0)}</Td>

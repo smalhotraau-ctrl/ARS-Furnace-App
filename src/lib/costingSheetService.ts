@@ -144,6 +144,25 @@ export async function fetchMaterialStandards(): Promise<MaterialStandard[]> {
   return [...byCode.values()]
 }
 
+/**
+ * Saves only the loss % (dross / iron / melt loss) of materials, e.g. typed on a costing sheet for a
+ * material that had none yet (owner decision, Dec 2026: loss % is compulsory when pricing a batch).
+ * Composition is left untouched.
+ */
+export async function saveLossStandards(
+  user: AppUser,
+  rows: Array<{ material_code: string; dross_pct: number; iron_pct: number; melt_loss_pct: number }>,
+): Promise<void> {
+  if (rows.length === 0) return
+  const { error } = await furnace()
+    .from('material_loss_standards')
+    .upsert(
+      rows.map((r) => ({ ...r, updated_by: user.id, updated_at: new Date().toISOString() })),
+      { onConflict: 'material_code' },
+    )
+  if (error) throw error
+}
+
 export async function saveMaterialStandards(user: AppUser, rows: MaterialStandard[]): Promise<void> {
   if (rows.length === 0) return
   // Older rows may spell an element in mixed case ("Si"). Reuse the existing spelling so the
