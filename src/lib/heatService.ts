@@ -1295,6 +1295,19 @@ async function runHeatQueueSync(): Promise<number> {
         heat_id: resolveHeatId(String(action.payload.heat_id)),
       }
       const { row, error } = await insertIdempotent(furnace, 'cycle_log', payload)
+      const pgError = error as { code?: string; message?: string } | null
+      if (pgError?.code === '23505' && String(pgError.message ?? '').includes('one_open_stage_per_heat')) {
+        // This stage is already running on the server (a second tap, or another phone): the
+        // database refused the duplicate (migration 57). Drop it here instead of retrying forever.
+        setCachedCycleLog(getCachedCycleLog().filter((e) => e._localId !== action.localId))
+        for (const queued of getHeatQueue()) {
+          if (queued.kind === 'cycle_finish' && (queued.localId === action.localId || queued.entryId === action.localId)) {
+            removeHeatQueueAction(queued.queueId)
+          }
+        }
+        removeHeatQueueAction(action.queueId)
+        continue
+      }
       if (error || !row) {
         if (error) recordSyncError(action, error)
         continue
