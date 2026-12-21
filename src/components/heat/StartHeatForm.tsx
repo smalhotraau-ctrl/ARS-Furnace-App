@@ -4,6 +4,7 @@ import type { FurnaceOption } from '../../types/batchPlan'
 import { BilingualText } from '../ui/BilingualText'
 import { useLanguage } from '../../context/LanguageContext'
 import { Chip } from './NumberPadSheet'
+import { heatNoFromNumber } from '../../lib/heatNumber'
 
 interface StartHeatFormProps {
   furnaces: FurnaceOption[]
@@ -48,7 +49,9 @@ export function StartHeatForm({
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   // Confirm step: suggested heat number, editable before the heat starts.
-  const [confirmNo, setConfirmNo] = useState<{ suggested: string; value: string } | null>(null)
+  // value = only the number part; the prefix (furnace, month, year) is fixed, e.g. CL26-.
+  const [confirmNo, setConfirmNo] = useState<{ suggested: string; prefix: string; value: string } | null>(null)
+  const typedNo = confirmNo ? heatNoFromNumber(confirmNo.prefix, confirmNo.value) : null
 
   const filteredPlans = batchPlans.filter((p) => gradeCode && p.grade_code === gradeCode)
 
@@ -76,7 +79,10 @@ export function StartHeatForm({
     try {
       const suggested = await suggestHeatNo(furnaceCode)
       if (!suggested) setError(t('Furnace has no heat code letter configured.', 'इस फर्नेस का हीट कोड अक्षर सेट नहीं है।'))
-      else setConfirmNo({ suggested, value: suggested })
+      else {
+        const prefix = suggested.slice(0, suggested.lastIndexOf('-') + 1)
+        setConfirmNo({ suggested, prefix, value: suggested.slice(prefix.length) })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Could not get the next heat number.', 'अगला हीट नंबर नहीं मिला।'))
     }
@@ -102,7 +108,7 @@ export function StartHeatForm({
       customer: customer.trim() || null,
       fuel_reading: null,
       emergency,
-      heat_no: emergency ? null : (confirmNo?.value ?? null),
+      heat_no: emergency ? null : typedNo,
     })
     if (result.error) {
       const taken = result.error.match(/^Heat number (.+) is already used/)
@@ -219,24 +225,28 @@ export function StartHeatForm({
       {online && confirmNo ? (
         <div className="space-y-3 rounded-2xl border-2 border-emerald-500/60 bg-slate-900/60 p-4">
           <BilingualText as="p" en="Heat number" hi="हीट नंबर" className="font-semibold" />
-          <input
-            value={confirmNo.value}
-            disabled={submitting}
-            onChange={(e) => {
-              setConfirmNo({ ...confirmNo, value: e.target.value.toUpperCase() })
-              setError(null)
-            }}
-            autoCapitalize="characters"
-            aria-label={t('Heat number', 'हीट नंबर')}
-            className="min-h-14 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
-          />
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-extrabold tracking-wide text-emerald-300">{confirmNo.prefix}</span>
+            <input
+              value={confirmNo.value}
+              disabled={submitting}
+              inputMode="numeric"
+              maxLength={3}
+              onChange={(e) => {
+                setConfirmNo({ ...confirmNo, value: e.target.value.replace(/\D/g, '').slice(0, 3) })
+                setError(null)
+              }}
+              aria-label={t('Heat number (only the number part)', 'हीट नंबर (सिर्फ़ नंबर)')}
+              className="min-h-14 w-28 rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
+            />
+          </div>
           <p className="text-sm text-slate-300">
             {t(
-              'Check it matches the number on your heat sheet. Change it here if needed.',
-              'देखें कि यह आपकी हीट शीट के नंबर से मिलता है। ज़रूरत हो तो यहीं बदलें।',
+              'Check the number matches your heat sheet. Change only the number if needed.',
+              'देखें कि नंबर आपकी हीट शीट से मिलता है। ज़रूरत हो तो सिर्फ़ नंबर बदलें।',
             )}
           </p>
-          {confirmNo.value.trim().toUpperCase() !== confirmNo.suggested && (
+          {typedNo && typedNo !== confirmNo.suggested && (
             <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
               {t(
                 `Changed from ${confirmNo.suggested}. Plant Head will see this change.`,
@@ -246,11 +256,11 @@ export function StartHeatForm({
           )}
           <button
             type="button"
-            disabled={disabled || submitting || !confirmNo.value.trim()}
+            disabled={disabled || submitting || !typedNo}
             onClick={() => void handleSubmit(false)}
             className="min-h-14 w-full rounded-xl bg-emerald-500 text-lg font-semibold text-on-accent disabled:opacity-50"
           >
-            {t(`Start heat ${confirmNo.value.trim().toUpperCase()}`, `हीट ${confirmNo.value.trim().toUpperCase()} शुरू करें`)}
+            {typedNo ? t(`Start heat ${typedNo}`, `हीट ${typedNo} शुरू करें`) : t('Enter the heat number', 'हीट नंबर डालें')}
           </button>
           <button
             type="button"

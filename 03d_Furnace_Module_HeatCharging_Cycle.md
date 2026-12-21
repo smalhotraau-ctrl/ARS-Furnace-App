@@ -168,6 +168,9 @@ raises no flag — this is about catching stages that ran long, not penalizing e
     sheet). Supervisor (heat not closed), Plant Head and Owner can also change it later on the heat.
     Every change is logged and checked (acknowledged) by the Plant Head or Owner, never by the person
     who made it. Numbers must be unique; a change needs a connection so duplicates are caught.
+  - **One style (owner decision, Dec 2026, migration 56):** every heat number is furnace letter + month
+    letter + year, a dash, and a 2–3 digit number (AL26-07). Only the number part can be typed or changed;
+    the database refuses any other style.
 - [ ] Starting a heat requires connectivity except via the explicit Emergency Start path,
       which uses a placeholder code auto-upgraded on sync.
 - [ ] Database-level constraint prevents a second active heat on the same furnace.
