@@ -4,6 +4,7 @@ import { BilingualText } from '../components/ui/BilingualText'
 import { LanguageToggle } from '../components/ui/LanguageToggle'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { useLanguage } from '../context/LanguageContext'
+import { FLOOR_SIGN_IN_HOURS, wasSignedOutForTime } from '../lib/sessionLimit'
 
 function loginErrorCopy(message: string): { en: string; hi: string } {
   if (message === INACTIVE_LOGIN_MESSAGE) {
@@ -28,6 +29,7 @@ export function LoginScreen() {
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [timedOut] = useState(wasSignedOutForTime)
 
   const canSubmit = username.trim().length > 0 && pin.length === 6
 
@@ -53,6 +55,14 @@ export function LoginScreen() {
             <ThemeToggle />
           </div>
         </div>
+        {timedOut && (
+          <p className="rounded-xl border border-sky-500/40 bg-sky-950/40 px-4 py-3 text-sky-100" role="status">
+            {t(
+              'Your sign-in has ended (sign-in lasts one shift). Please sign in again with your PIN.',
+              'आपका साइन-इन समाप्त हो गया (साइन-इन एक शिफ्ट तक रहता है)। कृपया अपने पिन से फिर साइन इन करें।',
+            )}
+          </p>
+        )}
         <p className="text-sm text-slate-400">
           {t('Enter your username and 6-digit PIN.', 'अपना उपयोगकर्ता नाम और 6 अंकों का पिन दर्ज करें।')}
         </p>
@@ -91,6 +101,13 @@ export function LoginScreen() {
             <span className="block text-sm">{errorCopy.hi}</span>
           </p>
         )}
+
+        <p className="text-sm text-slate-400">
+          {t(
+            `Forgot your PIN? Ask the Owner to reset it. Floor sign-ins end after ${FLOOR_SIGN_IN_HOURS} hours.`,
+            `पिन भूल गए? मालिक से रीसेट करवाएँ। फ्लोर साइन-इन ${FLOOR_SIGN_IN_HOURS} घंटे बाद समाप्त होता है।`,
+          )}
+        </p>
 
         <button
           type="submit"

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { supabase } from '../lib/supabaseClient'
+import { clearSignedIn, markSignedIn } from '../lib/sessionLimit'
 import { isUserRole, type AppUser, type UserRole } from '../types/auth'
 
 interface AuthContextValue {
@@ -113,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut()
         return INACTIVE_LOGIN_MESSAGE
       }
+      markSignedIn()
       setUser(profile)
     }
 
@@ -125,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     await supabase.auth.signOut()
+    clearSignedIn()
     setUser(null)
   }, [])
 
