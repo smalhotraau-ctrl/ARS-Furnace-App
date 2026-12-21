@@ -12,6 +12,7 @@ import { spectroDueState } from '../lib/spectroDue'
 import type { SpectroReport } from '../types/spectro'
 import { CycleStageGrid } from '../components/heat/CycleStageGrid'
 import { HeatDetailHeader } from '../components/heat/HeatDetailHeader'
+import { HeatNoChangeCard } from '../components/heat/HeatNoChangeCard'
 import { DownloadHeatSheetButton } from '../components/heat/DownloadHeatSheetButton'
 import { HeatList } from '../components/heat/HeatList'
 import { MakerCheckerForms } from '../components/heat/MakerCheckerForms'
@@ -35,6 +36,9 @@ import {
   fetchChargeLines,
   fetchCycleLog,
   fetchHeatNoCorrections,
+  acknowledgeHeatNoChange,
+  changeHeatNo,
+  suggestHeatNo,
   fetchHeats,
   fetchMainFurnacesForHeat,
   fetchTempReadings,
@@ -59,7 +63,7 @@ import { fetchCycleStageTimeStandards, syncCycleTimeQueue } from '../lib/cycleTi
 import { heatStatusForCycleStage, runningStages, shouldAdvanceHeatStatus } from '../lib/heatStatus'
 import type { CycleStageTimeStandardRow } from '../types/cycleTime'
 import type { BatchPlan, FurnaceOption, MaterialOption } from '../types/batchPlan'
-import type { ChargeLine, CycleLogEntry, Heat, TempReading } from '../types/heat'
+import type { ChargeLine, CycleLogEntry, Heat, HeatNoCorrection, TempReading } from '../types/heat'
 import { isActiveHeat, occupiesFurnace, type CycleStage } from '../types/heat'
 import { StageStartWarning, type StageStartChoice } from '../components/heat/StageStartWarning'
 
@@ -90,6 +94,8 @@ export function HeatChargingPage() {
   const [pendingCorrections, setPendingCorrections] = useState<
     Array<{ id: string; heat_id: string; original_heat_no: string; requested_heat_no: string; reason: string }>
   >([])
+  // Heat-number changes made directly on a heat, still waiting for Plant Head / Owner to check.
+  const [heatNoChanges, setHeatNoChanges] = useState<HeatNoCorrection[]>([])
   const [showHistory, setShowHistory] = useState(false)
   const [savedVisible, setSavedVisible] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -116,8 +122,11 @@ export function HeatChargingPage() {
   const canViewCycle =
     role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'admin_owner'
   const canRequestCancel = role === 'plant_head'
-  const canRequestCorrection = role === 'plant_head'
+  // Heat numbers are now changed directly on the heat (owner decision, Dec 2026); Plant Head no
+  // longer raises requests. Old pending requests can still be decided by the Owner.
+  const canRequestCorrection = false
   const canDecide = role === 'admin_owner'
+  const canAckHeatNo = role === 'plant_head' || role === 'admin_owner'
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
   // Plant Head / Owner use this screen on a desktop: heat list beside the heat, charging and
   // cycle side by side. Supervisor and QA keep the phone layout with Charge / Cycle tabs.
@@ -175,12 +184,13 @@ export function HeatChargingPage() {
       }
 
       if (canDecide && navigator.onLine) {
-        const [cancels, corrections] = await Promise.all([
-          fetchCancelRequests().catch(() => []),
-          fetchHeatNoCorrections().catch(() => []),
-        ])
+        const cancels = await fetchCancelRequests().catch(() => [])
         setPendingCancels(cancels.filter((r) => r.status === 'pending'))
-        setPendingCorrections(corrections.filter((r) => r.status === 'pending'))
+      }
+      if ((canStartAndCharge || canAckHeatNo) && navigator.onLine) {
+        const corrections = await fetchHeatNoCorrections().catch(() => [])
+        if (canDecide) setPendingCorrections(corrections.filter((r) => r.status === 'pending'))
+        setHeatNoChanges(corrections.filter((r) => r.status === 'applied'))
       }
       setPendingUploads(getHeatPendingCount())
       setSyncErrors(getHeatSyncErrors())
@@ -191,7 +201,7 @@ export function HeatChargingPage() {
     } finally {
       setLoading(false)
     }
-  }, [canDecide, canViewCycle])
+  }, [canDecide, canViewCycle, canStartAndCharge, canAckHeatNo])
 
   useEffect(() => {
     void refreshData()
@@ -406,6 +416,7 @@ export function HeatChargingPage() {
                 batchPlans={batchPlans}
                 gradeCodes={gradeCodes}
                 busyFurnaces={busyFurnaces}
+                suggestHeatNo={suggestHeatNo}
                 onStart={async (values) => {
                   const result = await startHeat(user!, values, heats)
                   if (result.error) return { error: result.error }
@@ -467,6 +478,37 @@ export function HeatChargingPage() {
                   tempReadings={tempReadings}
                 />
               }
+            />
+
+            <HeatNoChangeCard
+              key={selectedHeat.id}
+              heat={selectedHeat}
+              canChange={
+                role === 'admin_owner' ||
+                (role === 'plant_head' && selectedHeat.status !== 'Cancelled') ||
+                (canStartAndCharge && selectedHeat.status !== 'Closed' && selectedHeat.status !== 'Cancelled')
+              }
+              canAcknowledge={canAckHeatNo}
+              currentUserId={user!.id}
+              unchecked={heatNoChanges.filter(
+                (c) => c.heat_id === selectedHeat.id || c.heat_id === selectedHeat._localId,
+              )}
+              onChange={async (newNo, reason) => {
+                const result = await changeHeatNo(user!, selectedHeat, newNo, reason)
+                if (result.heatNo) {
+                  patchSelected({ ...selectedHeat, heat_no: result.heatNo })
+                  await flushSyncState()
+                  showSaved()
+                  void refreshData()
+                }
+                return result
+              }}
+              onAcknowledge={async (id) => {
+                acknowledgeHeatNoChange(user!, id)
+                setHeatNoChanges((prev) => prev.filter((c) => c.id !== id))
+                await flushSyncState()
+                showSaved()
+              }}
             />
 
             {/* Cycle done: point straight to where the weights are entered. */}

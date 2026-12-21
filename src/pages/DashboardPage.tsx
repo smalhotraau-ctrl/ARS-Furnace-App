@@ -16,6 +16,7 @@ import {
   fetchActiveMaterials,
   fetchCycleLog,
   fetchHeatNoCorrections,
+  acknowledgeHeatNoChange,
   fetchHeats,
   fetchMainFurnacesForHeat,
   loadLocalHeats,
@@ -266,6 +267,7 @@ export function DashboardPage() {
       {!loading && isPlantRole && (
         <PlantDashboard
           role={role}
+          currentUserId={user!.id}
           heats={heats}
           yieldFlags={yieldFlags}
           cycleTimeFlags={cycleTimeFlags}
@@ -292,6 +294,10 @@ export function DashboardPage() {
           onAcknowledgeException={async (kind, ref, heatId) => {
             await acknowledgeException(user!, kind, ref, heatId)
             setExceptionAcks((prev) => new Set(prev).add(ackKey(kind, ref)))
+          }}
+          onAcknowledgeHeatNoChange={async (id) => {
+            acknowledgeHeatNoChange(user!, id)
+            setHeatNoCorrections((prev) => prev.map((c) => (c.id === id ? { ...c, status: 'acknowledged' } : c)))
           }}
           onAcknowledgeCycleTimeFlag={async (flag, note) => {
             await acknowledgeCycleStageTimeFlag(user!, flag, note)

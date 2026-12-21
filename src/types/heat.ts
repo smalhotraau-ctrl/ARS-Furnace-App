@@ -151,7 +151,9 @@ export interface HeatNoCorrection {
   requested_by: string
   requested_at: string
   reason: string
-  status: 'pending' | 'approved' | 'rejected'
+  // pending/approved/rejected: Plant Head request decided by Owner (old flow).
+  // applied: changed directly on the heat, waiting for Plant Head / Owner to check; acknowledged: checked.
+  status: 'pending' | 'approved' | 'rejected' | 'applied' | 'acknowledged'
   decided_by: string | null
   decided_at: string | null
 }

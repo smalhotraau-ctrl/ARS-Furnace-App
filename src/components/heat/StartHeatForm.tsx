@@ -14,6 +14,8 @@ interface StartHeatFormProps {
   disabled?: boolean
   /** Furnace picked already (e.g. tapped on the dashboard). */
   initialFurnace?: string
+  /** Next automatic heat number for a furnace, shown for the Supervisor to confirm or change. */
+  suggestHeatNo: (furnaceCode: string) => Promise<string | null>
   onStart: (values: {
     furnace_code: string
     grade_code: string
@@ -21,6 +23,7 @@ interface StartHeatFormProps {
     customer: string | null
     fuel_reading: number | null
     emergency: boolean
+    heat_no?: string | null
   }) => Promise<{ error?: string }>
 }
 
@@ -31,6 +34,7 @@ export function StartHeatForm({
   busyFurnaces,
   disabled = false,
   initialFurnace = '',
+  suggestHeatNo,
   onStart,
 }: StartHeatFormProps) {
   const { t } = useLanguage()
@@ -43,6 +47,8 @@ export function StartHeatForm({
   const [emergencyAck, setEmergencyAck] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Confirm step: suggested heat number, editable before the heat starts.
+  const [confirmNo, setConfirmNo] = useState<{ suggested: string; value: string } | null>(null)
 
   const filteredPlans = batchPlans.filter((p) => gradeCode && p.grade_code === gradeCode)
 
@@ -54,8 +60,27 @@ export function StartHeatForm({
 
   function handleGradeChange(nextGrade: string) {
     setGradeCode(nextGrade)
+    setConfirmNo(null)
     const plan = batchPlans.find((p) => p.id === batchPlanId)
     if (plan && nextGrade && plan.grade_code !== nextGrade) setBatchPlanId('')
+  }
+
+  // First tap on Start: show the suggested number so the Supervisor can match it to the heat sheet.
+  async function askHeatNo() {
+    if (!furnaceCode || !gradeCode) {
+      setError(t('Furnace and grade are required.', 'फर्नेस और ग्रेड चुनें।'))
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      const suggested = await suggestHeatNo(furnaceCode)
+      if (!suggested) setError(t('Furnace has no heat code letter configured.', 'इस फर्नेस का हीट कोड अक्षर सेट नहीं है।'))
+      else setConfirmNo({ suggested, value: suggested })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Could not get the next heat number.', 'अगला हीट नंबर नहीं मिला।'))
+    }
+    setSubmitting(false)
   }
 
   async function handleSubmit(emergency: boolean) {
@@ -77,9 +102,13 @@ export function StartHeatForm({
       customer: customer.trim() || null,
       fuel_reading: null,
       emergency,
+      heat_no: emergency ? null : (confirmNo?.value ?? null),
     })
-    if (result.error) setError(result.error)
-    else {
+    if (result.error) {
+      const taken = result.error.match(/^Heat number (.+) is already used/)
+      setError(taken ? t(result.error, `हीट नंबर ${taken[1]} पहले से किसी और हीट का है।`) : result.error)
+    } else {
+      setConfirmNo(null)
       setFurnaceCode('')
       setBatchPlanId('')
       setGradeCode('')
@@ -102,7 +131,7 @@ export function StartHeatForm({
         className="text-xl font-bold text-slate-100"
       />
       <p className="text-sm text-slate-400">
-        {t('Heat number is system-generated', 'हीट नंबर स्वचालित')}
+        {t('You confirm the heat number after tapping Start.', 'स्टार्ट दबाने के बाद हीट नंबर की पुष्टि करें।')}
       </p>
 
       <div className="space-y-2">
@@ -116,7 +145,10 @@ export function StartHeatForm({
                 key={f.code}
                 type="button"
                 disabled={disabled || Boolean(busyWith)}
-                onClick={() => setFurnaceCode(f.code)}
+                onClick={() => {
+                  setFurnaceCode(f.code)
+                  setConfirmNo(null)
+                }}
                 className={`flex min-h-[72px] flex-col items-center justify-center rounded-2xl border-2 px-1 ${
                   busyWith
                     ? 'cursor-not-allowed border-slate-800 bg-slate-900 text-slate-500'
@@ -184,11 +216,56 @@ export function StartHeatForm({
         <p className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-red-200">{error}</p>
       )}
 
-      {online ? (
+      {online && confirmNo ? (
+        <div className="space-y-3 rounded-2xl border-2 border-emerald-500/60 bg-slate-900/60 p-4">
+          <BilingualText as="p" en="Heat number" hi="हीट नंबर" className="font-semibold" />
+          <input
+            value={confirmNo.value}
+            disabled={submitting}
+            onChange={(e) => {
+              setConfirmNo({ ...confirmNo, value: e.target.value.toUpperCase() })
+              setError(null)
+            }}
+            autoCapitalize="characters"
+            aria-label={t('Heat number', 'हीट नंबर')}
+            className="min-h-14 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-2xl font-extrabold tracking-wide text-emerald-300"
+          />
+          <p className="text-sm text-slate-300">
+            {t(
+              'Check it matches the number on your heat sheet. Change it here if needed.',
+              'देखें कि यह आपकी हीट शीट के नंबर से मिलता है। ज़रूरत हो तो यहीं बदलें।',
+            )}
+          </p>
+          {confirmNo.value.trim().toUpperCase() !== confirmNo.suggested && (
+            <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+              {t(
+                `Changed from ${confirmNo.suggested}. Plant Head will see this change.`,
+                `${confirmNo.suggested} से बदला गया। प्लांट हेड यह बदलाव देखेंगे।`,
+              )}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={disabled || submitting || !confirmNo.value.trim()}
+            onClick={() => void handleSubmit(false)}
+            className="min-h-14 w-full rounded-xl bg-emerald-500 text-lg font-semibold text-on-accent disabled:opacity-50"
+          >
+            {t(`Start heat ${confirmNo.value.trim().toUpperCase()}`, `हीट ${confirmNo.value.trim().toUpperCase()} शुरू करें`)}
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setConfirmNo(null)}
+            className="min-h-11 w-full text-sm font-semibold text-slate-400 underline underline-offset-4"
+          >
+            {t('Back', 'वापस')}
+          </button>
+        </div>
+      ) : online ? (
         <button
           type="button"
           disabled={disabled || submitting}
-          onClick={() => void handleSubmit(false)}
+          onClick={() => void askHeatNo()}
           className="min-h-14 w-full rounded-xl bg-emerald-500 text-lg font-semibold text-on-accent disabled:opacity-50"
         >
           {t('Start Heat', 'हीट शुरू करें')}

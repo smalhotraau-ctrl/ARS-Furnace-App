@@ -28,7 +28,7 @@
 | Heat — Spectro | View | Enter process/final reports, correction suggestion | View | View |
 | Heat — Output & Close | Enter output figures only (does not close) | Verify & close (either QA or Plant Head) | Verify & close (either QA or Plant Head) | View |
 | Heat — Cancel | No access | No access | Maker (request only) | Checker |
-| Heat-number correction | No access | No access | Maker (manual edit request) | Checker |
+| Heat-number correction | Confirm at start; change on the heat (logged) | No access | Change on the heat (logged); acknowledge others' changes | Change; acknowledge others' changes |
 | Bundling | Enter | View | View | View |
 | Dispatch | Enter | Enter | Enter | View |
 | Pit Furnace — production | Enter | View | View | View |

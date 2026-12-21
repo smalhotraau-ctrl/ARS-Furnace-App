@@ -29,6 +29,8 @@ import { OpenHint } from '../ui/OpenHint'
 
 interface PlantDashboardProps {
   role: 'plant_head' | 'admin_owner'
+  /** Logged-in user: their own heat-number changes are checked by someone else. */
+  currentUserId: string
   heats: Heat[]
   yieldFlags: HeatOutputFlag[]
   cycleTimeFlags: CycleStageTimeFlag[]
@@ -52,6 +54,8 @@ interface PlantDashboardProps {
   onAcknowledgeYieldFlag: (flag: HeatOutputFlag, note: string | null) => Promise<void>
   onAcknowledgeCycleTimeFlag: (flag: CycleStageTimeFlag, note: string | null) => Promise<void>
   onAcknowledgeException: (kind: ExceptionKind, ref: string, heatId: string | null) => Promise<void>
+  /** Plant Head / Owner check a heat-number change made directly on a heat. */
+  onAcknowledgeHeatNoChange: (correctionId: string) => Promise<void>
 }
 
 // Plant Head / Owner dashboard, top to bottom: four summary boxes, what waits for a decision,
@@ -59,6 +63,7 @@ interface PlantDashboardProps {
 // Sections with nothing in them collapse to one quiet line.
 export function PlantDashboard({
   role,
+  currentUserId,
   heats,
   yieldFlags,
   cycleTimeFlags,
@@ -81,6 +86,7 @@ export function PlantDashboard({
   onAcknowledgeYieldFlag,
   onAcknowledgeCycleTimeFlag,
   onAcknowledgeException,
+  onAcknowledgeHeatNoChange,
 }: PlantDashboardProps) {
   const { t } = useLanguage()
   const isOwner = role === 'admin_owner'
@@ -95,6 +101,7 @@ export function PlantDashboard({
   // ---- Waiting for a decision ----
   const pendingCancels = cancelRequests.filter((r) => r.status === 'pending')
   const pendingCorrections = heatNoCorrections.filter((r) => r.status === 'pending')
+  const heatNoChanges = heatNoCorrections.filter((r) => r.status === 'applied' && r.requested_by !== currentUserId)
   const pendingChanges = changeRequests.filter((r) => r.status === 'pending')
   const pendingUserChanges = isOwner ? userChangeRequests.filter((r) => r.status === 'pending') : []
   const heatIds = new Set(heats.map((h) => h.id))
@@ -163,6 +170,7 @@ export function PlantDashboard({
     .filter((w) => w.clock.overdue && !weighmentAcks.has(ackKey('weighment_overdue', w.heat.id)))
     .sort((a, b) => a.clock.dueAt - b.clock.dueAt)
   const exceptionCount =
+    heatNoChanges.length +
     overdueWeighments.length +
     yieldFlags.length +
     cycleTimeFlags.length +
@@ -230,6 +238,21 @@ export function PlantDashboard({
         empty={t('No open exceptions — all clear.', 'कोई खुला अपवाद नहीं — सब ठीक।')}
         note={t('Reminders only, the floor is never stopped. Acknowledge once you have looked at it.', 'केवल याद दिलाने के लिए, काम नहीं रुकता। देखने के बाद स्वीकार करें।')}
       >
+        <Group title={t('Heat number changed', 'हीट नंबर बदला')} count={heatNoChanges.length}>
+          {heatNoChanges.map((r) => (
+            <Row
+              key={r.id}
+              onOpen={() => goTo('heat', { heatId: r.heat_id })}
+              onAcknowledge={() => onAcknowledgeHeatNoChange(r.id)}
+            >
+              <span className="font-semibold text-slate-100">
+                {r.original_heat_no} → {r.requested_heat_no}
+              </span>
+              <HeatStarted at={startedAt(r.heat_id)} />
+              <span className="text-sm text-slate-400">{r.reason}</span>
+            </Row>
+          ))}
+        </Group>
         <Group title={t('Weighment overdue', 'वज़न में देरी')} count={overdueWeighments.length}>
           {overdueWeighments.map(({ heat, clock }) => (
             <Row

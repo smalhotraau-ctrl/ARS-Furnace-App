@@ -414,6 +414,8 @@ export async function startHeat(
     customer: string | null
     fuel_reading: number | null
     emergency: boolean
+    /** Number confirmed or typed by the Supervisor (online start only). */
+    heat_no?: string | null
   },
   heats: Heat[],
 ): Promise<{ heat: Heat; error?: string }> {
@@ -439,6 +441,16 @@ export async function startHeat(
       return { heat: {} as Heat, error: 'Furnace has no heat code letter configured.' }
     }
     heatNo = await generateNextHeatNo(params.furnace_code, furnaceInfo.heat_code_letter)
+  }
+  const suggestedNo = heatNo
+  if (!emergency && params.heat_no) {
+    const typed = normalizeHeatNo(params.heat_no)
+    if (typed !== suggestedNo) {
+      const problem = heatNoProblem(typed)
+      if (problem) return { heat: {} as Heat, error: problem.en }
+      if (await isHeatNoTaken(typed)) return { heat: {} as Heat, error: `Heat number ${typed} is already used by another heat.` }
+      heatNo = typed
+    }
   }
 
   const insert: HeatInsert = {
@@ -470,10 +482,106 @@ export async function startHeat(
 
   upsertLocalHeat(localHeat)
   enqueueHeatAction({ kind: 'heat_insert', localId, payload: insert, emergency })
+  if (heatNo !== suggestedNo) {
+    // Supervisor changed the suggested number at start: logged for Plant Head / Owner to check.
+    enqueueHeatNoChange(user, localId, suggestedNo, heatNo, 'Set by Supervisor at heat start')
+  }
 
   if (navigator.onLine) void syncHeatQueue()
 
   return { heat: localHeat }
+}
+
+// ---- Heat number: confirm at start, change on the heat, checked by Plant Head / Owner ----
+
+export function normalizeHeatNo(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, '')
+}
+
+/** Readable reason a heat number can't be used, or null when it is fine. */
+export function heatNoProblem(heatNo: string): { en: string; hi: string } | null {
+  if (heatNo.length < 3 || heatNo.length > 20) {
+    return { en: 'Heat number must be 3 to 20 characters.', hi: 'हीट नंबर 3 से 20 अक्षर का होना चाहिए।' }
+  }
+  if (!/^[A-Z0-9][A-Z0-9\-/]*$/.test(heatNo)) {
+    return { en: 'Use only letters, numbers, - and /.', hi: 'केवल अक्षर, अंक, - और / इस्तेमाल करें।' }
+  }
+  return null
+}
+
+/** True when another heat (on the server or still on this phone) already has this number. */
+export async function isHeatNoTaken(heatNo: string, exceptHeatId?: string): Promise<boolean> {
+  const local = getCachedHeats().some(
+    (h) => normalizeHeatNo(h.heat_no) === heatNo && h.id !== exceptHeatId && h._localId !== exceptHeatId,
+  )
+  if (local) return true
+  const { data, error } = await furnace().from('heats').select('id').eq('heat_no', heatNo).limit(1)
+  if (error) throw error
+  const serverId = exceptHeatId ? resolveHeatId(exceptHeatId) : undefined
+  return (data ?? []).some((row) => String(row.id) !== serverId && String(row.id) !== exceptHeatId)
+}
+
+/** Next automatic number for a furnace, shown to the Supervisor to confirm before the heat starts. */
+export async function suggestHeatNo(furnaceCode: string): Promise<string | null> {
+  const info = await fetchFurnaceWithLetter(furnaceCode)
+  if (!info?.heat_code_letter) return null
+  return generateNextHeatNo(furnaceCode, info.heat_code_letter)
+}
+
+function enqueueHeatNoChange(user: AppUser, heatId: string, fromNo: string, toNo: string, reason: string) {
+  const localId = crypto.randomUUID()
+  enqueueHeatAction({
+    kind: 'correction_request',
+    localId,
+    payload: {
+      heat_id: heatId,
+      original_heat_no: fromNo,
+      requested_heat_no: toNo,
+      requested_by: user.id,
+      reason,
+      status: 'applied',
+      idempotency_key: localId,
+    },
+  })
+}
+
+/**
+ * Change a heat's number straight away (Supervisor, Plant Head or Owner). Needs a connection, so a
+ * duplicate number is caught before saving. The change is logged for Plant Head / Owner to check.
+ */
+export async function changeHeatNo(
+  user: AppUser,
+  heat: Heat,
+  newHeatNo: string,
+  reason: string,
+): Promise<{ heatNo?: string; error?: { en: string; hi: string } }> {
+  const next = normalizeHeatNo(newHeatNo)
+  if (next === normalizeHeatNo(heat.heat_no)) {
+    return { error: { en: 'That is already the heat number.', hi: 'यही पहले से हीट नंबर है।' } }
+  }
+  const problem = heatNoProblem(next)
+  if (problem) return { error: problem }
+  if (!navigator.onLine) {
+    return { error: { en: 'Connect to the internet to change the heat number.', hi: 'हीट नंबर बदलने के लिए इंटरनेट चाहिए।' } }
+  }
+  if (await isHeatNoTaken(next, heat.id)) {
+    return { error: { en: `Heat number ${next} is already used by another heat.`, hi: `हीट नंबर ${next} पहले से किसी और हीट का है।` } }
+  }
+  updateLocalHeat(heat.id, { heat_no: next })
+  enqueueHeatAction({ kind: 'heat_update', heatId: heat.id, payload: { heat_no: next, updated_at: new Date().toISOString() } })
+  enqueueHeatNoChange(user, heat._localId ?? heat.id, heat.heat_no, next, reason.trim() || 'Changed on the heat')
+  void syncHeatQueue()
+  return { heatNo: next }
+}
+
+/** Plant Head / Owner confirm they have seen a heat-number change. */
+export function acknowledgeHeatNoChange(user: AppUser, correctionId: string): void {
+  enqueueHeatAction({
+    kind: 'correction_decide',
+    requestId: correctionId,
+    payload: { status: 'acknowledged', decided_by: user.id, decided_at: new Date().toISOString() },
+  })
+  if (navigator.onLine) void syncHeatQueue()
 }
 
 export async function addChargeLine(
@@ -1256,7 +1364,10 @@ async function runHeatQueueSync(): Promise<number> {
     }
 
     if (action.kind === 'correction_request') {
-      const { row, error } = await insertIdempotent(furnace, 'heat_no_corrections', action.payload)
+      const { row, error } = await insertIdempotent(furnace, 'heat_no_corrections', {
+        ...action.payload,
+        heat_id: resolveHeatId(String(action.payload.heat_id)),
+      })
       if (error || !row) {
         if (error) recordSyncError(action, error)
         continue
