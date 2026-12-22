@@ -55,7 +55,8 @@ function AppShell() {
   function renderScreen() {
     switch (activeScreen) {
       case 'dashboard':
-        return <DashboardPage />
+        // The Dispatch login has no plant dashboard: it opens straight on Dispatch.
+        return user!.role === 'fg_dispatch' ? <DispatchPage /> : <DashboardPage />
       case 'batch':
         return <BatchPlanPage />
       case 'heat':

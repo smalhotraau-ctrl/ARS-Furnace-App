@@ -13,6 +13,16 @@ import type { SpectroReport } from '../types/spectro'
 import { CycleStageGrid } from '../components/heat/CycleStageGrid'
 import { HeatDetailHeader } from '../components/heat/HeatDetailHeader'
 import { HeatNoChangeCard } from '../components/heat/HeatNoChangeCard'
+import { CastingWeightsCard } from '../components/heat/CastingWeightsCard'
+import {
+  addCastingWeighment,
+  fetchCastingWeighments,
+  loadLocalCastingWeighments,
+  removeCastingWeighment,
+  syncCastingQueue,
+  type CastingWeighment,
+} from '../lib/castingService'
+import { getHeatIdAliases } from '../lib/heatOfflineStore'
 import { DownloadHeatSheetButton } from '../components/heat/DownloadHeatSheetButton'
 import { HeatList } from '../components/heat/HeatList'
 import { MakerCheckerForms } from '../components/heat/MakerCheckerForms'
@@ -85,6 +95,7 @@ export function HeatChargingPage() {
   const [chargeLines, setChargeLines] = useState<ChargeLine[]>([])
   const [cycleEntries, setCycleEntries] = useState<CycleLogEntry[]>([])
   const [tempReadings, setTempReadings] = useState<TempReading[]>([])
+  const [castingRows, setCastingRows] = useState<CastingWeighment[]>([])
   const [spectroReports, setSpectroReports] = useState<SpectroReport[]>([])
   const [cycleStageTimeStandards, setCycleStageTimeStandards] = useState<CycleStageTimeStandardRow[]>([])
   const [furnaces, setFurnaces] = useState<FurnaceOption[]>([])
@@ -251,6 +262,13 @@ export function HeatChargingPage() {
       setChargeLines(loadLocalChargeLines(selectedHeat.id))
       setCycleEntries(loadLocalCycleLog(selectedHeat.id))
       setTempReadings(loadLocalTempReadings(selectedHeat.id))
+      setCastingRows(loadLocalCastingWeighments(selectedHeat.id, getHeatIdAliases(selectedHeat.id)))
+      if (navigator.onLine) {
+        const castingHeatId = selectedHeat.id
+        void fetchCastingWeighments(castingHeatId)
+          .then((rows) => setCastingRows(rows))
+          .catch(() => undefined)
+      }
 
       const [lines, entries, readings] = await Promise.all([
         navigator.onLine
@@ -670,6 +688,28 @@ export function HeatChargingPage() {
                 </section>
               )}
             </div>
+
+            {(cycleEntries.some((e) => e.stage === 'casting') ||
+              ['Casting', 'Awaiting Weighment', 'Output Entered', 'Closed'].includes(selectedHeat.status) ||
+              castingRows.length > 0) && (
+              <CastingWeightsCard
+                rows={castingRows}
+                canEdit={canStartAndCharge && ['Planned', 'Charging', 'Melting', 'Casting', 'Awaiting Weighment'].includes(selectedHeat.status)}
+                onAdd={async (kind, grossKg, tareKg) => {
+                  const row = addCastingWeighment(user!, selectedHeat.id, kind, grossKg, tareKg)
+                  setCastingRows((prev) => [...prev, row])
+                  showSaved()
+                  const heatId = selectedHeat.id
+                  await syncCastingQueue()
+                  setCastingRows(loadLocalCastingWeighments(heatId, getHeatIdAliases(heatId)))
+                }}
+                onRemove={async (row) => {
+                  removeCastingWeighment(user!, row)
+                  setCastingRows((prev) => prev.filter((r) => r.id !== row.id))
+                  await syncCastingQueue()
+                }}
+              />
+            )}
 
             <OperatorsCard
               heat={selectedHeat}

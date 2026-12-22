@@ -141,7 +141,14 @@ export async function saveBundle(
 // safe to queue offline like everything else on the floor — the check is always best-effort.
 export async function saveDispatch(
   user: AppUser,
-  header: { party_name: string; invoice_no: string; dispatch_date: string },
+  header: {
+    party_name: string
+    invoice_no: string
+    dispatch_date: string
+    vehicle_no?: string | null
+    weighbridge_gross_kg?: number | null
+    weighbridge_tare_kg?: number | null
+  },
   lines: DispatchLineDraft[],
 ): Promise<{ dispatch: Dispatch; lines: DispatchLine[] }> {
   const now = new Date().toISOString()
@@ -152,6 +159,9 @@ export async function saveDispatch(
     party_name: header.party_name,
     invoice_no: header.invoice_no,
     dispatch_date: header.dispatch_date,
+    vehicle_no: header.vehicle_no ?? null,
+    weighbridge_gross_kg: header.weighbridge_gross_kg ?? null,
+    weighbridge_tare_kg: header.weighbridge_tare_kg ?? null,
     shortage_kg: null,
     shortage_reported_date: null,
     created_by: user.id,

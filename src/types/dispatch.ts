@@ -43,12 +43,26 @@ export interface Dispatch {
   kg_dispatched: number
   shortage_kg: number | null
   shortage_reported_date: string | null
+  /** Big weighbridge at dispatch (migration 58). */
+  vehicle_no?: string | null
+  weighbridge_gross_kg?: number | null
+  weighbridge_tare_kg?: number | null
   created_by: string
   created_at: string
   updated_by: string | null
   updated_at: string | null
   _localId?: string
   _pending?: boolean
+}
+
+/** Weighbridge net vs the kg booked from the heats (small-scale weights), as % of the booked kg. */
+export function weighbridgeVariance(d: Pick<Dispatch, 'kg_dispatched' | 'weighbridge_gross_kg' | 'weighbridge_tare_kg'>):
+  | { net: number; diffKg: number; pct: number }
+  | null {
+  if (d.weighbridge_gross_kg == null || d.weighbridge_tare_kg == null || !(Number(d.kg_dispatched) > 0)) return null
+  const net = Number(d.weighbridge_gross_kg) - Number(d.weighbridge_tare_kg)
+  const diffKg = net - Number(d.kg_dispatched)
+  return { net, diffKg, pct: (diffKg / Number(d.kg_dispatched)) * 100 }
 }
 
 export interface DispatchInsert {

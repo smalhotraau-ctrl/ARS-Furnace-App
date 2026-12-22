@@ -50,3 +50,17 @@ v1's supervisor-only design. Owner has view-only access.
 - [ ] Over-draw against a heat's available stock is a warning, never a hard block.
 - [ ] Supervisor, QA, and Plant Head can all enter dispatch; Owner is view-only.
 - [ ] Shortage field stays editable after the fact, no fixed lockout window in v1.
+
+## Dec 2026 changes (owner decision, migration 58)
+
+- **Casting weights:** during casting each conveyor batch is weighed on the small scale at the packing
+  area. The Supervisor records gross kg and empty trolley kg for every batch (trolleys vary, ~150–200 kg
+  each, 1–2 per pallet; a warning outside 150–400 kg), marked Ingots or Reject/SLO. The net totals
+  pre-fill the output. A wrong batch can be removed (kept on record); weights are never edited.
+- **No casting weights:** the whole weights may still be entered at output, but the Supervisor must give
+  a reason (scale/machine breakdown, forklift breakdown, no staff, or own words). The Owner sees it on
+  the dashboard under "Weights not taken at casting" and acknowledges it.
+- **Dispatch role** (`fg_dispatch`): a phone login that sees only Dispatch and Bundling.
+- **Weighbridge:** each dispatch records vehicle no. and the big weighbridge gross and empty-truck kg.
+  Net is compared with the kg booked from heats (small scale); a difference above 0.5% appears to
+  Plant Head and Owner under "Weighbridge difference" (acknowledgeable). Never blocks the truck.

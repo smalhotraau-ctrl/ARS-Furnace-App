@@ -42,6 +42,20 @@ export async function fetchYieldStandards(): Promise<MaterialYieldStandardRow[]>
   }))
 }
 
+/** Outputs entered without casting weights (with the Supervisor's reason), last 30 days. */
+export async function fetchCastingSkippedOutputs(): Promise<HeatOutput[]> {
+  if (!navigator.onLine) return []
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await furnace()
+    .from('heat_output')
+    .select('*')
+    .not('casting_skip_reason', 'is', null)
+    .gte('recorded_at', since)
+    .order('recorded_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row) => rowToHeatOutput(row as Record<string, unknown>))
+}
+
 export async function fetchHeatOutputsSince(sinceIso: string): Promise<HeatOutput[]> {
   if (navigator.onLine) {
     const { data, error } = await furnace()
@@ -116,6 +130,8 @@ export async function saveHeatOutput(
     exceptional_kg: number | null
   },
   chargedNetKg: number,
+  /** Why the casting batches were not weighed (required by the form when there are none). */
+  castingSkipReason: string | null = null,
 ): Promise<HeatOutput> {
   const now = new Date().toISOString()
   const localId = crypto.randomUUID()
@@ -142,6 +158,7 @@ export async function saveHeatOutput(
     rejection_pct: recovery.rejection_pct,
     iron_pct: recovery.iron_pct,
     burn_loss_pct: recovery.burn_loss_pct,
+    casting_skip_reason: castingSkipReason?.trim() || null,
     recorded_by: user.id,
     idempotency_key: localId,
   }

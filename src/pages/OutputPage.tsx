@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fetchCastingWeighments, loadLocalCastingWeighments, totalsOf, type CastingWeighment } from '../lib/castingService'
+import { getHeatIdAliases } from '../lib/heatOfflineStore'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { scrollToId, useNavigation } from '../context/NavigationContext'
@@ -38,6 +40,7 @@ export function OutputPage() {
   const role = user!.role
 
   const [heats, setHeats] = useState<Heat[]>(() => loadLocalHeats())
+  const [castingRows, setCastingRows] = useState<CastingWeighment[]>([])
   const [selectedHeat, setSelectedHeat] = useState<Heat | null>(null)
   const [chargeLines, setChargeLines] = useState<ChargeLine[]>([])
   const [heatOutput, setHeatOutput] = useState<HeatOutput | null>(null)
@@ -67,6 +70,7 @@ export function OutputPage() {
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
 
   const chargedNetKg = useMemo(() => computeChargedNetKg(chargeLines), [chargeLines])
+  const castingTotals = useMemo(() => totalsOf(castingRows), [castingRows])
 
   function showSaved() {
     setSavedVisible(true)
@@ -120,12 +124,15 @@ export function OutputPage() {
         setHeatOutput(null)
         return
       }
-      const [lines, output] = await Promise.all([
+      setCastingRows(loadLocalCastingWeighments(selectedHeat.id, getHeatIdAliases(selectedHeat.id)))
+      const [lines, output, casting] = await Promise.all([
         navigator.onLine ? fetchChargeLines(selectedHeat.id).catch(() => []) : Promise.resolve([]),
         fetchHeatOutput(selectedHeat.id).catch(() => null),
+        navigator.onLine ? fetchCastingWeighments(selectedHeat.id).catch(() => null) : Promise.resolve(null),
       ])
       setChargeLines(lines)
       setHeatOutput(output)
+      if (casting) setCastingRows(casting)
     }
     void loadHeatDetail()
   }, [selectedHeat])
@@ -223,9 +230,17 @@ export function OutputPage() {
             </>
           ) : canEnterOutput && isActiveHeat(selectedHeat.status) ? (
             <OutputEntryForm
+              key={`${selectedHeat.id}-${castingTotals.batches}-${castingTotals.ingot}`}
               chargedNetKg={chargedNetKg}
-              onSubmit={async (values) => {
-                const output = await saveHeatOutput(user!, selectedHeat, values, chargedNetKg)
+              prefill={{ ingot_kg: castingTotals.ingot, rejection_kg: castingTotals.reject, batches: castingTotals.batches }}
+              onSubmit={async (values, reason) => {
+                const output = await saveHeatOutput(
+                  user!,
+                  selectedHeat,
+                  values,
+                  chargedNetKg,
+                  castingTotals.batches > 0 ? null : reason,
+                )
                 setHeatOutput(output)
                 setHeats((prev) => prev.map((h) => (h.id === selectedHeat.id ? { ...h, status: 'Output Entered' } : h)))
                 setSelectedHeat((prev) => (prev ? { ...prev, status: 'Output Entered' } : prev))

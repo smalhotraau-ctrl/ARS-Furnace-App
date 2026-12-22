@@ -19,7 +19,7 @@ const corsHeaders: Record<string, string> = {
 }
 
 // Furnace roles plus the Raw Material roles (migrations 44 and 51).
-const ROLES = new Set(['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc', 'rm_office'])
+const ROLES = new Set(['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc', 'rm_office', 'fg_dispatch'])
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

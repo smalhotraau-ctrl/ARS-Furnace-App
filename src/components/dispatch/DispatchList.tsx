@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Dispatch, DispatchLine } from '../../types/dispatch'
+import { weighbridgeVariance, type Dispatch, type DispatchLine } from '../../types/dispatch'
 import { useLanguage } from '../../context/LanguageContext'
 import { NumericField, parseNumericField } from '../ui/NumericField'
 
@@ -68,7 +68,19 @@ export function DispatchList({
                   <p className="text-sm text-slate-400">
                     {dispatch.dispatch_date} · {fmt(dispatch.kg_dispatched)} kg · {lines.length}{' '}
                     {lines.length === 1 ? t('heat', 'हीट') : t('heats', 'हीट्स')}
+                    {dispatch.vehicle_no ? ` · ${dispatch.vehicle_no}` : ''}
                   </p>
+                  {(() => {
+                    const v = weighbridgeVariance(dispatch)
+                    if (!v) return null
+                    return (
+                      <p className={`text-sm ${Math.abs(v.pct) > 0.5 ? 'font-semibold text-amber-300' : 'text-emerald-300'}`}>
+                        {t('Weighbridge', 'धर्म-कांटा')} {fmt(v.net)} kg · {v.diffKg > 0 ? '+' : ''}
+                        {fmt(v.diffKg)} kg ({v.pct > 0 ? '+' : ''}
+                        {v.pct.toFixed(2)}%)
+                      </p>
+                    )
+                  })()}
                 </div>
               </div>
               {dispatch._pending && (

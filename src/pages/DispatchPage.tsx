@@ -53,7 +53,7 @@ export function DispatchPage() {
   const [justRecorded, setJustRecorded] = useState<{ dispatch: Dispatch; lines: DispatchLine[] } | null>(null)
   const [pendingUploads, setPendingUploads] = useState(getDispatchPendingCount())
 
-  const canEnter = role === 'supervisor' || role === 'qa' || role === 'plant_head'
+  const canEnter = role === 'supervisor' || role === 'qa' || role === 'plant_head' || role === 'fg_dispatch'
   const showPendingIndicator = role === 'plant_head' || role === 'admin_owner'
 
   function showSaved() {
