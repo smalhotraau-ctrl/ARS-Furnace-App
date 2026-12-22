@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LanguageProvider } from './context/LanguageContext'
 import { NavigationProvider, useNavigation } from './context/NavigationContext'
@@ -18,6 +18,7 @@ import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
 import { RmApp } from './rm/RmApp'
 import { linkedPassNo } from './mnt/lib/passLogic'
+import { syncMntQueue } from './mnt/lib/mntService'
 import { MntApp } from './mnt/MntApp'
 import { BreakdownPage } from './mnt/pages/BreakdownPage'
 import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary'
@@ -34,6 +35,16 @@ function AppShell() {
   const [chosenApp, setChosenApp] = useState<{ role: string; app: ActiveApp } | null>(null)
 
   const [linkedPass] = useState(linkedPassNo)
+
+  // Any login can report a breakdown: one saved without internet uploads later from any screen.
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    const upload = () => void syncMntQueue().catch(() => undefined)
+    upload()
+    window.addEventListener('online', upload)
+    return () => window.removeEventListener('online', upload)
+  }, [userId])
 
   if (loading) return null
   if (!user) return <LoginScreen />

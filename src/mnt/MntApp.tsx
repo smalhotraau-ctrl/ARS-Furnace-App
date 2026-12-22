@@ -74,7 +74,7 @@ export function MntApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (a
           ) : screen === 'repairs' ? (
             <RepairsPage data={data} passes={passes.data} onOpenPass={(key) => openPass({ kind: 'open', key })} onSendOut={role === 'maintenance' ? (ticketKey) => openPass({ kind: 'new', ticketKey }) : undefined} now={now} openKey={ticketKey} onOpen={(k) => { setTicketKey(k); window.scrollTo({ top: 0 }) }} />
           ) : screen === 'machines' ? (
-            <MachinesPage data={data} reload={reload} openCode={machineCode} onOpenCode={(c) => { setMachineCode(c); window.scrollTo({ top: 0 }) }} onOpenTicket={(k) => go('repairs', k)} />
+            <MachinesPage data={data} reload={async () => { await Promise.all([reload(), reloadPasses()]) }} onSendOut={role === 'maintenance' ? (machine) => openPass({ kind: 'new', ticketKey: null, machine }) : undefined} openCode={machineCode} onOpenCode={(c) => { setMachineCode(c); window.scrollTo({ top: 0 }) }} onOpenTicket={(k) => go('repairs', k)} />
           ) : (
             <MntReportsPage data={data} />
           )}

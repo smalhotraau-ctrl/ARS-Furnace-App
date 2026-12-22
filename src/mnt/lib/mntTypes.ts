@@ -5,6 +5,8 @@ export interface MachineType {
   name: string
   nameHi: string
   daily: boolean
+  /** Office and building items: no daily check, and a ticket says where the item is. */
+  facility?: boolean
 }
 
 export interface Machine {
@@ -54,6 +56,11 @@ export interface Ticket {
   key: string
   no: number | null
   machine: string
+  /** Where it is, e.g. "Accounts room". Office and building items. */
+  place?: string | null
+  /** The reporter's department (their login's role) at that time. */
+  dept?: string | null
+  facility?: boolean
   problem: string
   stopped: boolean
   safety: boolean
@@ -77,6 +84,8 @@ export interface ListRequest {
   status: 'pending' | 'approved' | 'rejected'
   by: string
   at: string
+  /** Added by Maintenance itself, without approval. */
+  byMaintenance?: boolean
 }
 
 export interface MntData {

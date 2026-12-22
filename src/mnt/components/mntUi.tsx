@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
+import { ROLE_LABELS, isUserRole } from '../../types/auth'
 import { removeMntAction, type MntQueueAction } from '../lib/mntStore'
 import type { CheckRun, Machine, MntData, Ticket } from '../lib/mntTypes'
 
@@ -32,6 +33,12 @@ export function useNames(data: MntData | null) {
       return h > 0 ? t(`${h} h ${m} min`, `${h} घं ${m} मि`) : t(`${m} min`, `${m} मिनट`)
     },
   }
+}
+
+/** Who reported, with their department: "ravi, Commercial". */
+export function useReporter() {
+  const { t } = useLanguage()
+  return (k: Ticket) => (k.dept && isUserRole(k.dept) ? `${k.by}, ${t(ROLE_LABELS[k.dept].en, ROLE_LABELS[k.dept].hi)}` : k.by)
 }
 
 export function Button({
@@ -111,16 +118,18 @@ export function StatusChip({ ticket }: { ticket: Ticket }) {
 export function TicketCard({ ticket, data, onOpen, extra }: { ticket: Ticket; data: MntData; onOpen: () => void; extra?: ReactNode }) {
   const { t, language } = useLanguage()
   const names = useNames(data)
+  const reporter = useReporter()
   return (
     <button type="button" onClick={onOpen} className="block w-full space-y-1 rounded-2xl border border-slate-700 bg-slate-800/60 p-4 text-left hover:bg-slate-800">
       <span className="flex items-start justify-between gap-2">
         <span className="text-lg font-bold text-slate-100">{names.machine(ticket.machine)}</span>
         <StatusChip ticket={ticket} />
       </span>
+      {ticket.place && <span className="block break-words text-sm text-slate-300">{ticket.place}</span>}
       {ticket.pointEn && <span className="block text-sm text-slate-300">{t(ticket.pointEn, ticket.pointHi ?? ticket.pointEn)}</span>}
       <span className="block break-words text-slate-100">{ticket.problem}</span>
       <span className="block text-sm text-slate-400">
-        {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')} · {ticket.by} · {formatWhen(ticket.at, language)}
+        {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')} · {reporter(ticket)} · {formatWhen(ticket.at, language)}
       </span>
       {extra}
     </button>

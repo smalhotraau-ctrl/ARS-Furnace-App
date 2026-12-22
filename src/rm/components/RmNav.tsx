@@ -9,7 +9,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'today' | 'gate' | 'gatepass' | 'iqc' | 'check' | 'stock' | 'lists' | 'logins'
+export type RmScreen = 'today' | 'gate' | 'gatepass' | 'iqc' | 'check' | 'breakdown' | 'stock' | 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
@@ -20,7 +20,7 @@ interface RmNavItem {
 
 const OFFICE: UserRole[] = ['plant_head', 'admin_owner']
 
-// One job per person: Gate Entry sees only the gate screen, IQC Supervisor only IQC.
+// One job per person: Gate Entry sees only the gate screens, IQC Supervisor only IQC. Everyone can report a breakdown.
 // Plant Head and Owner see everything, starting on Today.
 const RM_NAV: RmNavItem[] = [
   { id: 'today', en: 'Today', hi: 'आज', roles: OFFICE },
@@ -34,6 +34,8 @@ const RM_NAV: RmNavItem[] = [
   { id: 'gatepass', en: 'Gate pass', hi: 'गेट पास', roles: ['rm_gate'] },
   { id: 'iqc', en: 'Inward QC', hi: 'इनवर्ड क्यूसी', roles: ['rm_iqc', ...OFFICE] },
   { id: 'check', en: 'Commercial check', hi: 'कमर्शियल जाँच', roles: ['rm_office', ...OFFICE] },
+  // Tickets to Maintenance. Plant Head and Owner use the Maintenance app.
+  { id: 'breakdown', en: 'Breakdown', hi: 'खराबी', roles: ['rm_gate', 'rm_iqc', 'rm_office'] },
   { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },
   { id: 'lists', en: 'Lists', hi: 'सूचियाँ', roles: OFFICE },
   { id: 'logins', en: 'Logins', hi: 'लॉगिन', roles: OFFICE },

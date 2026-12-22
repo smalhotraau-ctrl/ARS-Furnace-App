@@ -9,7 +9,7 @@ import type { MntData, Ticket } from '../lib/mntTypes'
 import { liveFor } from '../lib/passLogic'
 import type { PassData } from '../lib/passTypes'
 import { PassCard, WarrantyNotice } from './passUi'
-import { Alert, Button, Card, StatusChip, formatWhen, inputClass, useNames, type Accent } from './mntUi'
+import { Alert, Button, Card, StatusChip, formatWhen, inputClass, useNames, useReporter, type Accent } from './mntUi'
 
 // One breakdown, for every role. The buttons follow the role: Maintenance starts and finishes,
 // Plant Head / Owner verify, send back or cancel, Supervisor only follows.
@@ -17,6 +17,7 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const names = useNames(data)
+  const reporter = useReporter()
   const [note, setNote] = useState('')
   const [parts, setParts] = useState('')
   const [reason, setReason] = useState('')
@@ -59,8 +60,9 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
         <div>
           <h1 className="text-2xl font-bold text-slate-100">{names.machine(ticket.machine)}</h1>
           <p className="text-sm text-slate-400">
-            {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')} · {ticket.machine}
+            {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')}{ticket.facility ? '' : ` · ${ticket.machine}`}
           </p>
+          {ticket.place && <p className="break-words font-semibold text-slate-200">{ticket.place}</p>}
         </div>
         <StatusChip ticket={ticket} />
       </div>
@@ -79,12 +81,12 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
         {ticket.pointEn && <p className="text-sm text-slate-300">{t(ticket.pointEn, ticket.pointHi ?? ticket.pointEn)}</p>}
         <p className="break-words text-lg font-semibold text-slate-100">{ticket.problem}</p>
         <p className="text-sm text-slate-400">
-          {ticket.fromCheck ? t('Found in the daily check', 'रोज़ की जाँच में मिला') : ticket.stopped ? t('Machine stopped', 'मशीन बंद') : t('Running with a problem', 'खराबी के साथ चालू')}
+          {ticket.fromCheck ? t('Found in the daily check', 'रोज़ की जाँच में मिला') : ticket.facility ? (ticket.stopped ? t('Not working', 'काम नहीं कर रहा') : t('Working with a problem', 'खराबी के साथ चल रहा है')) : ticket.stopped ? t('Machine stopped', 'मशीन बंद') : t('Running with a problem', 'खराबी के साथ चालू')}
         </p>
       </Card>
 
       <ol className="space-y-3">
-        {[{ key: 'r', label: t('Reported', 'बताया गया'), by: ticket.by, at: ticket.at, note: null as string | null, parts: null as string | null, pending: ticket.pending },
+        {[{ key: 'r', label: t('Reported', 'बताया गया'), by: reporter(ticket), at: ticket.at, note: null as string | null, parts: null as string | null, pending: ticket.pending },
           ...ticket.events.map((e) => ({ key: e.key, label: stepLabel[e.kind], by: e.by, at: e.at, note: e.note, parts: e.parts, pending: e.pending }))].map((s) => (
           <li key={s.key} className="flex gap-3">
             <span aria-hidden className="mt-1.5 h-3 w-3 shrink-0 rounded-full bg-emerald-500" />
@@ -128,14 +130,14 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
             <span className="font-semibold text-slate-200">{t('Parts used, if any', 'लगे पार्ट्स, अगर कोई')}</span>
             <input value={parts} onChange={(e) => setParts(e.target.value)} className={inputClass} />
           </label>
-          <Button accent={accent} disabled={!note.trim()} onClick={() => step('fixed', note, parts)} className="w-full">{t('Machine is fixed', 'मशीन ठीक है')}</Button>
+          <Button accent={accent} disabled={!note.trim()} onClick={() => step('fixed', note, parts)} className="w-full">{ticket.facility ? t('It is fixed', 'ठीक हो गया') : t('Machine is fixed', 'मशीन ठीक है')}</Button>
         </div>
       )}
       {!isOffice && ticket.status === 'fixed' && <Alert tone="green">{t('Waiting for the Plant Manager to verify.', 'प्लांट मैनेजर की जाँच बाकी।')}</Alert>}
 
       {isOffice && ticket.status === 'fixed' && !cancelling && (
         <div className="space-y-3">
-          <Button onClick={() => step('verified')} className="w-full">{t('Verified, machine is running', 'जाँच लिया, मशीन चल रही है')}</Button>
+          <Button onClick={() => step('verified')} className="w-full">{ticket.facility ? t('Verified, it is working', 'जाँच लिया, काम कर रहा है') : t('Verified, machine is running', 'जाँच लिया, मशीन चल रही है')}</Button>
           <label className="block space-y-1">
             <span className="font-semibold text-slate-200">{t('Not fixed? Say why', 'ठीक नहीं हुआ? कारण लिखें')}</span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />

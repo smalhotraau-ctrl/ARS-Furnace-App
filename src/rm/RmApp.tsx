@@ -4,6 +4,7 @@ import { RmNav, rmScreensFor, type RmScreen } from './components/RmNav'
 import type { ActiveApp } from './lib/rmAccess'
 import { linkedPassNo, needsRole } from '../mnt/lib/passLogic'
 import { usePasses } from '../mnt/lib/useMnt'
+import { BreakdownPage } from '../mnt/pages/BreakdownPage'
 import { GatePassTab } from '../mnt/pages/GatePassTab'
 import { RmGatePage } from './pages/RmGatePage'
 import { RmIqcPage } from './pages/RmIqcPage'
@@ -15,8 +16,9 @@ import { RmTodayPage } from './pages/RmTodayPage'
 
 // The Raw Material app's shell. Lives beside the Furnace app in the same code, but only renders
 // src/rm screens, which read only the "material" database schema (logins are the shared
-// exception: one login list for both apps, each app showing only its own roles). One agreed link: the
-// Gate Entry login also handles Maintenance's gate passes (owner decision, Dec 2026).
+// exception: one login list for both apps, each app showing only its own roles). Two agreed links
+// to Maintenance (owner decisions, Dec 2026): the Gate Entry login handles its gate passes, and every
+// login can report a breakdown.
 export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (app: ActiveApp) => void }) {
   const allowed = rmScreensFor(role)
   const [chosen, setChosen] = useState<RmScreen>(() => (allowed.includes('gatepass') && linkedPassNo() ? 'gatepass' : (allowed[0] ?? 'lists')))
@@ -31,6 +33,7 @@ export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (ap
       {screen === 'gatepass' && <GatePassTab passes={passes} />}
       {screen === 'iqc' && <RmIqcPage />}
       {screen === 'check' && <RmOfficePage />}
+      {screen === 'breakdown' && <BreakdownPage accent="gate" />}
       {screen === 'stock' && <RmStockPage />}
       {screen === 'lists' && <RmListsPage />}
       {screen === 'logins' && <RmLoginsPage />}

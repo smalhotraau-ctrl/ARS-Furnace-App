@@ -12,7 +12,7 @@ import { Field, PassCard } from '../components/passUi'
 import { PassDetail } from '../components/PassDetail'
 import { PassForm } from './PassForm'
 
-export type PassView = { kind: 'list' } | { kind: 'open'; key: string } | { kind: 'linked'; no: number } | { kind: 'new'; ticketKey: string | null }
+export type PassView = { kind: 'list' } | { kind: 'open'; key: string } | { kind: 'linked'; no: number } | { kind: 'new'; ticketKey: string | null; machine?: string }
 
 // Every gate pass, for Maintenance, Plant Head, Owner and (inside the Raw Material app) the gate.
 // The first group is always what waits for this login: the number on its tab.
@@ -35,7 +35,7 @@ export function PassesPage({ data, tickets = [], now, view, onView, reload, acce
   const maintenance = user.role === 'maintenance'
   const back = () => onView({ kind: 'list' })
 
-  if (view.kind === 'new' && maintenance) return <PassForm data={data} tickets={tickets} ticketKey={view.ticketKey} onBack={back} />
+  if (view.kind === 'new' && maintenance) return <PassForm data={data} tickets={tickets} ticketKey={view.ticketKey} startMachine={view.machine} onBack={back} />
   const chosen = view.kind === 'open' ? data.passes.find((p) => p.key === view.key) : view.kind === 'linked' ? data.passes.find((p) => p.no === view.no) : undefined
   if (chosen) {
     return <PassDetail key={chosen.key} pass={chosen} data={data} now={now} accent={accent} reload={reload} onBack={back}

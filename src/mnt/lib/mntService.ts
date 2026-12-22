@@ -71,13 +71,14 @@ export function saveCheck(
   save(user, { kind: 'check', payload })
 }
 
-export function reportBreakdown(user: AppUser, b: { machine: string; problem: string; stopped: boolean; big: boolean }) {
+export function reportBreakdown(user: AppUser, b: { machine: string; place: string; problem: string; stopped: boolean; big: boolean }) {
   save(user, {
     kind: 'breakdown',
     payload: {
       idempotency_key: crypto.randomUUID(),
       machine_code: b.machine,
       problem: b.problem.trim(),
+      place: b.place.trim() || null,
       stopped: b.stopped,
       big: b.big,
       at: new Date().toISOString(),

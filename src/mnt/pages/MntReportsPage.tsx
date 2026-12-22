@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
+import { ROLE_LABELS, isUserRole } from '../../types/auth'
 import type { ReportDataset } from '../../types/reports'
 import { addDays, dayIst, downMinutes } from '../lib/mntLogic'
 import { fetchCheckReport, fetchTicketReport } from '../lib/mntService'
@@ -35,14 +36,14 @@ export function MntReportsPage({ data }: { data: MntData }) {
         ...base,
         title: `Breakdown tickets ${from} to ${to}`,
         columns: [
-          { key: 'no', label: 'Ticket' }, { key: 'machine', label: 'Machine' }, { key: 'reported', label: 'Reported' }, { key: 'by', label: 'By' },
+          { key: 'no', label: 'Ticket' }, { key: 'machine', label: 'Machine' }, { key: 'reported', label: 'Reported' }, { key: 'by', label: 'By' }, { key: 'dept', label: 'Department' },
           { key: 'problem', label: 'Problem' }, { key: 'status', label: 'Status' }, { key: 'work', label: 'Work done' }, { key: 'parts', label: 'Parts used' }, { key: 'hours', label: 'Hours to fix' },
         ],
         rows: tickets.map((k) => {
           const fixed = [...k.events].reverse().find((e) => e.kind === 'fixed')
           const down = downMinutes(k)
           return {
-            no: k.no, machine: machineName(k.machine), reported: when(k.at), by: k.by, problem: k.problem, status: STATUS[k.status],
+            no: k.no, machine: machineName(k.machine) + (k.place ? ` (${k.place})` : ''), reported: when(k.at), by: k.by, dept: k.dept && isUserRole(k.dept) ? ROLE_LABELS[k.dept].en : '', problem: k.problem, status: STATUS[k.status],
             work: fixed?.note ?? '', parts: fixed?.parts ?? '', hours: down == null ? '' : Math.round((down / 60) * 10) / 10,
           }
         }),

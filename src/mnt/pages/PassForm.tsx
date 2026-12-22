@@ -14,13 +14,13 @@ interface ItemDraft { name: string; serial: string; qty: string }
 const EMPTY: ItemDraft = { name: '', serial: '', qty: '1' }
 
 // Maintenance fills a returnable gate pass. Nothing leaves until Plant Head or Owner approves it.
-export function PassForm({ data, tickets, ticketKey, onBack }: { data: PassData; tickets: MntData['tickets']; ticketKey: string | null; onBack: () => void }) {
+export function PassForm({ data, tickets, ticketKey, startMachine, onBack }: { startMachine?: string; data: PassData; tickets: MntData['tickets']; ticketKey: string | null; onBack: () => void }) {
   const { user } = useAuth()
   const { t } = useLanguage()
   const names = usePassNames(data)
   const today = dayIst()
   // "t:<ticket>", "m:<machine>" or "" (not chosen); "none" = a loose spare.
-  const [about, setAbout] = useState(ticketKey ? `t:${ticketKey}` : '')
+  const [about, setAbout] = useState(ticketKey ? `t:${ticketKey}` : startMachine ? `m:${startMachine}` : '')
   const [items, setItems] = useState<ItemDraft[]>([EMPTY])
   const [fault, setFault] = useState(() => tickets.find((k) => k.key === ticketKey)?.problem ?? '')
   const [vendor, setVendor] = useState('')
@@ -82,7 +82,7 @@ export function PassForm({ data, tickets, ticketKey, onBack }: { data: PassData;
           <option value="">{t('Choose', 'चुनें')}</option>
           {tickets.some((k) => isOpen(k) || k.key === ticketKey) && (
             <optgroup label={t('Open breakdowns', 'खुली खराबियाँ')}>
-              {tickets.filter((k) => isOpen(k) || k.key === ticketKey).map((k) => <option key={k.key} value={`t:${k.key}`}>{names.machine(k.machine)}: {k.problem}</option>)}
+              {tickets.filter((k) => isOpen(k) || k.key === ticketKey).map((k) => <option key={k.key} value={`t:${k.key}`}>{names.machine(k.machine)}{k.place ? ` (${k.place})` : ''}: {k.problem}</option>)}
             </optgroup>
           )}
           <optgroup label={t('No breakdown ticket', 'टिकट नहीं है')}>

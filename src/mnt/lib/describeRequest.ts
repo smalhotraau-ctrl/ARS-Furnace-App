@@ -14,7 +14,7 @@ export function describeRequest(r: ListRequest, data: MntData, t: Translate): { 
   const old = t(s('old_en'), s('old_hi'))
   switch (r.action) {
     case 'add_machine':
-      return { title: t('Add a machine', 'मशीन जोड़ें'), detail: `${s('name')} · ${s('code')} · ${typeName}` }
+      return { title: t('Add a machine', 'मशीन जोड़ें'), detail: [s('name'), s('code'), typeName].filter(Boolean).join(' · ') }
     case 'machine_off':
       return { title: t('Stop daily checks and breakdowns for a machine', 'मशीन सूची से हटाएँ'), detail: machineName }
     case 'machine_on':

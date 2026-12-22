@@ -24,6 +24,7 @@ export interface BreakdownPayload extends Record<string, unknown> {
   idempotency_key: string
   machine_code: string
   problem: string
+  place: string | null
   stopped: boolean
   big: boolean
   at: string

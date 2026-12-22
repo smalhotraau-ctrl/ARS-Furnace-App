@@ -29,7 +29,8 @@ export function MntNav({ role, screen, openCount, passCount, onNavigate, onSwitc
     { id: 'repairs', label: `${t('Repairs', 'मरम्मत')}${openCount > 0 ? ` (${openCount})` : ''}` },
     { id: 'passes', label: `${t('Gate pass', 'गेट पास')}${passCount > 0 ? ` (${passCount})` : ''}` },
     { id: 'warranties', label: t('Warranty', 'वारंटी') },
-    ...(role === 'maintenance' ? [] : [{ id: 'machines' as const, label: t('Machines', 'मशीनें') }, { id: 'reports' as const, label: t('Reports', 'रिपोर्ट') }]),
+    { id: 'machines', label: t('Machines', 'मशीनें') },
+    ...(role === 'maintenance' ? [] : [{ id: 'reports' as const, label: t('Reports', 'रिपोर्ट') }]),
   ]
   return (
     <nav className="border-b border-slate-700/80 bg-slate-950/90">

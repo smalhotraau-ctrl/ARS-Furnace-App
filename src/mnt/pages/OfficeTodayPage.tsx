@@ -50,6 +50,7 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
   const open = data.tickets.filter(isOpen)
   const long = open.filter((k) => isLong(k, now))
   const pending = data.requests.filter((r) => r.status === 'pending')
+  const added = data.requests.filter((r) => r.byMaintenance)
   const missedYesterday = missedOn(data, yesterday)
   const missedToday = hourIst(now) >= CHECK_DEADLINE_HOUR ? missedOn(data, today) : []
   const older = [2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).map((day) => ({ day, list: missedOn(data, day) })).filter((x) => x.list.length > 0)
@@ -167,9 +168,17 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
 
       <section className="space-y-2">
         <Heading>{t(`Open breakdowns (${open.length})`, `खुली खराबियाँ (${open.length})`)}</Heading>
-        {open.length === 0 && <p className="text-slate-400">{t('No machine has an open breakdown.', 'किसी मशीन में खराबी नहीं।')}</p>}
+        {open.length === 0 && <p className="text-slate-400">{t('No open breakdown.', 'कोई खराबी खुली नहीं।')}</p>}
         <div className="grid gap-3 lg:grid-cols-3">{open.map((k) => <TicketCard key={k.key} ticket={k} data={data} onOpen={() => onOpenTicket(k.key)} />)}</div>
       </section>
+
+      {added.length > 0 && (
+        <section className="space-y-2">
+          <Heading>{t(`Added by Maintenance, last 14 days (${added.length})`, `मेंटेनेंस ने जोड़ा, पिछले 14 दिन (${added.length})`)}</Heading>
+          <p className="text-sm text-slate-400">{t('Added by mistake? Take it off the list in Machines.', 'गलती से जोड़ा? मशीनें में जाकर सूची से हटाएँ।')}</p>
+          <ul className="space-y-1 text-slate-300">{added.map((r) => <li key={r.id}><b>{describeRequest(r, data, t).detail}</b> · {r.by} · {formatDay(dayIst(r.at), language)}</li>)}</ul>
+        </section>
+      )}
 
       {older.length > 0 && (
         <section className="space-y-2">

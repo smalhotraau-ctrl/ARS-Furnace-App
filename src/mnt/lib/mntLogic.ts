@@ -41,6 +41,12 @@ export function missedOn(data: MntData, day: string): Machine[] {
   return dailyMachines(data).filter((m) => day >= (m.checkFrom ?? first) && day >= first && !runFor(data, m.code, day))
 }
 
+/** Office and building items (air conditioner, EPABX...), as against plant machines. */
+export function isFacility(data: MntData, code: string | null): boolean {
+  const type = data.machines.find((m) => m.code === code)?.type
+  return data.types.some((x) => x.code === type && x.facility === true)
+}
+
 export function isOpen(t: Ticket): boolean {
   return t.status === 'reported' || t.status === 'started'
 }
@@ -53,9 +59,9 @@ export function isLong(t: Ticket, now: Date): boolean {
   return isOpen(t) && (t.big || now.getTime() - new Date(t.at).getTime() > LONG_BREAKDOWN_HOURS * HOUR)
 }
 
-/** Shown to everyone on the floor until Maintenance marks it fixed. */
+/** Shown to everyone on the floor until Maintenance marks it fixed. Plant machines only. */
 export function doNotUse(t: Ticket): boolean {
-  return isOpen(t) && (t.stopped || t.safety)
+  return isOpen(t) && !t.facility && (t.stopped || t.safety)
 }
 
 /** Minutes the machine was down: reported until last marked fixed. Null while open. */
@@ -103,7 +109,7 @@ export function mergeWithQueue(server: MntData, queue: MntQueueAction[]): MntDat
       const p = a.payload
       if (tickets.some((t) => t.key === p.idempotency_key)) continue
       tickets.unshift({
-        key: p.idempotency_key, no: null, machine: p.machine_code, problem: p.problem, stopped: p.stopped, safety: false, big: p.big,
+        key: p.idempotency_key, no: null, machine: p.machine_code, place: p.place, facility: isFacility(server, p.machine_code), problem: p.problem, stopped: p.stopped, safety: false, big: p.big,
         fromCheck: false, pointEn: null, pointHi: null, by: a.username, at: p.at, status: 'reported', events: [], pending: true,
       })
     } else if (a.kind === 'step') {
