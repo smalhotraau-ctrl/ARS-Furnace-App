@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabaseClient'
 import { callIdempotent, createInFlightLock } from '../../lib/offlineQueueSync'
+import { syncPendingPhotos } from '../../rm/lib/rmPhotoStore'
 import type { AppUser } from '../../types/auth'
 import {
   enqueueMntAction,
@@ -15,7 +16,7 @@ import {
 } from './mntStore'
 import type { CheckRun, ListAction, MntData, Ticket } from './mntTypes'
 
-// Maintenance app, Round 1 (migration 60). Everything goes through the database functions
+// Maintenance app (migrations 60 and 61). Everything goes through the database functions
 // common.maintenance_*; the maintenance tables are closed to the app. Nothing here touches
 // furnace.* or material.*.
 const common = () => supabase.schema('common')
@@ -24,9 +25,12 @@ const SAVE_FUNCTION: Record<MntAction['kind'], string> = {
   check: 'maintenance_save_check',
   breakdown: 'maintenance_report_breakdown',
   step: 'maintenance_ticket_step',
+  pass: 'maintenance_pass_create',
+  passStep: 'maintenance_pass_step',
+  warranty: 'maintenance_warranty_add',
 }
 
-async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await common().rpc(fn, args)
   if (error) throw error
   return data as T
@@ -42,7 +46,7 @@ export async function fetchMntData(userId: string): Promise<MntData> {
 // Saving (kept on the phone first, then uploaded in order)
 // ---------------------------------------------------------------------------
 
-function save(user: AppUser, action: MntAction) {
+export function save(user: AppUser, action: MntAction) {
   enqueueMntAction({ ...action, userId: user.id, username: user.username } as MntQueueAction)
   void syncMntQueue()
 }
@@ -99,7 +103,7 @@ const withLock = createInFlightLock<number>()
 
 /** Uploads everything waiting, oldest first. Returns how many are still on this phone. */
 export function syncMntQueue(): Promise<number> {
-  return withLock(run)
+  return withLock(run).finally(() => void syncPendingPhotos().catch(() => undefined))
 }
 
 async function run(): Promise<number> {
@@ -115,8 +119,11 @@ async function run(): Promise<number> {
     if (!action) break
     const key = action.payload.idempotency_key
     tried.add(key)
-    const { error, refused } = await callIdempotent(common, SAVE_FUNCTION[action.kind], action.payload)
-    if (!error) {
+    const { result, error, refused } = await callIdempotent(common, SAVE_FUNCTION[action.kind], action.payload)
+    if (!error && result === 'stale' && action.kind === 'passStep') {
+      // Goods moved: a step that no longer fits is kept and shown, never dropped quietly.
+      markMntRefused(key, 'stale')
+    } else if (!error) {
       // 'already' / 'stale': someone else got there first. The server's record stands.
       removeMntAction(key)
     } else if (refused) {

@@ -4,17 +4,34 @@ import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { mergeWithQueue } from './mntLogic'
 import { fetchMntData, syncMntQueue } from './mntService'
-import { MNT_CHANGED, getCachedMntData, getMntQueue, type MntQueueAction } from './mntStore'
+import { mergePasses } from './passLogic'
+import { fetchPasses } from './passService'
+import { MNT_CHANGED, getCachedMntData, getCachedPasses, getMntQueue, type MntQueueAction } from './mntStore'
 import type { MntData } from './mntTypes'
+import type { PassData } from './passTypes'
 
 const REFRESH_MS = 60 * 1000
 
-/** Data for the Maintenance screens: last saved copy at once, then fresh from the server each minute. */
-export function useMnt() {
+interface Source<T> {
+  cached: (userId: string) => T | null
+  fetch: (userId: string) => Promise<T>
+  merge: (server: T, queue: MntQueueAction[]) => T
+}
+
+const MNT: Source<MntData> = { cached: getCachedMntData, fetch: fetchMntData, merge: mergeWithQueue }
+const PASSES: Source<PassData> = { cached: getCachedPasses, fetch: fetchPasses, merge: mergePasses }
+
+/** Machines, checks and breakdowns. */
+export const useMnt = () => useSynced(MNT, true)
+/** Gate passes and warranties. `enabled` is false for logins that have no gate passes. */
+export const usePasses = (enabled = true) => useSynced(PASSES, enabled)
+
+/** Last saved copy at once, then fresh from the server each minute. */
+function useSynced<T>(source: Source<T>, enabled: boolean) {
   const { user } = useAuth()
   const { t } = useLanguage()
-  const userId = user?.id ?? ''
-  const [server, setServer] = useState<MntData | null>(() => getCachedMntData(userId))
+  const userId = enabled ? (user?.id ?? '') : ''
+  const [server, setServer] = useState<T | null>(() => source.cached(userId))
   const [queue, setQueue] = useState<MntQueueAction[]>(getMntQueue)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
@@ -25,13 +42,13 @@ export function useMnt() {
     if (!navigator.onLine) return
     await syncMntQueue().catch(() => undefined)
     try {
-      setServer(await fetchMntData(userId))
+      setServer(await source.fetch(userId))
       setQueue(getMntQueue())
       setError(null)
     } catch (err) {
       setError(readableError(err, t))
     }
-  }, [userId, t])
+  }, [userId, t, source])
 
   useEffect(() => {
     void reload()
@@ -56,21 +73,23 @@ export function useMnt() {
   const shown = useRef(queue)
   shown.current = queue
   useEffect(() => {
+    if (!userId) return
     const onChanged = () => {
       const next = getMntQueue()
       const has = (list: MntQueueAction[], a: MntQueueAction) => list.some((b) => b.payload.idempotency_key === a.payload.idempotency_key)
       const uploaded = shown.current.filter((a) => !has(next, a))
       if (uploaded.length === 0 || !navigator.onLine) return setQueue(next)
       setQueue([...uploaded, ...next])
-      void fetchMntData(userId)
+      void source
+        .fetch(userId)
         .then(setServer)
         .catch(() => undefined)
         .finally(() => setQueue(getMntQueue()))
     }
     window.addEventListener(MNT_CHANGED, onChanged)
     return () => window.removeEventListener(MNT_CHANGED, onChanged)
-  }, [userId])
+  }, [userId, source])
 
-  const data = useMemo(() => (server ? mergeWithQueue(server, queue) : null), [server, queue])
+  const data = useMemo(() => (server ? source.merge(server, queue) : null), [server, queue, source])
   return { data, queue, error, now, reload }
 }

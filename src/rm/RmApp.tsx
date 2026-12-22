@@ -2,6 +2,9 @@ import { useState } from 'react'
 import type { UserRole } from '../types/auth'
 import { RmNav, rmScreensFor, type RmScreen } from './components/RmNav'
 import type { ActiveApp } from './lib/rmAccess'
+import { linkedPassNo, needsRole } from '../mnt/lib/passLogic'
+import { usePasses } from '../mnt/lib/useMnt'
+import { GatePassTab } from '../mnt/pages/GatePassTab'
 import { RmGatePage } from './pages/RmGatePage'
 import { RmIqcPage } from './pages/RmIqcPage'
 import { RmListsPage } from './pages/RmListsPage'
@@ -12,16 +15,20 @@ import { RmTodayPage } from './pages/RmTodayPage'
 
 // The Raw Material app's shell. Lives beside the Furnace app in the same code, but only renders
 // src/rm screens, which read only the "material" database schema (logins are the shared
-// exception: one login list for both apps, each app showing only its own roles).
+// exception: one login list for both apps, each app showing only its own roles). One agreed link: the
+// Gate Entry login also handles Maintenance's gate passes (owner decision, Dec 2026).
 export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (app: ActiveApp) => void }) {
   const allowed = rmScreensFor(role)
-  const [chosen, setChosen] = useState<RmScreen>(allowed[0] ?? 'lists')
+  const [chosen, setChosen] = useState<RmScreen>(() => (allowed.includes('gatepass') && linkedPassNo() ? 'gatepass' : (allowed[0] ?? 'lists')))
   const screen = allowed.includes(chosen) ? chosen : (allowed[0] ?? 'lists')
+  const passes = usePasses(allowed.includes('gatepass'))
+  const passCount = passes.data?.passes.filter((p) => needsRole(p, role)).length ?? 0
   return (
     <>
-      <RmNav role={role} activeScreen={screen} onNavigate={setChosen} onSwitchApp={onSwitchApp} />
+      <RmNav role={role} activeScreen={screen} passCount={passCount} onNavigate={setChosen} onSwitchApp={onSwitchApp} />
       {screen === 'today' && <RmTodayPage />}
       {screen === 'gate' && <RmGatePage />}
+      {screen === 'gatepass' && <GatePassTab passes={passes} />}
       {screen === 'iqc' && <RmIqcPage />}
       {screen === 'check' && <RmOfficePage />}
       {screen === 'stock' && <RmStockPage />}

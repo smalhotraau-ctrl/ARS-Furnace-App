@@ -17,6 +17,7 @@ import { PitFurnacePage } from './pages/PitFurnacePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
 import { RmApp } from './rm/RmApp'
+import { linkedPassNo } from './mnt/lib/passLogic'
 import { MntApp } from './mnt/MntApp'
 import { BreakdownPage } from './mnt/pages/BreakdownPage'
 import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary'
@@ -32,11 +33,18 @@ function AppShell() {
   // role switch starts from that role's own app.
   const [chosenApp, setChosenApp] = useState<{ role: string; app: ActiveApp } | null>(null)
 
+  const [linkedPass] = useState(linkedPassNo)
+
   if (loading) return null
   if (!user) return <LoginScreen />
 
   const activeApp: ActiveApp =
-    chosenApp && chosenApp.role === user.role ? chosenApp.app : loadActiveApp(user)
+    chosenApp && chosenApp.role === user.role
+      ? chosenApp.app
+      : // The code on a printed gate pass opens that pass: in Maintenance for those who may switch apps.
+        canSwitchApps(user) && linkedPass
+        ? 'mnt'
+        : loadActiveApp(user)
   const switchApp = canSwitchApps(user)
     ? (app: ActiveApp) => {
         saveActiveApp(app)

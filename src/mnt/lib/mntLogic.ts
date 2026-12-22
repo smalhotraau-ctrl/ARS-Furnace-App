@@ -106,7 +106,7 @@ export function mergeWithQueue(server: MntData, queue: MntQueueAction[]): MntDat
         key: p.idempotency_key, no: null, machine: p.machine_code, problem: p.problem, stopped: p.stopped, safety: false, big: p.big,
         fromCheck: false, pointEn: null, pointHi: null, by: a.username, at: p.at, status: 'reported', events: [], pending: true,
       })
-    } else {
+    } else if (a.kind === 'step') {
       const p = a.payload
       const ticket = tickets.find((t) => t.key === p.ticket_key)
       const rule = NEXT[p.kind]

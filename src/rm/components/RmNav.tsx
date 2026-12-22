@@ -9,7 +9,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'today' | 'gate' | 'iqc' | 'check' | 'stock' | 'lists' | 'logins'
+export type RmScreen = 'today' | 'gate' | 'gatepass' | 'iqc' | 'check' | 'stock' | 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
@@ -30,6 +30,8 @@ const RM_NAV: RmNavItem[] = [
     hi: 'गेट एंट्री',
     roles: ['rm_gate', ...OFFICE],
   },
+  // Items going out for repair (Maintenance gate passes). Plant Head and Owner use the Maintenance app.
+  { id: 'gatepass', en: 'Gate pass', hi: 'गेट पास', roles: ['rm_gate'] },
   { id: 'iqc', en: 'IQC', hi: 'आईक्यूसी', roles: ['rm_iqc', ...OFFICE] },
   { id: 'check', en: 'Office check', hi: 'ऑफ़िस जाँच', roles: ['rm_office', ...OFFICE] },
   { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },
@@ -44,13 +46,15 @@ export function rmScreensFor(role: UserRole): RmScreen[] {
 interface RmNavProps {
   role: UserRole
   activeScreen: RmScreen
+  /** Gate passes approved to go out. */
+  passCount?: number
   onNavigate: (screen: RmScreen) => void
   onSwitchApp?: (app: ActiveApp) => void
 }
 
 // Top bar of the Raw Material app. Same layout as the Furnace bar, but its own name and a sky-blue
 // strip, so nobody mistakes one app's numbers for the other's.
-export function RmNav({ role, activeScreen, onNavigate, onSwitchApp }: RmNavProps) {
+export function RmNav({ role, activeScreen, passCount = 0, onNavigate, onSwitchApp }: RmNavProps) {
   const { t } = useLanguage()
   const { user } = useAuth()
   const { handleSignOut, signingOut, dialog } = useSafeSignOut()
@@ -109,7 +113,7 @@ export function RmNav({ role, activeScreen, onNavigate, onSwitchApp }: RmNavProp
                         active ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      {t(item.en, item.hi)}
+                      {t(item.en, item.hi)}{item.id === 'gatepass' && passCount > 0 ? ` (${passCount})` : ''}
                       {active && (
                         <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-sky-500" aria-hidden />
                       )}

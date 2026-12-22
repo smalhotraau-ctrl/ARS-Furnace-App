@@ -3,17 +3,18 @@ import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { hoursOpen, isLong, isOpen } from '../lib/mntLogic'
 import type { MntData, Ticket } from '../lib/mntTypes'
+import type { PassData } from '../lib/passTypes'
 import { Heading, TicketCard } from '../components/mntUi'
 import { TicketDetail } from '../components/TicketDetail'
 
 // Every breakdown: open ones first (they are what the tab's number counts), then those waiting for
 // the Plant Head, then the last 30 days.
-export function RepairsPage({ data, now, openKey, onOpen }: { data: MntData; now: Date; openKey: string | null; onOpen: (key: string | null) => void }) {
+export function RepairsPage({ data, passes, now, openKey, onOpen, onOpenPass, onSendOut }: { data: MntData; passes: PassData | null; onOpenPass: (key: string) => void; onSendOut?: (ticketKey: string) => void; now: Date; openKey: string | null; onOpen: (key: string | null) => void }) {
   const { user } = useAuth()
   const { t } = useLanguage()
   const [showClosed, setShowClosed] = useState(false)
   const chosen = data.tickets.find((k) => k.key === openKey)
-  if (chosen) return <TicketDetail key={chosen.key} ticket={chosen} data={data} now={now} onBack={() => onOpen(null)} />
+  if (chosen) return <TicketDetail key={chosen.key} ticket={chosen} data={data} passes={passes} onOpenPass={onOpenPass} onSendOut={onSendOut} now={now} onBack={() => onOpen(null)} />
 
   const office = user?.role === 'plant_head' || user?.role === 'admin_owner'
   const open = data.tickets.filter(isOpen)

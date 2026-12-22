@@ -9,7 +9,8 @@ in plain language and keep each change small and clear.
 Product specs live in the repo root: `03_APP_Furnace_PRD_v2.md` (master index) and the module
 files `03a`–`03l`. Read the relevant module file before changing a screen.
 Raw Material (`src/rm`): `04_…`, `04a_…`. Maintenance (`src/mnt`): `05_APP_Maintenance_Round1_Plan.md`.
-The three apps share logins and this website, but no data.
+The three apps share logins and this website, but no data (one agreed link: the Gate Entry login
+handles Maintenance's returnable gate passes).
 
 ## Rules
 
@@ -29,7 +30,8 @@ The three apps share logins and this website, but no data.
    before running one, explain in plain language what it changes and wait for approval.
 6. **Readable errors.** Show errors as readable messages, never `[object Object]`.
 7. **Flags never block the floor.** Flags and exceptions only show to Plant Head or Owner.
-   The only hard block in the app is one active heat per furnace.
+   The only hard blocks in the app are one active heat per furnace, and no gate-out without an
+   approved gate pass (owner decision, 22 Dec 2026).
 8. **Build before done.** Run `npm run build` and make sure it passes before reporting a task
    as done.
 9. Bilingual (English + Hindi) on every user-facing string, using `t(en, hi)` from

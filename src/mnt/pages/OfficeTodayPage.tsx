@@ -6,6 +6,8 @@ import { describeRequest } from '../lib/describeRequest'
 import { CHECK_DEADLINE_HOUR, addDays, dailyMachines, dayIst, hourIst, hoursOpen, isLong, isOpen, missedOn, runFor } from '../lib/mntLogic'
 import { decideChange, setClosedDay } from '../lib/mntService'
 import type { MntData } from '../lib/mntTypes'
+import { daysLate, passNo, passTitle } from '../lib/passLogic'
+import type { PassData } from '../lib/passTypes'
 import { Alert, Button, Card, Chip, Heading, TicketCard, formatDay, runTone, useNames } from '../components/mntUi'
 
 function Item({ title, detail, tone, children }: { title: string; detail?: string; tone: 'red' | 'amber' | 'green' | 'plain'; children?: ReactNode }) {
@@ -23,8 +25,10 @@ function Item({ title, detail, tone, children }: { title: string; detail?: strin
 
 // Plant Head / Owner home. Plant Head: what the floor finished or missed. Owner: only what is stuck
 // or needs his approval. Both see the whole plant below.
-export function OfficeTodayPage({ data, now, reload, onOpenTicket, onOpenMachine }: {
+export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpenMachine, onOpenPass }: {
   data: MntData
+  passes: PassData | null
+  onOpenPass: (key: string) => void
   now: Date
   reload: () => Promise<void>
   onOpenTicket: (key: string) => void
@@ -100,7 +104,21 @@ export function OfficeTodayPage({ data, now, reload, onOpenTicket, onOpenMachine
     )
   })
 
-  const mine = isOwner ? [...longItems, ...changeItems] : [...verifyItems, ...missedItems, ...longItems]
+  // Plant Head or Owner: either one can approve, so both see these.
+  const passItems = (passes?.passes ?? []).filter((p) => p.status === 'waiting' || p.status === 'stopped' || daysLate(p, today) > 0).map((p) => {
+    const late = daysLate(p, today)
+    const no = passNo(p) ?? ''
+    const stopped = [...p.events].reverse().find((e) => e.kind === 'stopped')?.note
+    return (
+      <Item key={p.key} tone={p.status === 'waiting' ? 'plain' : 'red'}
+        title={`${passTitle(p)}: ${p.status === 'waiting' ? t('gate pass to approve', 'गेट पास मंज़ूर करें') : p.status === 'stopped' ? t('stopped at the gate', 'गेट पर रोका गया') : late === 1 ? t('1 day late from repair', 'मरम्मत से 1 दिन देर') : t(`${late} days late from repair`, `मरम्मत से ${late} दिन देर`)}`}
+        detail={`${no} · ${p.vendor}${p.status === 'stopped' && stopped ? ` · ${stopped}` : ''}`}>
+        <Button kind="plain" onClick={() => onOpenPass(p.key)}>{t('Open', 'खोलें')}</Button>
+      </Item>
+    )
+  })
+
+  const mine = isOwner ? [...passItems, ...longItems, ...changeItems] : [...passItems, ...verifyItems, ...missedItems, ...longItems]
   const others = isOwner ? [...verifyItems, ...missedItems] : changeItems
 
   return (

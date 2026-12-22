@@ -5,16 +5,21 @@ import type { ReportDataset } from '../../types/reports'
 import { addDays, dayIst, downMinutes } from '../lib/mntLogic'
 import { fetchCheckReport, fetchTicketReport } from '../lib/mntService'
 import type { MntData, Ticket } from '../lib/mntTypes'
+import { passNo, passTitle } from '../lib/passLogic'
+import { fetchPassReport, fetchWarrantyReport } from '../lib/passService'
+import type { PassStatus } from '../lib/passTypes'
 import { Alert, Button, Heading, inputClass } from '../components/mntUi'
 
 const STATUS: Record<Ticket['status'], string> = { reported: 'Reported', started: 'Repair started', fixed: 'Fixed', verified: 'Verified', cancelled: 'Cancelled' }
+const PASS_STATUS: Record<PassStatus, string> = { waiting: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', stopped: 'Stopped at gate', out: 'Out', back: 'Back, to be checked', closed: 'Closed' }
+type Kind = 'checks' | 'tickets' | 'passes' | 'warranties'
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })
 
 // Downloads are in English, like the Furnace reports (the PDF font has no Hindi letters).
 export function MntReportsPage({ data }: { data: MntData }) {
   const { t } = useLanguage()
   const today = dayIst()
-  const [kind, setKind] = useState<'checks' | 'tickets'>('checks')
+  const [kind, setKind] = useState<Kind>('checks')
   const [from, setFrom] = useState(addDays(today, -6))
   const [to, setTo] = useState(today)
   const [busy, setBusy] = useState(false)
@@ -43,6 +48,41 @@ export function MntReportsPage({ data }: { data: MntData }) {
         }),
       }
     }
+    if (kind === 'passes') {
+      const passes = await fetchPassReport(from, to)
+      return {
+        ...base,
+        title: `Returnable gate passes ${from} to ${to}`,
+        columns: [
+          { key: 'no', label: 'Pass' }, { key: 'made', label: 'Made' }, { key: 'item', label: 'Item' }, { key: 'machine', label: 'Machine' }, { key: 'vendor', label: 'Sent to' },
+          { key: 'approved', label: 'Approved' }, { key: 'out', label: 'Went out' }, { key: 'due', label: 'Back by' }, { key: 'back', label: 'Came back' }, { key: 'cost', label: 'Cost (Rs)' }, { key: 'status', label: 'Status' },
+        ],
+        rows: passes.map((p) => {
+          const last = (k: string) => [...p.events].reverse().find((e) => e.kind === k)
+          const [ok, out, back, check] = ['approved', 'went_out', 'came_back', 'checked'].map(last)
+          return {
+            no: passNo(p), made: when(p.at), item: passTitle(p).replace(/×/g, 'x'), machine: p.machine ? machineName(p.machine) : '', vendor: p.vendor, approved: ok ? `${ok.by}, ${when(ok.at)}` : '',
+            out: out ? when(out.at) : '', due: p.due, back: back ? when(back.at) : '', cost: check?.cost ?? '',
+            status: p.status === 'closed' ? (check?.repaired === false ? 'Closed, not repaired' : 'Closed, repaired') : p.status === 'out' && p.due < today ? 'Out, LATE' : PASS_STATUS[p.status],
+          }
+        }),
+      }
+    }
+    if (kind === 'warranties') {
+      const list = await fetchWarrantyReport()
+      return {
+        ...base,
+        title: `Live warranties on ${today}`,
+        columns: [
+          { key: 'item', label: 'Item' }, { key: 'machine', label: 'Machine' }, { key: 'kind', label: 'Type' }, { key: 'vendor', label: 'Vendor' }, { key: 'phone', label: 'Phone' },
+          { key: 'covers', label: 'Covers' }, { key: 'starts', label: 'Starts' }, { key: 'ends', label: 'Ends' }, { key: 'pass', label: 'Gate pass' },
+        ],
+        rows: list.map((w) => ({
+          item: w.item, machine: w.machine ? machineName(w.machine) : '', kind: w.kind === 'new' ? 'New' : 'Repair', vendor: w.vendor, phone: w.vendorPhone ?? '', covers: w.covers ?? '',
+          starts: w.starts, ends: w.ends, pass: w.passNo ? passNo({ no: w.passNo }) : '',
+        })),
+      }
+    }
     const { runs, missed } = await fetchCheckReport(from, to)
     const rows = [
       ...runs.map((r) => ({
@@ -69,7 +109,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
     setMessage(null)
     try {
       const d = await build()
-      if (d.rows.length === 0) setMessage({ tone: 'amber', text: t('Nothing was recorded on these dates.', 'इन तारीखों में कुछ दर्ज नहीं।') })
+      if (d.rows.length === 0) setMessage({ tone: 'amber', text: kind === 'warranties' ? t('No live warranty yet.', 'अभी कोई वारंटी नहीं।') : t('Nothing was recorded on these dates.', 'इन तारीखों में कुछ दर्ज नहीं।') })
       else {
         // Loaded only when asked: the PDF / Excel code is heavy for a phone's first load.
         const { exportReportExcel, exportReportPdf } = await import('../../lib/reportExport')
@@ -84,18 +124,18 @@ export function MntReportsPage({ data }: { data: MntData }) {
     }
   }
 
-  const option = (id: 'checks' | 'tickets', label: string) => (
+  const option = (id: Kind, label: string) => (
     <button type="button" aria-pressed={kind === id} onClick={() => setKind(id)} className={`min-h-14 rounded-xl border px-4 text-left font-semibold ${kind === id ? 'border-purple-300 bg-purple-950 text-purple-200' : 'border-slate-600 text-slate-100'}`}>{label}</button>
   )
   return (
     <div className="max-w-2xl space-y-5">
       <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{t('Reports', 'रिपोर्ट')}</h1>
-      <div className="grid gap-2 sm:grid-cols-2">{option('checks', t('Daily machine checks', 'रोज़ की मशीन जाँच'))}{option('tickets', t('Breakdown tickets', 'खराबी टिकट'))}</div>
-      <Heading>{t('Dates', 'तारीखें')}</Heading>
+      <div className="grid gap-2 sm:grid-cols-2">{option('checks', t('Daily machine checks', 'रोज़ की मशीन जाँच'))}{option('tickets', t('Breakdown tickets', 'खराबी टिकट'))}{option('passes', t('Gate passes', 'गेट पास'))}{option('warranties', t('Live warranties', 'चालू वारंटी'))}</div>
+      {kind !== 'warranties' && <><Heading>{t('Dates', 'तारीखें')}</Heading>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1"><span className="text-sm text-slate-200">{t('From', 'से')}</span><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={inputClass} /></label>
         <label className="block space-y-1"><span className="text-sm text-slate-200">{t('To', 'तक')}</span><input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} className={inputClass} /></label>
-      </div>
+      </div></>}
       <div className="flex gap-3">
         <Button disabled={busy || !from || !to} onClick={() => void download('pdf')} className="flex-1">PDF</Button>
         <Button kind="plain" disabled={busy || !from || !to} onClick={() => void download('excel')} className="flex-1">Excel</Button>

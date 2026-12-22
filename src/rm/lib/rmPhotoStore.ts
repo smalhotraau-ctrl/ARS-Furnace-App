@@ -6,7 +6,9 @@ import { createInFlightLock } from '../../lib/offlineQueueSync'
 // The list of photos still waiting is also kept in localStorage, so Sign out can count it at once
 // (src/lib/pendingUploads.ts). Photos are never changed or deleted once uploaded.
 
-const BUCKET = 'rm-bill-photos'
+// Gate pass and warranty photos (Maintenance, migration 61) use the same phone storage and upload,
+// but their own private store: their paths start with "mnt/".
+const bucketOf = (path: string) => (path.startsWith('mnt/') ? 'maintenance-photos' : 'rm-bill-photos')
 const DB_NAME = 'ars-rm-photos'
 const STORE = 'photos'
 const PENDING_KEY = 'rm:photoQueue'
@@ -99,7 +101,7 @@ export function syncPendingPhotos(): Promise<number> {
         writePending(readPending().filter((p) => p !== path))
         continue
       }
-      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
+      const { error } = await supabase.storage.from(bucketOf(path)).upload(path, blob, { contentType: 'image/jpeg', upsert: false })
       // Already there (an earlier attempt got through) counts as uploaded.
       const already = error && /exist|duplicate|409/i.test(`${error.message} ${(error as { statusCode?: string }).statusCode ?? ''}`)
       if (error && !already) continue
@@ -114,7 +116,7 @@ export function syncPendingPhotos(): Promise<number> {
 export async function photoViewUrl(path: string): Promise<string | null> {
   const local = await getLocalPhoto(path)
   if (local) return URL.createObjectURL(local)
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60)
+  const { data, error } = await supabase.storage.from(bucketOf(path)).createSignedUrl(path, 60 * 60)
   if (error || !data) return null
   return data.signedUrl
 }

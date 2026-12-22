@@ -205,6 +205,31 @@ DG-01 and weighing scales WS-01, WS-02, WS-03. Supervisors can still report brea
 - "Do not use" shows while a stopped or safety ticket is open, and clears when Maintenance marks it fixed.
 - Offline queue: `mnt:queue`, listed in `src/lib/pendingUploads.ts`.
 
+## 6a. Returnable gate pass and warranty (owner decisions, 22 Dec 2026)
+
+Returnable passes only. Non-returnable passes are on hold.
+
+| Step | Who | Rule |
+|---|---|---|
+| Fill | Maintenance | Item(s), fault, vendor, return date, photo. Can start from a breakdown ticket |
+| Approve or reject | Plant Head **or** Owner | One approval is enough. No ink signature needed |
+| Go out | Gate Entry (Raw Material app, "Gate pass" tab) | Only an approved pass. Item matched, vehicle number or person, photo. One trip per pass |
+| Stop | Gate Entry | Item does not match. Needs approval again |
+| Come back | Gate Entry | Full or part. Photo of the item, and the vendor bill or "no bill" |
+| Check | Maintenance | Repaired: cost, and warranty if given. Not repaired: pass closes, a new one needs new approval |
+
+- **Second hard stop in the app** (after one heat per furnace): no approval, no gate out.
+- **Print:** Plant Head, Owner, Maintenance and Gate, once approved. Signature lines are optional. The code on the page opens the live pass.
+- **Warranties:** Maintenance enters start date and months; the end date is worked out. Ending within 30 days on top. A machine with a live warranty shows the vendor to call on its open ticket and new gate pass.
+- **Late** = still outside after the return date. Shown in red, and on Today for Plant Head and Owner.
+
+### As built
+- Migration 61. Tables closed to every login; the app uses only `common.maintenance_pass_*`, `maintenance_warranty_*` and `maintenance_set_company`. Pass steps are only ever added.
+- Approve, reject, cancel and "go out" need the internet, so the gate never uses an old approval stored on the phone. Everything else is kept on the phone first (`mnt:queue`).
+- The gate login gets no repair cost and no warranties.
+- Photos: private store `maintenance-photos`, uploaded by the shared photo queue in `src/rm/lib/rmPhotoStore.ts`.
+- The factory address and GST number live only in the database (Owner: Gate pass, "Company details on the pass"). Never write them in this repository, it is public.
+
 ## 7. Later rounds (July decisions still stand)
 
 **Round 2**

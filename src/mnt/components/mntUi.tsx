@@ -6,8 +6,8 @@ import type { CheckRun, Machine, MntData, Ticket } from '../lib/mntTypes'
 // Small shared pieces for the Maintenance screens. Themed tokens only, so light and dark both read
 // well. Violet marks the Maintenance app; the supervisor's tab uses the Furnace green.
 
-export type Accent = 'mnt' | 'furnace'
-const PRIMARY: Record<Accent, string> = { mnt: 'bg-purple-300 text-slate-950', furnace: 'bg-emerald-500 text-on-accent' }
+export type Accent = 'mnt' | 'furnace' | 'gate'
+const PRIMARY: Record<Accent, string> = { mnt: 'bg-purple-300 text-slate-950', furnace: 'bg-emerald-500 text-on-accent', gate: 'bg-sky-500 text-on-accent' }
 
 export function formatWhen(iso: string, language: string): string {
   return new Date(iso).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN', {
@@ -137,6 +137,23 @@ export function machineLabel(m: Machine, t: (en: string, hi: string) => string) 
   return t(m.name, m.nameHi)
 }
 
+function queueLabel(a: MntQueueAction, t: (en: string, hi: string) => string): string {
+  switch (a.kind) {
+    case 'check':
+      return t('Machine check', 'मशीन जाँच')
+    case 'breakdown':
+      return t('Breakdown report', 'खराबी रिपोर्ट')
+    case 'step':
+      return t('Repair step', 'मरम्मत का चरण')
+    case 'pass':
+      return `${t('New gate pass', 'नया गेट पास')} · ${a.payload.items.map((i) => i.name).join(', ')}`
+    case 'passStep':
+      return { stopped: t('Stopped at the gate', 'गेट पर रोका'), came_back: t('Item came back', 'सामान वापस आया'), checked: t('Check of a returned item', 'वापस आए सामान की जाँच') }[a.payload.kind as string] ?? t('Gate pass step', 'गेट पास का चरण')
+    case 'warranty':
+      return `${t('Warranty', 'वारंटी')} · ${a.payload.item}`
+  }
+}
+
 /** What is still only on this phone, and anything the server refused, with a way to clear it. */
 export function UploadStatus({ queue, error, onRetry }: { queue: MntQueueAction[]; error: string | null; onRetry: () => void }) {
   const { t } = useLanguage()
@@ -156,10 +173,10 @@ export function UploadStatus({ queue, error, onRetry }: { queue: MntQueueAction[
         <Alert key={a.payload.idempotency_key} tone="red">
           <p className="font-semibold">{t('This entry was not accepted. It is still on this phone.', 'यह एंट्री स्वीकार नहीं हुई। यह अभी इसी फ़ोन पर है।')}</p>
           <p>
-            {a.kind === 'check' ? t('Machine check', 'मशीन जाँच') : a.kind === 'breakdown' ? t('Breakdown report', 'खराबी रिपोर्ट') : t('Repair step', 'मरम्मत का चरण')}
+            {queueLabel(a, t)}
             {'machine_code' in a.payload ? ` · ${String(a.payload.machine_code)}` : ''} · {a.username}
           </p>
-          <p>{a.refusal}</p>
+          <p>{a.refusal === 'stale' ? t('This gate pass had already moved on. Open it and check, then remove this entry.', 'यह गेट पास पहले ही आगे बढ़ चुका था। खोलकर देखें, फिर यह एंट्री हटाएँ।') : a.refusal}</p>
           <div className="mt-1 flex gap-4">
             <button type="button" onClick={onRetry} className="min-h-10 font-semibold underline">{t('Try again', 'फिर कोशिश करें')}</button>
             <button

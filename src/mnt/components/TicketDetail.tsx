@@ -2,15 +2,18 @@ import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
-import { doNotUse, downMinutes, hoursOpen, isLong } from '../lib/mntLogic'
+import { dayIst, doNotUse, downMinutes, hoursOpen, isLong } from '../lib/mntLogic'
 import { ticketStep } from '../lib/mntService'
 import type { StepKind } from '../lib/mntStore'
 import type { MntData, Ticket } from '../lib/mntTypes'
+import { liveFor } from '../lib/passLogic'
+import type { PassData } from '../lib/passTypes'
+import { PassCard, WarrantyNotice } from './passUi'
 import { Alert, Button, Card, StatusChip, formatWhen, inputClass, useNames, type Accent } from './mntUi'
 
 // One breakdown, for every role. The buttons follow the role: Maintenance starts and finishes,
 // Plant Head / Owner verify, send back or cancel, Supervisor only follows.
-export function TicketDetail({ ticket, data, now, accent = 'mnt', onBack }: { ticket: Ticket; data: MntData; now: Date; accent?: Accent; onBack: () => void }) {
+export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt', onBack, onOpenPass, onSendOut }: { ticket: Ticket; data: MntData; passes?: PassData | null; onOpenPass?: (key: string) => void; onSendOut?: (ticketKey: string) => void; now: Date; accent?: Accent; onBack: () => void }) {
   const { user } = useAuth()
   const { t, language } = useLanguage()
   const names = useNames(data)
@@ -25,6 +28,7 @@ export function TicketDetail({ ticket, data, now, accent = 'mnt', onBack }: { ti
   const isOffice = user.role === 'plant_head' || user.role === 'admin_owner'
   const open = ticket.status === 'reported' || ticket.status === 'started'
   const down = downMinutes(ticket)
+  const sentOut = passes?.passes.filter((p) => p.ticketKey === ticket.key) ?? []
 
   function step(kind: StepKind, text = '', usedParts = '') {
     if (!user) return
@@ -69,6 +73,8 @@ export function TicketDetail({ ticket, data, now, accent = 'mnt', onBack }: { ti
         </Alert>
       )}
 
+      {open && <WarrantyNotice list={liveFor(passes, ticket.machine, dayIst(now))} />}
+
       <Card className="space-y-1">
         {ticket.pointEn && <p className="text-sm text-slate-300">{t(ticket.pointEn, ticket.pointHi ?? ticket.pointEn)}</p>}
         <p className="break-words text-lg font-semibold text-slate-100">{ticket.problem}</p>
@@ -98,7 +104,16 @@ export function TicketDetail({ ticket, data, now, accent = 'mnt', onBack }: { ti
         <p className="text-slate-200">{t('From report to fixed', 'बताने से ठीक होने तक')}: <b>{names.duration(down)}</b></p>
       )}
 
+      {passes && onOpenPass && sentOut.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold text-slate-200">{t('Gate passes for this repair', 'इस मरम्मत के गेट पास')} ({sentOut.length})</h2>
+          {sentOut.map((p) => <PassCard key={p.key} pass={p} data={passes} today={dayIst(now)} onOpen={() => onOpenPass(p.key)} />)}
+        </section>
+      )}
       {error && <Alert tone="red">{error}</Alert>}
+      {isMaintenance && open && onSendOut && !ticket.pending && (
+        <Button kind="plain" onClick={() => onSendOut(ticket.key)} className="w-full">{t('Send an item out for repair (gate pass)', 'सामान मरम्मत के लिए बाहर भेजें (गेट पास)')}</Button>
+      )}
 
       {isMaintenance && ticket.status === 'reported' && (
         <Button accent={accent} onClick={() => step('started')} className="w-full">{t('Start repair', 'काम शुरू करें')}</Button>

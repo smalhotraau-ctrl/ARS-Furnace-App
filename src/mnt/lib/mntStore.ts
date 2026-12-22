@@ -1,9 +1,11 @@
 // Maintenance offline storage: saves waiting to upload, and the last loaded data so the screens
 // still open on a weak network. Listed in src/lib/pendingUploads.ts so Sign out uploads it first.
 import type { MntData } from './mntTypes'
+import type { PassCreatePayload, PassData, PassStepPayload, WarrantyPayload } from './passTypes'
 
 const QUEUE_KEY = 'mnt:queue'
 const DATA_KEY = 'mnt:data:'
+const PASS_KEY = 'mnt:passes:'
 const DRAFT_KEY = 'mnt:draft:'
 
 export type StepKind = 'started' | 'fixed' | 'verified' | 'sent_back' | 'cancelled'
@@ -40,12 +42,15 @@ export type MntAction =
   | { kind: 'check'; payload: CheckPayload }
   | { kind: 'breakdown'; payload: BreakdownPayload }
   | { kind: 'step'; payload: StepPayload }
+  | { kind: 'pass'; payload: PassCreatePayload }
+  | { kind: 'passStep'; payload: PassStepPayload }
+  | { kind: 'warranty'; payload: WarrantyPayload }
 
 export type MntQueueAction = MntAction & {
   /** Who saved it: an entry is only ever uploaded under its own login. */
   userId: string
   username: string
-  /** Set when the server refused this entry (its own words). */
+  /** Set when the server refused this entry (its own words, or 'stale': the gate pass had moved on). */
   refusal?: string
 }
 
@@ -93,6 +98,18 @@ export function getCachedMntData(userId: string): MntData | null {
 export function setCachedMntData(userId: string, data: MntData) {
   try {
     localStorage.setItem(DATA_KEY + userId, JSON.stringify(data))
+  } catch {
+    // Storage full or blocked: the screens still work online.
+  }
+}
+
+export function getCachedPasses(userId: string): PassData | null {
+  return readJson<PassData | null>(PASS_KEY + userId, null)
+}
+
+export function setCachedPasses(userId: string, data: PassData) {
+  try {
+    localStorage.setItem(PASS_KEY + userId, JSON.stringify(data))
   } catch {
     // Storage full or blocked: the screens still work online.
   }
