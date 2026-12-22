@@ -22,7 +22,7 @@ const MNT: Source<MntData> = { cached: getCachedMntData, fetch: fetchMntData, me
 const PASSES: Source<PassData> = { cached: getCachedPasses, fetch: fetchPasses, merge: mergePasses }
 
 /** Machines, checks and breakdowns. */
-export const useMnt = () => useSynced(MNT, true)
+export const useMnt = (enabled = true) => useSynced(MNT, enabled)
 /** Gate passes and warranties. `enabled` is false for logins that have no gate passes. */
 export const usePasses = (enabled = true) => useSynced(PASSES, enabled)
 

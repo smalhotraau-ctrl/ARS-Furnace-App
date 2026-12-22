@@ -3,9 +3,9 @@ import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { describeRequest } from '../lib/describeRequest'
-import { CHECK_DEADLINE_HOUR, addDays, dailyMachines, dayIst, hourIst, hoursOpen, isLong, isOpen, missedOn, runFor } from '../lib/mntLogic'
+import { CHECK_DEADLINE_HOUR, addDays, dailyMachines, dayIst, hourIst, hoursOpen, isLong, isOpen, missedOn, runFor, toConfirm } from '../lib/mntLogic'
 import { decideChange, setClosedDay } from '../lib/mntService'
-import type { MntData } from '../lib/mntTypes'
+import type { MntData, Ticket } from '../lib/mntTypes'
 import { daysLate, passNo, passTitle } from '../lib/passLogic'
 import type { PassData } from '../lib/passTypes'
 import { Alert, Button, Card, Chip, Heading, TicketCard, formatDay, runTone, useNames } from '../components/mntUi'
@@ -46,7 +46,10 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
   const closedToday = data.closedDays.includes(today)
   const machines = dailyMachines(data)
   const doneToday = machines.filter((m) => runFor(data, m.code, today))
-  const toVerify = data.tickets.filter((k) => k.status === 'fixed')
+  const toVerify = data.tickets.filter((k) => k.status === 'fixed' && !k.facility)
+  const myOffice = toConfirm(data, user)
+  // The Owner can confirm these if the person who reported is away.
+  const waiting = isOwner ? data.tickets.filter((k) => k.status === 'fixed' && k.facility && !myOffice.includes(k)) : []
   const open = data.tickets.filter(isOpen)
   const long = open.filter((k) => isLong(k, now))
   const pending = data.requests.filter((r) => r.status === 'pending')
@@ -69,11 +72,13 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
     }
   }
 
-  const verifyItems = toVerify.map((k) => (
+  const verifyItem = (k: Ticket) => (
     <Item key={k.key} tone="green" title={`${names.machine(k.machine)}: ${t('fixed, please verify', 'ठीक हुई, कृपया जाँचें')}`} detail={[...k.events].reverse().find((e) => e.kind === 'fixed')?.note ?? k.problem}>
       <Button kind="plain" onClick={() => onOpenTicket(k.key)}>{t('Verify', 'जाँचें')}</Button>
     </Item>
-  ))
+  )
+  const verifyItems = toVerify.map(verifyItem)
+  const officeItems = myOffice.map(verifyItem)
   const missedItems = [
     ...(missedToday.length > 0 ? [<Item key="mt" tone="amber" title={t(`${missedToday.length} machines not checked today`, `आज ${missedToday.length} मशीनें नहीं जाँची गईं`)} detail={list(missedToday)} />] : []),
     ...(missedYesterday.length > 0
@@ -119,7 +124,7 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
     )
   })
 
-  const mine = isOwner ? [...passItems, ...longItems, ...changeItems] : [...passItems, ...verifyItems, ...missedItems, ...longItems]
+  const mine = isOwner ? [...passItems, ...officeItems, ...longItems, ...changeItems] : [...passItems, ...verifyItems, ...officeItems, ...missedItems, ...longItems]
   const others = isOwner ? [...verifyItems, ...missedItems] : changeItems
 
   return (
@@ -141,6 +146,14 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
         <section className="space-y-2">
           <Heading>{isOwner ? t('With the Plant Manager', 'प्लांट मैनेजर के पास') : t('Waiting for the Admin', 'एडमिन के पास')}</Heading>
           <div className="grid gap-3 lg:grid-cols-2">{others}</div>
+        </section>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="space-y-2">
+          <Heading>{t(`Fixed, waiting for the person who reported (${waiting.length})`, `ठीक हुआ, बताने वाले की पुष्टि बाकी (${waiting.length})`)}</Heading>
+          <p className="text-sm text-slate-400">{t('If that person is away, you can confirm it.', 'वह व्यक्ति न हो तो आप पुष्टि कर सकते हैं।')}</p>
+          <div className="grid gap-3 lg:grid-cols-3">{waiting.map((k) => <TicketCard key={k.key} ticket={k} data={data} onOpen={() => onOpenTicket(k.key)} />)}</div>
         </section>
       )}
 

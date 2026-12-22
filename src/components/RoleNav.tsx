@@ -2,6 +2,8 @@ import type { UserRole } from '../types/auth'
 import { ROLE_LABELS } from '../types/auth'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { toConfirm } from '../mnt/lib/mntLogic'
+import { useMnt } from '../mnt/lib/useMnt'
 import arsLogo from '../assets/ars-logo.png'
 import { BilingualText } from './ui/BilingualText'
 import { AppSwitch } from './ui/AppSwitch'
@@ -123,6 +125,9 @@ export function RoleNav({ role, activeScreen, onNavigate, onSwitchApp }: RoleNav
   const { user } = useAuth()
   const { handleSignOut, signingOut, dialog } = useSafeSignOut()
   const items = NAV_BY_ROLE[role]
+  // Office repairs this person reported and must confirm: the number on the Breakdown tab.
+  const { data: mnt } = useMnt(items.some((i) => i.id === 'breakdown'))
+  const confirmCount = toConfirm(mnt, user).length
 
   return (
     <nav className="border-b border-slate-700/80 bg-slate-950/90 backdrop-blur-sm">
@@ -184,7 +189,7 @@ export function RoleNav({ role, activeScreen, onNavigate, onSwitchApp }: RoleNav
                     <span aria-hidden className="text-base leading-none">
                       {item.icon}
                     </span>
-                    {t(item.en, item.hi)}
+                    {t(item.en, item.hi)}{item.id === 'breakdown' && confirmCount > 0 ? ` (${confirmCount})` : ''}
                     {active && (
                       <span
                         className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-500"

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
-import { doNotUse, isOpen } from '../lib/mntLogic'
+import { doNotUse, isOpen, toConfirm } from '../lib/mntLogic'
 import { useMnt } from '../lib/useMnt'
 import { Alert, Button, Heading, TicketCard, UploadStatus, useNames, type Accent } from '../components/mntUi'
 import { TicketDetail } from '../components/TicketDetail'
@@ -9,6 +10,7 @@ import { ReportForm } from './ReportForm'
 // The "Breakdown" tab inside the Furnace and Raw Material apps, for every login that does not open
 // the Maintenance app: report anything broken in the company, see what not to use, follow repairs.
 export function BreakdownPage({ accent = 'furnace' }: { accent?: Accent }) {
+  const { user } = useAuth()
   const { t } = useLanguage()
   const { data, queue, error, now, reload } = useMnt()
   const names = useNames(data)
@@ -49,12 +51,19 @@ export function BreakdownPage({ accent = 'furnace' }: { accent?: Accent }) {
   }
 
   const open = data.tickets.filter(isOpen)
-  const fixed = data.tickets.filter((k) => k.status === 'fixed' || k.status === 'verified').slice(0, 10)
+  const mine = toConfirm(data, user)
+  const fixed = data.tickets.filter((k) => !mine.includes(k)).filter((k) => k.status === 'fixed' || k.status === 'verified').slice(0, 10)
   const banned = [...new Set(data.tickets.filter(doNotUse).map((k) => k.machine))]
   return frame(
     <>
       <h1 className="text-2xl font-bold text-slate-100">{t('Breakdown', 'खराबी')}</h1>
       {sent && <Alert tone="green"><b>{names.machine(sent)}</b>: {t('sent to Maintenance', 'मेंटेनेंस को भेज दिया')}</Alert>}
+      {mine.length > 0 && (
+        <section className="space-y-2">
+          <Heading>{t(`Fixed: please confirm it is working (${mine.length})`, `ठीक हुआ: पुष्टि करें कि काम कर रहा है (${mine.length})`)}</Heading>
+          {mine.map((k) => <TicketCard key={k.key} ticket={k} data={data} onOpen={() => settled() && setOpenKey(k.key)} />)}
+        </section>
+      )}
       <Button accent={accent} onClick={() => { if (!settled()) return; setSent(null); setReporting(true); window.scrollTo({ top: 0 }) }} className="w-full">{t('Report a breakdown', 'खराबी बताएँ')}</Button>
       {banned.length > 0 && (
         <Alert tone="red">

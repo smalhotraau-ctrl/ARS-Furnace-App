@@ -50,13 +50,15 @@ interface RmNavProps {
   activeScreen: RmScreen
   /** Gate passes approved to go out. */
   passCount?: number
+  /** Office repairs this person reported and must confirm. */
+  confirmCount?: number
   onNavigate: (screen: RmScreen) => void
   onSwitchApp?: (app: ActiveApp) => void
 }
 
 // Top bar of the Raw Material app. Same layout as the Furnace bar, but its own name and a sky-blue
 // strip, so nobody mistakes one app's numbers for the other's.
-export function RmNav({ role, activeScreen, passCount = 0, onNavigate, onSwitchApp }: RmNavProps) {
+export function RmNav({ role, activeScreen, passCount = 0, confirmCount = 0, onNavigate, onSwitchApp }: RmNavProps) {
   const { t } = useLanguage()
   const { user } = useAuth()
   const { handleSignOut, signingOut, dialog } = useSafeSignOut()
@@ -115,7 +117,7 @@ export function RmNav({ role, activeScreen, passCount = 0, onNavigate, onSwitchA
                         active ? 'text-sky-300' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      {t(item.en, item.hi)}{item.id === 'gatepass' && passCount > 0 ? ` (${passCount})` : ''}
+                      {t(item.en, item.hi)}{item.id === 'gatepass' && passCount > 0 ? ` (${passCount})` : item.id === 'breakdown' && confirmCount > 0 ? ` (${confirmCount})` : ''}
                       {active && (
                         <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-sky-500" aria-hidden />
                       )}

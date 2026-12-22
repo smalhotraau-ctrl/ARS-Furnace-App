@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
-import { hoursOpen, isLong, isOpen } from '../lib/mntLogic'
+import { hoursOpen, isLong, isOpen, toConfirm } from '../lib/mntLogic'
 import type { MntData, Ticket } from '../lib/mntTypes'
 import type { PassData } from '../lib/passTypes'
 import { Alert, Button, Heading, TicketCard, useNames } from '../components/mntUi'
@@ -38,12 +38,15 @@ export function RepairsPage({ data, passes, now, openKey, onOpen, onOpenPass, on
 
   const office = user?.role === 'plant_head' || user?.role === 'admin_owner'
   const open = data.tickets.filter(isOpen)
-  const fixed = data.tickets.filter((k) => k.status === 'fixed')
+  const mine = toConfirm(data, user)
+  const fixed = data.tickets.filter((k) => k.status === 'fixed' && !mine.includes(k))
   const closed = data.tickets.filter((k) => k.status === 'verified' || k.status === 'cancelled')
   const groups = [
+    { title: t('Fixed: please confirm it is working', 'ठीक हुआ: पुष्टि करें कि काम कर रहा है'), list: mine },
     { title: t('New', 'नया'), list: open.filter((k) => k.status === 'reported') },
     { title: t('Repair started', 'काम चालू'), list: open.filter((k) => k.status === 'started') },
-    { title: office ? t('Fixed, please verify', 'ठीक हुआ, कृपया जाँचें') : t('Fixed, waiting for Plant Manager', 'ठीक हुआ, प्लांट मैनेजर की जाँच बाकी'), list: fixed },
+    { title: office ? t('Fixed, please verify', 'ठीक हुआ, कृपया जाँचें') : t('Fixed, waiting for Plant Manager', 'ठीक हुआ, प्लांट मैनेजर की जाँच बाकी'), list: fixed.filter((k) => !k.facility) },
+    { title: t('Fixed, waiting for the person who reported', 'ठीक हुआ, बताने वाले की पुष्टि बाकी'), list: fixed.filter((k) => k.facility) },
   ]
   const card = (k: Ticket) => (
     <TicketCard

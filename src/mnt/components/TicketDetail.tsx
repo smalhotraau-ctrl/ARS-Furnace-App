@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
-import { dayIst, doNotUse, downMinutes, hoursOpen, isLong } from '../lib/mntLogic'
+import { canConfirm, dayIst, doNotUse, downMinutes, hoursOpen, isLong } from '../lib/mntLogic'
 import { ticketStep } from '../lib/mntService'
 import type { StepKind } from '../lib/mntStore'
 import type { MntData, Ticket } from '../lib/mntTypes'
@@ -12,7 +12,7 @@ import { PassCard, WarrantyNotice } from './passUi'
 import { Alert, Button, Card, StatusChip, formatWhen, inputClass, useNames, useReporter, type Accent } from './mntUi'
 
 // One breakdown, for every role. The buttons follow the role: Maintenance starts and finishes,
-// Plant Head / Owner verify, send back or cancel, Supervisor only follows.
+// Plant Head / Owner verify, send back or cancel. Office items are confirmed by whoever reported them.
 export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt', onBack, onOpenPass, onSendOut }: { ticket: Ticket; data: MntData; passes?: PassData | null; onOpenPass?: (key: string) => void; onSendOut?: (ticketKey: string) => void; now: Date; accent?: Accent; onBack: () => void }) {
   const { user } = useAuth()
   const { t, language } = useLanguage()
@@ -27,6 +27,7 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
 
   const isMaintenance = user.role === 'maintenance'
   const isOffice = user.role === 'plant_head' || user.role === 'admin_owner'
+  const confirms = canConfirm(ticket, user)
   const open = ticket.status === 'reported' || ticket.status === 'started'
   const down = downMinutes(ticket)
   const sentOut = passes?.passes.filter((p) => p.ticketKey === ticket.key) ?? []
@@ -133,11 +134,12 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
           <Button accent={accent} disabled={!note.trim()} onClick={() => step('fixed', note, parts)} className="w-full">{ticket.facility ? t('It is fixed', 'ठीक हो गया') : t('Machine is fixed', 'मशीन ठीक है')}</Button>
         </div>
       )}
-      {!isOffice && ticket.status === 'fixed' && <Alert tone="green">{t('Waiting for the Plant Manager to verify.', 'प्लांट मैनेजर की जाँच बाकी।')}</Alert>}
+      {!confirms && ticket.status === 'fixed' && <Alert tone="green">{ticket.facility ? t(`Waiting for ${ticket.by} to confirm it is working.`, `${ticket.by} की पुष्टि बाकी कि यह काम कर रहा है।`) : t('Waiting for the Plant Manager to verify.', 'प्लांट मैनेजर की जाँच बाकी।')}</Alert>}
 
-      {isOffice && ticket.status === 'fixed' && !cancelling && (
+      {confirms && ticket.status === 'fixed' && !cancelling && (
         <div className="space-y-3">
-          <Button onClick={() => step('verified')} className="w-full">{ticket.facility ? t('Verified, it is working', 'जाँच लिया, काम कर रहा है') : t('Verified, machine is running', 'जाँच लिया, मशीन चल रही है')}</Button>
+          {ticket.facility && <p className="text-lg font-semibold text-slate-100">{t('Maintenance says it is fixed. Is it working?', 'मेंटेनेंस ने ठीक बताया है। क्या काम कर रहा है?')}</p>}
+          <Button accent={accent} onClick={() => step('verified')} className="w-full">{ticket.facility ? t('Yes, it is working', 'हाँ, काम कर रहा है') : t('Verified, machine is running', 'जाँच लिया, मशीन चल रही है')}</Button>
           <label className="block space-y-1">
             <span className="font-semibold text-slate-200">{t('Not fixed? Say why', 'ठीक नहीं हुआ? कारण लिखें')}</span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />

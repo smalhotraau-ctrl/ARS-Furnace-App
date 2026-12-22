@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
 import type { UserRole } from '../types/auth'
 import { RmNav, rmScreensFor, type RmScreen } from './components/RmNav'
 import type { ActiveApp } from './lib/rmAccess'
 import { linkedPassNo, needsRole } from '../mnt/lib/passLogic'
-import { usePasses } from '../mnt/lib/useMnt'
+import { toConfirm } from '../mnt/lib/mntLogic'
+import { useMnt, usePasses } from '../mnt/lib/useMnt'
 import { BreakdownPage } from '../mnt/pages/BreakdownPage'
 import { GatePassTab } from '../mnt/pages/GatePassTab'
 import { RmGatePage } from './pages/RmGatePage'
@@ -25,9 +27,11 @@ export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (ap
   const screen = allowed.includes(chosen) ? chosen : (allowed[0] ?? 'lists')
   const passes = usePasses(allowed.includes('gatepass'))
   const passCount = passes.data?.passes.filter((p) => needsRole(p, role)).length ?? 0
+  const { user } = useAuth()
+  const { data: mnt } = useMnt(allowed.includes('breakdown'))
   return (
     <>
-      <RmNav role={role} activeScreen={screen} passCount={passCount} onNavigate={setChosen} onSwitchApp={onSwitchApp} />
+      <RmNav role={role} activeScreen={screen} passCount={passCount} confirmCount={toConfirm(mnt, user).length} onNavigate={setChosen} onSwitchApp={onSwitchApp} />
       {screen === 'today' && <RmTodayPage />}
       {screen === 'gate' && <RmGatePage />}
       {screen === 'gatepass' && <GatePassTab passes={passes} />}

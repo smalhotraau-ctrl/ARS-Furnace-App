@@ -1,6 +1,7 @@
 // Maintenance rules that need no server: who is due, what was missed, what is open. Kept apart from
 // the screens so every screen counts the same way.
 import type { CheckRun, Machine, MntData, Ticket, TicketStatus } from './mntTypes'
+import type { AppUser } from '../../types/auth'
 import type { MntQueueAction, StepKind } from './mntStore'
 
 const HOUR = 60 * 60 * 1000
@@ -49,6 +50,20 @@ export function isFacility(data: MntData, code: string | null): boolean {
 
 export function isOpen(t: Ticket): boolean {
   return t.status === 'reported' || t.status === 'started'
+}
+
+/**
+ * Who says a repair is really done (owner decision, Dec 2026). Plant machine: Plant Head or Owner.
+ * Office item: whoever reported it, or the Owner if that person is away.
+ */
+export function canConfirm(t: Ticket, user: AppUser): boolean {
+  if (user.role === 'admin_owner') return true
+  return t.facility ? t.by === user.username : user.role === 'plant_head'
+}
+
+/** Office items this person reported that Maintenance has fixed: only they can say it works. */
+export function toConfirm(data: MntData | null, user: AppUser | null): Ticket[] {
+  return user && data ? data.tickets.filter((t) => t.status === 'fixed' && t.facility && t.by === user.username) : []
 }
 
 export function hoursOpen(t: Ticket, now: Date): number {

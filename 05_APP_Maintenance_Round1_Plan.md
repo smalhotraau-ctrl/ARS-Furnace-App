@@ -234,9 +234,10 @@ Returnable passes only. Non-returnable passes are on hold.
 
 - **Every login can report a breakdown** and follow it: a "Breakdown" tab for Supervisor, QA, Dispatch, Gate Entry, IQC and Office; a button on Repairs for Maintenance, Plant Head and Owner.
 - **Office and building** is a group of its own (air conditioner, EPABX, computers, internet, CCTV, lights, water, building, something else). No daily check. The ticket must say where the item is. It never shows "Do not use".
-- Each ticket keeps the reporter's department. Repair, verify and cancel stay as they were.
+- Each ticket keeps the reporter's department. Repair and cancel stay as they were.
 - **Maintenance can add a machine at once.** Plant Head and Owner see what was added for 14 days on Today. Taking a machine off the list and changing daily checks stay with them. No painted code: the app gives the next free one.
-- Migration 62.
+- **Who confirms a repair:** plant machine, Plant Head or Owner. Office item, the person who reported it (number on their Breakdown tab), or the Owner if they are away.
+- Migrations 62 and 63.
 
 ## 7. Later rounds (July decisions still stand)
 
