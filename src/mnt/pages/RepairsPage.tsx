@@ -23,7 +23,7 @@ export function RepairsPage({ data, passes, now, openKey, onOpen, onOpenPass, on
   const groups = [
     { title: t('New', 'नया'), list: open.filter((k) => k.status === 'reported') },
     { title: t('Repair started', 'काम चालू'), list: open.filter((k) => k.status === 'started') },
-    { title: office ? t('Fixed, please verify', 'ठीक हुआ, कृपया जाँचें') : t('Fixed, waiting for Plant Head', 'ठीक हुआ, प्लांट प्रमुख की जाँच बाकी'), list: fixed },
+    { title: office ? t('Fixed, please verify', 'ठीक हुआ, कृपया जाँचें') : t('Fixed, waiting for Plant Manager', 'ठीक हुआ, प्लांट मैनेजर की जाँच बाकी'), list: fixed },
   ]
   const card = (k: Ticket) => (
     <TicketCard
@@ -31,7 +31,7 @@ export function RepairsPage({ data, passes, now, openKey, onOpen, onOpenPass, on
       ticket={k}
       data={data}
       onOpen={() => onOpen(k.key)}
-      extra={isLong(k, now) ? <span className="block text-sm font-semibold text-red-300">{t(`Open for ${hoursOpen(k, now)} hours, Owner can see it`, `${hoursOpen(k, now)} घंटे से खुला, मालिक देख सकते हैं`)}</span> : undefined}
+      extra={isLong(k, now) ? <span className="block text-sm font-semibold text-red-300">{t(`Open for ${hoursOpen(k, now)} hours, Admin can see it`, `${hoursOpen(k, now)} घंटे से खुला, एडमिन देख सकते हैं`)}</span> : undefined}
     />
   )
   return (

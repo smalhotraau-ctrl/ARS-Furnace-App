@@ -131,7 +131,7 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
           <Button accent={accent} disabled={!note.trim()} onClick={() => step('fixed', note, parts)} className="w-full">{t('Machine is fixed', 'मशीन ठीक है')}</Button>
         </div>
       )}
-      {!isOffice && ticket.status === 'fixed' && <Alert tone="green">{t('Waiting for the Plant Head to verify.', 'प्लांट प्रमुख की जाँच बाकी।')}</Alert>}
+      {!isOffice && ticket.status === 'fixed' && <Alert tone="green">{t('Waiting for the Plant Manager to verify.', 'प्लांट मैनेजर की जाँच बाकी।')}</Alert>}
 
       {isOffice && ticket.status === 'fixed' && !cancelling && (
         <div className="space-y-3">

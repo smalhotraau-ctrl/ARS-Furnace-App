@@ -19,7 +19,7 @@ import { savePendingPhoto, syncPendingPhotos } from './rmPhotoStore'
 //
 // A bill (inward entry) has one or more billed lines. Consumable lines go straight into stock.
 // The other lines are sorted by IQC in lots: all together (one lot) or line by line (one lot per
-// line). A lot gets weighments one at a time and is closed with "Finish IQC".
+// line). A lot gets weighments one at a time and is closed with "Finish Inward QC".
 const material = () => supabase.schema('material')
 
 export interface InwardLine {

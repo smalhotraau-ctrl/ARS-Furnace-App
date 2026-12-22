@@ -55,7 +55,7 @@ export function CostingStandardsSection({
       ],
     },
     {
-      title: t('Owner alert', 'मालिक अलर्ट'),
+      title: t('Admin alert', 'एडमिन अलर्ट'),
       fields: [['output_variance_alert_pct', t('Alert when output % differs from expected by more than (%)', 'आउटपुट % अपेक्षित से इतने % से अधिक अलग हो तो अलर्ट')]],
     },
   ]
@@ -75,8 +75,8 @@ export function CostingStandardsSection({
         <h2 className="text-lg font-semibold text-slate-100">{t('Costing standards', 'कॉस्टिंग मानक')}</h2>
         <p className="text-sm text-slate-400">
           {t(
-            'These pre-fill every new batch sheet. The Plant Head can still change them inside a sheet for that batch only.',
-            'ये हर नई बैच शीट में पहले से भरते हैं। प्लांट हेड शीट में केवल उस बैच के लिए बदल सकते हैं।',
+            'These pre-fill every new batch sheet. The Plant Manager can still change them inside a sheet for that batch only.',
+            'ये हर नई बैच शीट में पहले से भरते हैं। प्लांट मैनेजर शीट में केवल उस बैच के लिए बदल सकते हैं।',
           )}
         </p>
       </div>

@@ -321,7 +321,7 @@ export function BatchCostingSheet({
       {sheet.status === 'complete' &&
         (sheet.acknowledged_at ? (
           <p className="rounded-xl border border-emerald-500/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
-            ✓ <b>{t('Acknowledged by Owner', 'मालिक द्वारा स्वीकृत')}</b> · {new Date(sheet.acknowledged_at).toLocaleString()}
+            ✓ <b>{t('Acknowledged by Admin', 'एडमिन द्वारा स्वीकृत')}</b> · {new Date(sheet.acknowledged_at).toLocaleString()}
             {sheet.ack_note ? ` · ${sheet.ack_note}` : ''}
           </p>
         ) : ackRequired ? (
@@ -347,7 +347,7 @@ export function BatchCostingSheet({
             </div>
           ) : (
             <p className="rounded-xl border border-amber-500/60 bg-amber-950/30 px-4 py-3 text-sm font-semibold text-amber-100">
-              {t('Waiting for Owner acknowledgement.', 'मालिक की स्वीकृति की प्रतीक्षा।')}
+              {t('Waiting for Admin acknowledgement.', 'एडमिन की स्वीकृति की प्रतीक्षा।')}
             </p>
           )
         ) : null)}
@@ -356,7 +356,7 @@ export function BatchCostingSheet({
       {isOwner && sheet.atr_issues.length > 0 && sheet.atr_text && (
         <section className="space-y-2 rounded-xl border border-sky-500/50 bg-sky-950/30 px-4 py-3">
           <p className="font-bold text-sky-100">
-            {t('Action Taken Report by Plant Head', 'प्लांट हेड की कार्रवाई रिपोर्ट')}
+            {t('Action Taken Report by Plant Manager', 'प्लांट मैनेजर की कार्रवाई रिपोर्ट')}
             {sheet.atr_at ? ` · ${new Date(sheet.atr_at).toLocaleString()}` : ''}
           </p>
           <ul className="space-y-0.5 text-sm text-red-200">
@@ -383,12 +383,12 @@ export function BatchCostingSheet({
           </label>
           {isOwner ? (
             <label className="space-y-1">
-              <span className="block text-sm font-semibold text-slate-200">{t('Premium (₹/kg, set by Owner)', 'प्रीमियम (₹/kg, मालिक तय करें)')}</span>
+              <span className="block text-sm font-semibold text-slate-200">{t('Premium (₹/kg, set by Admin)', 'प्रीमियम (₹/kg, एडमिन तय करें)')}</span>
               <CostingNumber tone="blue" width="w-32" ariaLabel="Premium" value={sheet.premium_per_kg} onChange={(v) => set('premium_per_kg', v)} />
             </label>
           ) : (
             <div className="space-y-1">
-              <span className="block text-sm font-semibold text-slate-200">{t('Premium (set by Owner)', 'प्रीमियम (मालिक तय करते हैं)')}</span>
+              <span className="block text-sm font-semibold text-slate-200">{t('Premium (set by Admin)', 'प्रीमियम (एडमिन तय करते हैं)')}</span>
               <p className="flex min-h-11 items-center text-lg font-bold text-slate-100">
                 {sheet.premium_per_kg != null ? money(sheet.premium_per_kg) : <span className="text-base font-semibold text-amber-300">{t('Not set yet', 'अभी तय नहीं')}</span>}
               </p>
@@ -431,7 +431,7 @@ export function BatchCostingSheet({
                 </button>
               </span>
             ) : (
-              <span className="font-semibold text-amber-200">{t('Waiting for Owner approval', 'मालिक की स्वीकृति की प्रतीक्षा')}</span>
+              <span className="font-semibold text-amber-200">{t('Waiting for Admin approval', 'एडमिन की स्वीकृति की प्रतीक्षा')}</span>
             )}
           </div>
         ) : (
@@ -462,7 +462,7 @@ export function BatchCostingSheet({
                 }
                 className="min-h-11 rounded-lg bg-emerald-500 px-4 text-sm font-bold text-on-accent disabled:opacity-50"
               >
-                {t('Send to Owner', 'मालिक को भेजें')}
+                {t('Send to Admin', 'एडमिन को भेजें')}
               </button>
               <button type="button" onClick={() => setRequestOpen(false)} className="min-h-11 px-2 text-sm text-slate-400">
                 {t('Cancel', 'रद्द')}
@@ -838,8 +838,8 @@ export function BatchCostingSheet({
             <h3 className="text-lg font-bold text-slate-100">{t('Action Taken Report (required)', 'कार्रवाई रिपोर्ट (आवश्यक)')}</h3>
             <p className="text-sm text-slate-300">
               {t(
-                'These figures are outside their approved limits. Write what you have done so they do not happen again. The Owner reads this when acknowledging the sheet.',
-                'ये आंकड़े स्वीकृत सीमा से बाहर हैं। लिखें कि दोबारा न हों इसके लिए आपने क्या किया। मालिक शीट स्वीकार करते समय इसे पढ़ेंगे।',
+                'These figures are outside their approved limits. Write what you have done so they do not happen again. The Admin reads this when acknowledging the sheet.',
+                'ये आंकड़े स्वीकृत सीमा से बाहर हैं। लिखें कि दोबारा न हों इसके लिए आपने क्या किया। एडमिन शीट स्वीकार करते समय इसे पढ़ेंगे।',
               )}
             </p>
           </div>

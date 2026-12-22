@@ -55,7 +55,7 @@ export function UserManagementSection({
   const [editing, setEditing] = useState<{ user: ManagedUser; roles: UserRole[] } | null>(null)
   const [savingRoles, setSavingRoles] = useState(false)
   const roleName = (r: UserRole) => t(ROLE_LABELS[r].en, ROLE_LABELS[r].hi)
-  // "Plant Head + Office", with the role they are working as now first.
+  // "Plant Manager + Commercial", with the role they are working as now first.
   const rolesText = (u: ManagedUser) =>
     [u.role, ...u.assigned_roles.filter((r) => r !== u.role)].map(roleName).join(' + ')
 
@@ -150,8 +150,8 @@ export function UserManagementSection({
       <BilingualText as="h2" en="User Management" hi="यूज़र प्रबंधन" className="text-lg font-semibold text-slate-100" />
       <p className="text-sm text-slate-400">
         {t(
-          'Owner creates logins directly. Plant Head can propose a new login or a revoke for the Owner to approve.',
-          'मालिक सीधे लॉगिन बनाते हैं। प्लांट प्रमुख नया लॉगिन या रद्द करने का प्रस्ताव मालिक की स्वीकृति के लिए भेज सकता है।',
+          'Admin creates logins directly. Plant Manager can propose a new login or a revoke for the Admin to approve.',
+          'एडमिन सीधे लॉगिन बनाते हैं। प्लांट मैनेजर नया लॉगिन या रद्द करने का प्रस्ताव एडमिन की स्वीकृति के लिए भेज सकता है।',
         )}
       </p>
 
@@ -221,7 +221,7 @@ export function UserManagementSection({
                 ? t('Creating…', 'बन रहा है…')
                 : ownerCreates
                   ? t('Create login', 'लॉगिन बनाएँ')
-                  : t('Submit for Owner approval', 'मालिक की स्वीकृति के लिए भेजें')}
+                  : t('Submit for Admin approval', 'एडमिन की स्वीकृति के लिए भेजें')}
             </button>
           </div>
         </div>

@@ -204,7 +204,7 @@ export function DispatchForm({ options, onSubmit, onCancel }: DispatchFormProps)
                 {variance.diffKg.toLocaleString('en-IN')} kg ({variance.pct > 0 ? '+' : ''}
                 {variance.pct.toFixed(2)}%)
                 {Math.abs(variance.pct) > 0.5
-                  ? ` · ${t('Plant Head and Owner will see this.', 'प्लांट हेड और मालिक देखेंगे।')}`
+                  ? ` · ${t('Plant Manager and Admin will see this.', 'प्लांट मैनेजर और एडमिन देखेंगे।')}`
                   : ''}
               </p>
             </div>

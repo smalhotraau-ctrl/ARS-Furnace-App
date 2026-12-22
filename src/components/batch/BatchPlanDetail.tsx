@@ -115,7 +115,7 @@ export function BatchPlanDetail({
       {showEstimates && estimate && <EstimatedCostingPanel estimate={estimate} />}
 
       <p className="text-xs text-slate-500">
-        {t('Owner review does not block charging', 'मालिक की समीक्षा charging नहीं रोकती')}
+        {t('Admin review does not block charging', 'एडमिन की समीक्षा charging नहीं रोकती')}
       </p>
     </section>
   )

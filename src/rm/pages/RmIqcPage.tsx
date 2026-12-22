@@ -34,7 +34,7 @@ type View = { kind: 'home' } | { kind: 'choose'; entryId: string } | { kind: 'lo
 
 // Step 2 — IQC Supervisor. Bills waiting for sorting; each is sorted all together or line by
 // line. A lot is weighed in as many weighments as needed (saved one by one, can be continued
-// later) and closed with "Finish IQC", which sends it to Plant Head.
+// later) and closed with "Finish Inward QC", which sends it to Plant Head.
 export function RmIqcPage() {
   const { user } = useAuth()
   const { t } = useLanguage()
@@ -62,13 +62,13 @@ export function RmIqcPage() {
       setError(
         removed
           ? t(
-              'The Owner removed an IQC lot that still had unsent entries on this phone. Those entries were dropped.',
-              'मालिक ने एक आईक्यूसी लॉट हटा दिया जिसकी कुछ एंट्री इस फ़ोन पर अपलोड बाकी थीं। वे एंट्री हटा दी गईं।',
+              'The Admin removed an Inward QC lot that still had unsent entries on this phone. Those entries were dropped.',
+              'एडमिन ने एक इनवर्ड क्यूसी लॉट हटा दिया जिसकी कुछ एंट्री इस फ़ोन पर अपलोड बाकी थीं। वे एंट्री हटा दी गईं।',
             )
           : takeDroppedLots().length > 0
           ? t(
-              'Another IQC Supervisor had already started sorting a bill line you also opened. Their lot was kept; your weighments on it were not saved.',
-              'एक बिल लाइन की छँटाई दूसरे सुपरवाइज़र ने पहले शुरू कर दी थी। उनका लॉट रखा गया; उस पर आपके वज़न सेव नहीं हुए।',
+              'Another Inward QC had already started sorting a bill line you also opened. Their lot was kept; your weighments on it were not saved.',
+              'एक बिल लाइन की छँटाई दूसरे प्रोडक्शन सुपरवाइज़र ने पहले शुरू कर दी थी। उनका लॉट रखा गया; उस पर आपके वज़न सेव नहीं हुए।',
             )
           : null,
       )
@@ -225,7 +225,7 @@ export function RmIqcPage() {
         <main className={floorWorkerPageClass(user.role)}>
           <div className="mx-auto max-w-md space-y-5">
             <p className="text-sm text-slate-400">
-              {t('This lot is not available. It may have been removed by the Owner.', 'यह लॉट उपलब्ध नहीं है। हो सकता है मालिक ने इसे हटा दिया हो।')}
+              {t('This lot is not available. It may have been removed by the Admin.', 'यह लॉट उपलब्ध नहीं है। हो सकता है एडमिन ने इसे हटा दिया हो।')}
             </p>
             <SmallButton onClick={() => setView({ kind: 'home' })}>{t('Back', 'वापस')}</SmallButton>
           </div>
@@ -315,7 +315,7 @@ export function RmIqcPage() {
                     {(() => {
                       const nb = BLOCK_TYPES.reduce((a, b) => a + (blocks[b.key] ?? 0), 0)
                       const ns = BLOCK_TYPES.reduce((a, b) => a + (blocks[b.key] ?? 0) * b.sleeves, 0)
-                      return t(`${nb} blocks/kits · ${ns} iron sleeves. The Owner enters the sleeve weight later.`, `${nb} ब्लॉक/किट · ${ns} लोहे की स्लीव। स्लीव का वज़न बाद में मालिक डालेंगे।`)
+                      return t(`${nb} blocks/kits · ${ns} iron sleeves. The Admin enters the sleeve weight later.`, `${nb} ब्लॉक/किट · ${ns} लोहे की स्लीव। स्लीव का वज़न बाद में एडमिन डालेंगे।`)
                     })()}
                   </p>
                 </div>
@@ -341,7 +341,7 @@ export function RmIqcPage() {
                       <option value="not_aluminium">{t('Not aluminium', 'एल्युमिनियम नहीं')}</option>
                     </select>
                   </Field>
-                  <p className="text-xs text-slate-300">{t('You can use it straight away. Plant Head approves it.', 'आप इसे तुरंत इस्तेमाल कर सकते हैं। प्लांट प्रमुख इसे स्वीकृत करेंगे।')}</p>
+                  <p className="text-xs text-slate-300">{t('You can use it straight away. Plant Manager approves it.', 'आप इसे तुरंत इस्तेमाल कर सकते हैं। प्लांट मैनेजर इसे स्वीकृत करेंगे।')}</p>
                   <SmallButton primary disabled={busy} onClick={() => void addNewType()}>
                     {t('Add and use', 'जोड़ें और इस्तेमाल करें')}
                   </SmallButton>
@@ -426,8 +426,8 @@ export function RmIqcPage() {
           </section>
 
           {!finished && liveWeighments(lot).length > 0 && !confirmFinish && (
-            <BigButton onClick={() => setConfirmFinish(true)} sub={t('आईक्यूसी पूरी करें', 'Finish IQC')}>
-              {t('Finish IQC', 'आईक्यूसी पूरी करें')}
+            <BigButton onClick={() => setConfirmFinish(true)} sub={t('इनवर्ड क्यूसी पूरी करें', 'Finish Inward QC')}>
+              {t('Finish Inward QC', 'इनवर्ड क्यूसी पूरी करें')}
             </BigButton>
           )}
           {!finished && confirmFinish && (
@@ -444,7 +444,7 @@ export function RmIqcPage() {
                   onClick={() => {
                     finishLot(lot.key)
                     setView({ kind: 'home' })
-                    setNotice(t('IQC finished. Sent to Plant Head for checking.', 'आईक्यूसी पूरी। जाँच के लिए प्लांट प्रमुख को भेजी गई।'))
+                    setNotice(t('Inward QC finished. Sent to Plant Manager for checking.', 'इनवर्ड क्यूसी पूरी। जाँच के लिए प्लांट मैनेजर को भेजी गई।'))
                     void load()
                   }}
                 >
@@ -454,7 +454,7 @@ export function RmIqcPage() {
               </div>
             </div>
           )}
-          {finished && <Notice>{t('This lot is finished and with Plant Head.', 'यह लॉट पूरा है और प्लांट प्रमुख के पास है।')}</Notice>}
+          {finished && <Notice>{t('This lot is finished and with Plant Manager.', 'यह लॉट पूरा है और प्लांट मैनेजर के पास है।')}</Notice>}
 
           <div className="text-center">
             <SmallButton
@@ -507,7 +507,7 @@ export function RmIqcPage() {
         )}
 
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-slate-100">{t(`Waiting for IQC (${waiting.length})`, `आईक्यूसी बाकी (${waiting.length})`)}</h2>
+          <h2 className="text-lg font-semibold text-slate-100">{t(`Waiting for Inward QC (${waiting.length})`, `इनवर्ड क्यूसी बाकी (${waiting.length})`)}</h2>
           {waiting.length === 0 && (
             <p className="text-sm text-slate-400">{t('Nothing waiting. New trucks appear here after Gate Entry.', 'कुछ बाकी नहीं। गेट एंट्री के बाद नई गाड़ियाँ यहाँ दिखेंगी।')}</p>
           )}
@@ -550,7 +550,7 @@ export function RmIqcPage() {
                 ) : lot.checkedAt ? (
                   <Chip tone="done">{t('Checked', 'जाँचा गया')}</Chip>
                 ) : (
-                  <Chip tone="info">{t('With Plant Head', 'प्लांट प्रमुख के पास')}</Chip>
+                  <Chip tone="info">{t('With Plant Manager', 'प्लांट मैनेजर के पास')}</Chip>
                 )}
               </Card>
             )

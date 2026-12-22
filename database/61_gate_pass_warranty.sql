@@ -7,7 +7,8 @@
 --   3. New functions the app calls. The Gate Entry login may now see gate passes (nothing else of
 --      Maintenance): this is the one agreed link between the Raw Material and Maintenance apps.
 --
--- Who does what (owner decision, 22 Dec 2026):
+-- Who does what (owner decision, 22 Dec 2026). On screen: Plant Head = Plant Manager, Owner = Admin,
+-- Gate Entry = Security & Gate.
 --   Maintenance fills the pass, checks the item when it is back, and enters warranties.
 --   Plant Head OR Owner approves. Gate Entry lets it out (only if approved) and takes it back.
 --
@@ -282,9 +283,9 @@ DECLARE
   v_left   int;
 BEGIN
   CASE v_kind
-    WHEN 'approved', 'rejected' THEN PERFORM maintenance.require_role(ARRAY['plant_head', 'admin_owner'], 'Only Plant Head or Owner can approve a gate pass');
+    WHEN 'approved', 'rejected' THEN PERFORM maintenance.require_role(ARRAY['plant_head', 'admin_owner'], 'Only Plant Manager or Admin can approve a gate pass');
     WHEN 'cancelled' THEN PERFORM maintenance.require_role(ARRAY['maintenance', 'plant_head', 'admin_owner'], 'This login cannot cancel a gate pass');
-    WHEN 'went_out', 'stopped', 'came_back' THEN PERFORM maintenance.require_role(ARRAY['rm_gate'], 'Only Gate Entry can do this');
+    WHEN 'went_out', 'stopped', 'came_back' THEN PERFORM maintenance.require_role(ARRAY['rm_gate'], 'Only Security & Gate can do this');
     WHEN 'checked' THEN PERFORM maintenance.require_role(ARRAY['maintenance'], 'Only Maintenance can check a returned item');
     ELSE RAISE EXCEPTION 'Unknown step';
   END CASE;
@@ -374,7 +375,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_gst text := nullif(upper(regexp_replace(coalesce(p ->> 'gstin', ''), '\s', '', 'g')), '');
 BEGIN
-  PERFORM maintenance.require_role(ARRAY['admin_owner'], 'Only the Owner can change the company details');
+  PERFORM maintenance.require_role(ARRAY['admin_owner'], 'Only the Admin can change the company details');
   IF btrim(coalesce(p ->> 'name', '')) = '' OR btrim(coalesce(p ->> 'address', '')) = '' THEN RAISE EXCEPTION 'Company name and address are required'; END IF;
   IF v_gst !~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$' THEN RAISE EXCEPTION 'Check the GST number: it has 15 letters and numbers'; END IF;
   UPDATE maintenance.company SET name = btrim(p ->> 'name'), address = btrim(p ->> 'address'), gstin = v_gst, phone = nullif(btrim(coalesce(p ->> 'phone', '')), '') WHERE only_row;
@@ -385,7 +386,7 @@ $$;
 CREATE OR REPLACE FUNCTION common.maintenance_pass_report(p_kind text, p_from date, p_to date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  PERFORM maintenance.require_role(ARRAY['plant_head', 'admin_owner'], 'Only Plant Head or Owner can download reports');
+  PERFORM maintenance.require_role(ARRAY['plant_head', 'admin_owner'], 'Only Plant Manager or Admin can download reports');
   IF p_kind = 'warranties' THEN
     RETURN coalesce((SELECT jsonb_agg(maintenance.warranty_json(w) ORDER BY w.ends_on) FROM maintenance.warranties w
       WHERE w.removed_at IS NULL AND w.ends_on >= maintenance.today()), '[]'::jsonb);

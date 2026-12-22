@@ -89,7 +89,7 @@ export function PassDetail({ pass, data, now, accent = 'mnt', reload, onBack, on
     : status === 'approved' ? <Alert tone="green"><p className="text-lg font-bold">{t('Approved. It can go out.', 'मंज़ूर है। बाहर जा सकता है।')}</p></Alert>
     : status === 'out' ? null
     : <Alert tone="red"><p className="text-lg font-bold">{t('Do not let it out', 'बाहर मत जाने दें')}</p><p>{
-        status === 'waiting' ? t('Not approved yet. Plant Head or Owner must approve.', 'अभी मंज़ूर नहीं। प्लांट प्रमुख या मालिक मंज़ूर करेंगे।')
+        status === 'waiting' ? t('Not approved yet. Plant Manager or Admin must approve.', 'अभी मंज़ूर नहीं। प्लांट मैनेजर या एडमिन मंज़ूर करेंगे।')
         : status === 'stopped' ? t('Stopped at the gate. It needs approval again.', 'गेट पर रोका गया। फिर से मंज़ूरी चाहिए।')
         : status === 'rejected' || status === 'cancelled' ? t('This pass was refused or cancelled.', 'यह पास अस्वीकार या रद्द है।')
         : t('This pass has already been used once.', 'यह पास एक बार इस्तेमाल हो चुका है।')}</p></Alert>
@@ -108,8 +108,8 @@ export function PassDetail({ pass, data, now, accent = 'mnt', reload, onBack, on
       {banner}
       {late > 0 && <Alert tone="red"><b>{t(`Late. It was due back on ${formatDate(pass.due, language)}.`, `देर हो गई। ${formatDate(pass.due, language)} तक आना था।`)}</b> <CallLink phone={pass.vendorPhone} /></Alert>}
       {!gate && (status === 'waiting' || status === 'approved') && <WarrantyNotice list={liveFor(data, pass.machine, today)} />}
-      {maintenance && status === 'waiting' && <Alert tone="amber">{t('Waiting for Plant Head or Owner to approve. Keep the item inside.', 'प्लांट प्रमुख या मालिक की मंज़ूरी बाकी। सामान अंदर रखें।')}</Alert>}
-      {maintenance && status === 'stopped' && <Alert tone="red">{t('The gate stopped this item. Plant Head or Owner can approve it again, or cancel it and make a correct pass.', 'गेट ने सामान रोका। प्लांट प्रमुख या मालिक फिर मंज़ूर करें, या इसे रद्द करके सही पास बनाएँ।')}</Alert>}
+      {maintenance && status === 'waiting' && <Alert tone="amber">{t('Waiting for Plant Manager or Admin to approve. Keep the item inside.', 'प्लांट मैनेजर या एडमिन की मंज़ूरी बाकी। सामान अंदर रखें।')}</Alert>}
+      {maintenance && status === 'stopped' && <Alert tone="red">{t('The gate stopped this item. Plant Manager or Admin can approve it again, or cancel it and make a correct pass.', 'गेट ने सामान रोका। प्लांट मैनेजर या एडमिन फिर मंज़ूर करें, या इसे रद्द करके सही पास बनाएँ।')}</Alert>}
 
       <Card className="space-y-3">
         <ul className="space-y-1">
@@ -138,7 +138,7 @@ export function PassDetail({ pass, data, now, accent = 'mnt', reload, onBack, on
             </Button>
             <Field label={t('Not approving? Say why', 'मंज़ूर नहीं? कारण लिखें')}><input value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} /></Field>
             <Button kind="plain" disabled={busy || !reason.trim()} className="w-full" onClick={() => void confirm('rejected', { title: t('Rejected', 'अस्वीकार किया'), text: t('Maintenance will see your reason. The gate will not let it out.', 'मेंटेनेंस को कारण दिखेगा। गेट इसे नहीं जाने देगा।') }, { note: reason })}>{t('Reject', 'अस्वीकार')}</Button>
-            <p className="text-sm text-slate-400">{t('One approval is enough: Plant Head or Owner.', 'एक मंज़ूरी काफ़ी है: प्लांट प्रमुख या मालिक।')}</p>
+            <p className="text-sm text-slate-400">{t('One approval is enough: Plant Manager or Admin.', 'एक मंज़ूरी काफ़ी है: प्लांट मैनेजर या एडमिन।')}</p>
           </>}
         </div>
       )}
@@ -148,7 +148,7 @@ export function PassDetail({ pass, data, now, accent = 'mnt', reload, onBack, on
         onOut={(vehicle, person, photo) => void confirm('went_out', { title: t(`${names.no(pass)} has gone out`, `${names.no(pass)} बाहर गया`), text: t(`Due back ${formatDate(pass.due, language)}. This pass cannot be used to go out again.`, `${formatDate(pass.due, language)} तक वापस आना है। यह पास दोबारा नहीं चलेगा।`) }, { vehicle, person }, photo)}
         onStop={(note, photo) => void run(async () => {
           await recordPassStep(user, pass, 'stopped', { note }, { item: photo })
-          return { title: t('Stopped at the gate', 'गेट पर रोक दिया'), text: t('Plant Head, Owner and Maintenance will see this.', 'प्लांट प्रमुख, मालिक और मेंटेनेंस को दिखेगा।') }
+          return { title: t('Stopped at the gate', 'गेट पर रोक दिया'), text: t('Plant Manager, Admin and Maintenance will see this.', 'प्लांट मैनेजर, एडमिन और मेंटेनेंस को दिखेगा।') }
         })} />}
       {gate && status === 'out' && <ComeBack key={pass.events.length} pass={pass} busy={busy}
         onSave={(returned, noBill, item, bill) => void run(async () => {

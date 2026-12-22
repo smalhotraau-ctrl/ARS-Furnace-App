@@ -32,8 +32,8 @@ const RM_NAV: RmNavItem[] = [
   },
   // Items going out for repair (Maintenance gate passes). Plant Head and Owner use the Maintenance app.
   { id: 'gatepass', en: 'Gate pass', hi: 'गेट पास', roles: ['rm_gate'] },
-  { id: 'iqc', en: 'IQC', hi: 'आईक्यूसी', roles: ['rm_iqc', ...OFFICE] },
-  { id: 'check', en: 'Office check', hi: 'ऑफ़िस जाँच', roles: ['rm_office', ...OFFICE] },
+  { id: 'iqc', en: 'Inward QC', hi: 'इनवर्ड क्यूसी', roles: ['rm_iqc', ...OFFICE] },
+  { id: 'check', en: 'Commercial check', hi: 'कमर्शियल जाँच', roles: ['rm_office', ...OFFICE] },
   { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },
   { id: 'lists', en: 'Lists', hi: 'सूचियाँ', roles: OFFICE },
   { id: 'logins', en: 'Logins', hi: 'लॉगिन', roles: OFFICE },

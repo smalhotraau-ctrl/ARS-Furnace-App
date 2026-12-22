@@ -241,7 +241,7 @@ export function HeatCostingSection({
                 </p>
                 {needsOwnerForActual && (
                   <p className="text-sm text-amber-200">
-                    {t('This will need Owner approval before it applies.', 'यह लागू होने से पहले मालिक की स्वीकृति की आवश्यकता होगी।')}
+                    {t('This will need Admin approval before it applies.', 'यह लागू होने से पहले एडमिन की स्वीकृति की आवश्यकता होगी।')}
                   </p>
                 )}
                 <label className="block space-y-1">

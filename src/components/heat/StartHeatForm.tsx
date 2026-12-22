@@ -249,8 +249,8 @@ export function StartHeatForm({
           {typedNo && typedNo !== confirmNo.suggested && (
             <p className="rounded-xl bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
               {t(
-                `Changed from ${confirmNo.suggested}. Plant Head will see this change.`,
-                `${confirmNo.suggested} से बदला गया। प्लांट हेड यह बदलाव देखेंगे।`,
+                `Changed from ${confirmNo.suggested}. Plant Manager will see this change.`,
+                `${confirmNo.suggested} से बदला गया। प्लांट मैनेजर यह बदलाव देखेंगे।`,
               )}
             </p>
           )}

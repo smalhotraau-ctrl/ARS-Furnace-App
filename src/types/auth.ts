@@ -48,13 +48,13 @@ export interface AppUser {
 }
 
 export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFallback({
-  supervisor: { en: 'Supervisor', hi: 'सुपरवाइज़र' },
-  qa: { en: 'QA', hi: 'गुणवत्ता जांच' },
-  plant_head: { en: 'Plant Head', hi: 'प्लांट प्रमुख' },
-  admin_owner: { en: 'Owner', hi: 'मालिक' },
-  rm_gate: { en: 'Gate Entry', hi: 'गेट एंट्री' },
-  rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
-  rm_office: { en: 'Office', hi: 'ऑफ़िस' },
-  fg_dispatch: { en: 'Dispatch', hi: 'डिस्पैच' },
+  supervisor: { en: 'Production Supervisor', hi: 'प्रोडक्शन सुपरवाइज़र' },
+  qa: { en: 'Quality Control', hi: 'क्वालिटी कंट्रोल' },
+  plant_head: { en: 'Plant Manager', hi: 'प्लांट मैनेजर' },
+  admin_owner: { en: 'Admin', hi: 'एडमिन' },
+  rm_gate: { en: 'Security & Gate', hi: 'सिक्योरिटी व गेट' },
+  rm_iqc: { en: 'Inward QC', hi: 'इनवर्ड क्यूसी' },
+  rm_office: { en: 'Commercial', hi: 'कमर्शियल' },
+  fg_dispatch: { en: 'Dispatch & Logistics', hi: 'डिस्पैच व लॉजिस्टिक्स' },
   maintenance: { en: 'Maintenance', hi: 'मेंटेनेंस' },
 }, { en: 'Other role', hi: 'अन्य भूमिका' })

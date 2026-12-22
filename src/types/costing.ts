@@ -88,7 +88,7 @@ export interface ApprovalSetting {
 export const APPROVAL_ACTION_LABELS: Record<ApprovalActionType, { en: string; hi: string }> = withFallback({
   rate_override: { en: 'Rate override', hi: 'रेट ओवरराइड' },
   master_admin_change: { en: 'Master Admin changes', hi: 'मास्टर एडमिन बदलाव' },
-  costing_ack: { en: 'Costing sheets need Owner acknowledgement', hi: 'कॉस्टिंग शीट पर मालिक की स्वीकृति' },
+  costing_ack: { en: 'Costing sheets need Admin acknowledgement', hi: 'कॉस्टिंग शीट पर एडमिन की स्वीकृति' },
 }, { en: 'Other setting', hi: 'अन्य सेटिंग' })
 
 export interface ProcessCostStandardRow {

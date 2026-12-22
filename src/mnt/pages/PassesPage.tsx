@@ -55,7 +55,7 @@ export function PassesPage({ data, tickets = [], now, view, onView, reload, acce
     : maintenance
       ? [
           { title: t('For you: check or correct', 'आपके लिए: जाँचें या सुधारें'), list: mine },
-          { title: t('Waiting for Plant Head or Owner', 'प्लांट प्रमुख या मालिक की मंज़ूरी बाकी'), list: of('waiting') },
+          { title: t('Waiting for Plant Manager or Admin', 'प्लांट मैनेजर या एडमिन की मंज़ूरी बाकी'), list: of('waiting') },
           { title: t('Approved, take it to the gate', 'मंज़ूर, गेट पर ले जाएँ'), list: of('approved') },
           { title: t('Out for repair', 'मरम्मत के लिए बाहर'), list: out },
         ]

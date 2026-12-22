@@ -33,7 +33,7 @@ export function PassForm({ data, tickets, ticketKey, onBack }: { data: PassData;
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   if (!user) return null
-  if (sent) return <DoneBox title={t('Sent for approval', 'मंज़ूरी के लिए भेज दिया')} text={t('Plant Head or Owner can approve it. Keep the item inside until then.', 'प्लांट प्रमुख या मालिक मंज़ूर करेंगे। तब तक सामान अंदर रखें।')} onBack={onBack} />
+  if (sent) return <DoneBox title={t('Sent for approval', 'मंज़ूरी के लिए भेज दिया')} text={t('Plant Manager or Admin can approve it. Keep the item inside until then.', 'प्लांट मैनेजर या एडमिन मंज़ूर करेंगे। तब तक सामान अंदर रखें।')} onBack={onBack} />
 
   const ticket = about.startsWith('t:') ? tickets.find((k) => k.key === about.slice(2)) : undefined
   const machine = ticket?.machine ?? (about.startsWith('m:') ? about.slice(2) : null)

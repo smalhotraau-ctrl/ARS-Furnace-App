@@ -117,11 +117,11 @@ function BillPaperwork({ entry, docs }: { entry: InwardEntry; docs: { code: stri
         <h3 className="text-base font-semibold text-slate-100">{t('Paperwork', 'कागज़ात')}</h3>
         <div className="flex items-center gap-2">
           {entry.verifiedAt && !entry.photoPath ? (
-            <Chip tone="info">{t('Before photos: not office-checked', 'फ़ोटो से पहले का: ऑफ़िस जाँच नहीं')}</Chip>
+            <Chip tone="info">{t('Before photos: not office-checked', 'फ़ोटो से पहले का: कमर्शियल जाँच नहीं')}</Chip>
           ) : entry.verifiedAt ? (
-            <Chip tone="done">{t(`Office verified ${formatDate(entry.verifiedAt)}`, `ऑफ़िस ने ${formatDate(entry.verifiedAt)} को जाँचा`)}</Chip>
+            <Chip tone="done">{t(`Commercial verified ${formatDate(entry.verifiedAt)}`, `कमर्शियल ने ${formatDate(entry.verifiedAt)} को जाँचा`)}</Chip>
           ) : (
-            <Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>
+            <Chip tone="wait">{t('Waiting for office check', 'कमर्शियल जाँच बाकी')}</Chip>
           )}
           {entry.photoPath && (
             <SmallButton disabled={busy} onClick={() => void openPhoto()}>
@@ -136,7 +136,7 @@ function BillPaperwork({ entry, docs }: { entry: InwardEntry; docs: { code: stri
         </a>
       )}
       {url === 'none' && (
-        <p className="text-xs text-slate-400">{t('The photo has not reached the office yet.', 'फ़ोटो अभी ऑफ़िस तक नहीं पहुँची।')}</p>
+        <p className="text-xs text-slate-400">{t('The photo has not reached the office yet.', 'फ़ोटो अभी कमर्शियल तक नहीं पहुँची।')}</p>
       )}
       <p className="text-sm text-slate-300">
         {t(`Documents received: ${got.length} of ${docs.length}`, `मिले कागज़: ${docs.length} में से ${got.length}`)}
@@ -269,22 +269,22 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
     },
     {
       id: 'waiting',
-      step: t('2 · IQC', '2 · आईक्यूसी'),
-      label: t('Bills waiting for IQC', 'आईक्यूसी बाकी बिल'),
+      step: t('2 · Inward QC', '2 · इनवर्ड क्यूसी'),
+      label: t('Bills waiting for Inward QC', 'इनवर्ड क्यूसी बाकी बिल'),
       value: String(waiting.length),
       sub: waiting[0] ? t(`Oldest waiting ${since(waiting[0].enteredAt)}`, `सबसे पुराना ${since(waiting[0].enteredAt)} से`) : t('None waiting', 'कोई बाकी नहीं'),
     },
     {
       id: 'weighing',
-      step: t('2 · IQC', '2 · आईक्यूसी'),
+      step: t('2 · Inward QC', '2 · इनवर्ड क्यूसी'),
       label: t('Lots being weighed', 'तौले जा रहे लॉट'),
       value: String(weighing.length),
       sub: t(`${formatKg(weighingKg)} weighed so far`, `अब तक ${formatKg(weighingKg)} तौला`),
     },
     {
       id: 'office',
-      step: t('1 · Office', '1 · ऑफ़िस'),
-      label: t('Bills waiting for office check', 'ऑफ़िस जाँच बाकी बिल'),
+      step: t('1 · Commercial', '1 · कमर्शियल'),
+      label: t('Bills waiting for office check', 'कमर्शियल जाँच बाकी बिल'),
       value: String(officeWaiting.length),
       sub: officeWaiting[0]
         ? t(`Oldest from ${formatDate(officeWaiting[0].enteredAt)}`, `सबसे पुराना ${formatDate(officeWaiting[0].enteredAt)} का`)
@@ -292,7 +292,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
     },
     {
       id: 'finished',
-      step: t('3 · Plant Head', '3 · प्लांट प्रमुख'),
+      step: t('3 · Plant Manager', '3 · प्लांट मैनेजर'),
       label: t('Lots finished today', 'आज पूरे लॉट'),
       value: String(finishedToday.length),
       sub: t(`Aluminium recovered ${pct(ftAl, ftBilled)}`, `एल्युमिनियम ${pct(ftAl, ftBilled)} निकला`),
@@ -327,8 +327,8 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
   const chip = (s: EntryStatus) =>
     ({
       upload: <Chip tone="upload">{t('Waiting to upload', 'अपलोड बाकी')}</Chip>,
-      waiting: <Chip tone="wait">{t('Waiting for IQC', 'आईक्यूसी बाकी')}</Chip>,
-      in_progress: <Chip tone="info">{t('IQC in progress', 'आईक्यूसी चल रही')}</Chip>,
+      waiting: <Chip tone="wait">{t('Waiting for Inward QC', 'इनवर्ड क्यूसी बाकी')}</Chip>,
+      in_progress: <Chip tone="info">{t('Inward QC in progress', 'इनवर्ड क्यूसी चल रही')}</Chip>,
       sorted: <Chip tone="done">{t('Sorted', 'छँट गया')}</Chip>,
       stock: <Chip tone="done">{t('In stock', 'स्टॉक में')}</Chip>,
     })[s]
@@ -347,7 +347,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
       <Chip tone="wait">
         {showCost
           ? t('Enter sleeve weight in "To check" below', 'नीचे "जाँच बाकी" में स्लीव का वज़न डालें')
-          : t('Waiting for Owner: sleeve weight', 'मालिक का इंतज़ार: स्लीव का वज़न')}
+          : t('Waiting for Admin: sleeve weight', 'एडमिन का इंतज़ार: स्लीव का वज़न')}
       </Chip>
     ) : lot.finishedAt && !lot.checkedAt ? (
       <SmallButton primary disabled={busy} onClick={() => onCheckAndPrint(lot)}>
@@ -424,7 +424,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
 
         {tile === 'waiting' && (
           <ul className="space-y-2">
-            {waiting.length === 0 && empty('Nothing waiting for IQC.', 'आईक्यूसी के लिए कुछ बाकी नहीं।')}
+            {waiting.length === 0 && empty('Nothing waiting for Inward QC.', 'इनवर्ड क्यूसी के लिए कुछ बाकी नहीं।')}
             {waiting.map((e) => (
               <Row
                 key={e.id}
@@ -442,7 +442,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
               </Row>
             ))}
             {waiting.length > 0 && (
-              <p className="text-xs text-slate-400">{t('Oldest first. The IQC Supervisor sorts these on the IQC phone.', 'सबसे पुराना पहले। आईक्यूसी सुपरवाइज़र इन्हें आईक्यूसी फ़ोन पर छाँटते हैं।')}</p>
+              <p className="text-xs text-slate-400">{t('Oldest first. The Inward QC sorts these on the Inward QC phone.', 'सबसे पुराना पहले। इनवर्ड क्यूसी इन्हें इनवर्ड क्यूसी फ़ोन पर छाँटते हैं।')}</p>
             )}
           </ul>
         )}
@@ -506,9 +506,9 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
 
         {tile === 'office' && (
           <ul className="space-y-2">
-            {officeWaiting.length === 0 && empty('Every bill has been checked by the office.', 'हर बिल ऑफ़िस ने जाँच लिया है।')}
+            {officeWaiting.length === 0 && empty('Every bill has been checked by the office.', 'हर बिल कमर्शियल ने जाँच लिया है।')}
             {officeWaiting.map((e) => (
-              <Row key={e.id} onClick={() => setOpenEntryId(e.id)} right={<Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>}>
+              <Row key={e.id} onClick={() => setOpenEntryId(e.id)} right={<Chip tone="wait">{t('Waiting for office check', 'कमर्शियल जाँच बाकी')}</Chip>}>
                 <p className="font-semibold text-slate-100">
                   {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
                 </p>
@@ -520,7 +520,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
             ))}
             {officeWaiting.length > 0 && (
               <p className="text-xs text-slate-400">
-                {t('The Office login checks these on the Office check screen. They never hold up IQC or stock.', 'ऑफ़िस लॉगिन इन्हें "ऑफ़िस जाँच" स्क्रीन पर जाँचता है। इनसे आईक्यूसी या स्टॉक नहीं रुकता।')}
+                {t('The Commercial login checks these on the Commercial check screen. They never hold up Inward QC or stock.', 'कमर्शियल लॉगिन इन्हें "कमर्शियल जाँच" स्क्रीन पर जाँचता है। इनसे इनवर्ड क्यूसी या स्टॉक नहीं रुकता।')}
               </p>
             )}
           </ul>
@@ -545,7 +545,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                       <td className="py-2 text-slate-100">{typeName(r.id)}</td>
                       <td className="py-2 text-slate-400">
                         {r.how === 'iqc'
-                          ? t(count(r.n, 'IQC weighment', 'IQC weighments'), `${r.n} बार आईक्यूसी पर तौला`)
+                          ? t(count(r.n, 'Inward QC weighment', 'Inward QC weighments'), `${r.n} बार इनवर्ड क्यूसी पर तौला`)
                           : t(`${count(r.n, 'bill line', 'bill lines')} at the gate`, `गेट पर ${r.n} बिल लाइन`)}
                       </td>
                       <td className="py-2 text-right tabular-nums text-slate-100">{formatKg(r.kg)}</td>
@@ -627,8 +627,8 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
           <div className="space-y-3">
             <p className="text-xs text-slate-400">
               {t(
-                'Real cost = bill value ÷ aluminium actually recovered at IQC. The cheapest real cost is at the top. Lots finished in the last 30 days whose bill the office has verified and that have a rate on every billed line. Only the Owner sees this.',
-                'असली लागत = बिल मूल्य ÷ आईक्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनका बिल ऑफ़िस ने जाँच लिया है और हर बिल लाइन पर रेट है। यह केवल मालिक देखते हैं।',
+                'Real cost = bill value ÷ aluminium actually recovered at Inward QC. The cheapest real cost is at the top. Lots finished in the last 30 days whose bill the office has verified and that have a rate on every billed line. Only the Admin sees this.',
+                'असली लागत = बिल मूल्य ÷ इनवर्ड क्यूसी पर निकला असली एल्युमिनियम। सबसे सस्ती असली लागत सबसे ऊपर। पिछले 30 दिनों के पूरे लॉट, जिनका बिल कमर्शियल ने जाँच लिया है और हर बिल लाइन पर रेट है। यह केवल एडमिन देखते हैं।',
               )}
             </p>
             {costRows.length === 0 && empty('No finished lot with rates yet.', 'अभी रेट वाला कोई पूरा लॉट नहीं।')}
@@ -908,12 +908,12 @@ function BillDetail({
         <BillPaperwork entry={entry} docs={docs} />
 
         <section className="space-y-3">
-          <h3 className="text-base font-semibold text-slate-100">{t('IQC', 'आईक्यूसी')}</h3>
+          <h3 className="text-base font-semibold text-slate-100">{t('Inward QC', 'इनवर्ड क्यूसी')}</h3>
           {lots.length === 0 && (
             <p className="text-sm text-slate-400">
               {entry.lines.every((l) => l.billingTypeCode === 'CONSUMABLES')
-                ? t('Consumables only: went straight into stock, no IQC.', 'केवल उपभोग्य सामान: सीधे स्टॉक में गया, आईक्यूसी नहीं।')
-                : t('Not started yet. Waiting for the IQC Supervisor.', 'अभी शुरू नहीं हुई। आईक्यूसी सुपरवाइज़र का इंतज़ार।')}
+                ? t('Consumables only: went straight into stock, no Inward QC.', 'केवल उपभोग्य सामान: सीधे स्टॉक में गया, इनवर्ड क्यूसी नहीं।')
+                : t('Not started yet. Waiting for the Inward QC.', 'अभी शुरू नहीं हुई। इनवर्ड क्यूसी का इंतज़ार।')}
             </p>
           )}
           {lots.map((lot) => {
@@ -949,10 +949,10 @@ function BillDetail({
                 </div>
                 {onRemoveLot && (
                   <RemoveControl
-                    label={t('Remove this IQC lot', 'यह आईक्यूसी लॉट हटाएँ')}
+                    label={t('Remove this Inward QC lot', 'यह इनवर्ड क्यूसी लॉट हटाएँ')}
                     warning={t(
-                      'Its weighments stop counting in stock and its bill lines go back to "Waiting for IQC", to be sorted again. Kept on record with your reason.',
-                      'इसके वज़न स्टॉक में नहीं गिने जाएँगे और इसकी बिल लाइनें फिर "आईक्यूसी बाकी" में जाएँगी। आपके कारण के साथ रिकॉर्ड में रहेगा।',
+                      'Its weighments stop counting in stock and its bill lines go back to "Waiting for Inward QC", to be sorted again. Kept on record with your reason.',
+                      'इसके वज़न स्टॉक में नहीं गिने जाएँगे और इसकी बिल लाइनें फिर "इनवर्ड क्यूसी बाकी" में जाएँगी। आपके कारण के साथ रिकॉर्ड में रहेगा।',
                     )}
                     onRemove={(reason) => onRemoveLot(lot, reason)}
                   />
@@ -1009,8 +1009,8 @@ function BillDetail({
             <RemoveControl
               label={t('Remove this bill', 'यह बिल हटाएँ')}
               warning={t(
-                'The whole bill disappears from every list and from stock, with all its IQC lots. Kept on record with your reason. Only the Owner can do this.',
-                'पूरा बिल, उसके सभी आईक्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा। यह केवल मालिक कर सकते हैं।',
+                'The whole bill disappears from every list and from stock, with all its Inward QC lots. Kept on record with your reason. Only the Admin can do this.',
+                'पूरा बिल, उसके सभी इनवर्ड क्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा। यह केवल एडमिन कर सकते हैं।',
               )}
               onRemove={onRemoveBill}
             />

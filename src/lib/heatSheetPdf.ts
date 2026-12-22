@@ -462,7 +462,7 @@ function drawFooterSections(doc: jsPDF, y: number, data: HeatSheetData): number 
   doc.setDrawColor(0, 0, 0)
   doc.rect(MARGIN, y, CONTENT_W, 12)
   setFont(doc, 7, 'normal')
-  doc.text('Supervisor / Shift Incharge Signature', MARGIN + 2, y + 4)
+  doc.text('Production Supervisor / Shift Incharge Signature', MARGIN + 2, y + 4)
   doc.line(MARGIN + 2, y + 10, MARGIN + CONTENT_W * 0.55, y + 10)
 
   return y + 14

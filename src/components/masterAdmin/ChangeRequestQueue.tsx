@@ -72,7 +72,7 @@ export function ChangeRequestQueue({ requests, canDecide, furnaces = [], onDecid
   const pending = requests.filter((r) => r.status === 'pending')
   const decided = requests.filter((r) => r.status !== 'pending')
   // Pending requests always show in their own section at the top (the tab badge counts them),
-  // for Owner with Approve/Reject and for Plant Head as "waiting for Owner". History = decided only.
+  // for Owner with Approve/Reject and for Plant Head as "waiting for Admin". History = decided only.
   const historyRows = decided
   const summarize = (r: MasterAdminChangeRequest) => summarizePayload(r, furnaces)
 
@@ -90,12 +90,12 @@ export function ChangeRequestQueue({ requests, canDecide, furnaces = [], onDecid
           ) : (
             <>
               <h2 className="text-lg font-semibold text-slate-100">
-                {t('Waiting for Owner approval', 'मालिक की स्वीकृति का इंतज़ार')} ({pending.length})
+                {t('Waiting for Admin approval', 'एडमिन की स्वीकृति का इंतज़ार')} ({pending.length})
               </h2>
               <p className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-2 text-sm text-amber-100">
                 {t(
-                  'You proposed these changes. Only the Owner can approve or reject them. They take effect once approved.',
-                  'ये बदलाव आपने प्रस्तावित किए हैं। केवल मालिक इन्हें स्वीकृत या अस्वीकृत कर सकते हैं। स्वीकृति के बाद ही लागू होंगे।',
+                  'You proposed these changes. Only the Admin can approve or reject them. They take effect once approved.',
+                  'ये बदलाव आपने प्रस्तावित किए हैं। केवल एडमिन इन्हें स्वीकृत या अस्वीकृत कर सकते हैं। स्वीकृति के बाद ही लागू होंगे।',
                 )}
               </p>
             </>

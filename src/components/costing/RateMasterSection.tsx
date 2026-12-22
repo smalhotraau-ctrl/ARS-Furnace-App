@@ -128,7 +128,7 @@ export function RateMasterSection({ rows, materials, canPropose, autoApproved, o
 
       {!autoApproved && canPropose && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-2 text-sm text-amber-200">
-          {t('New/changed rates need Owner approval before they take effect.', 'नई/बदली रेट लागू होने से पहले मालिक की स्वीकृति आवश्यक है।')}
+          {t('New/changed rates need Admin approval before they take effect.', 'नई/बदली रेट लागू होने से पहले एडमिन की स्वीकृति आवश्यक है।')}
         </p>
       )}
 

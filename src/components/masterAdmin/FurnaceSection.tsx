@@ -61,8 +61,8 @@ export function FurnaceSection({ furnaces, canPropose, autoApproved, onCreate, o
       {!autoApproved && canPropose && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-2 text-sm text-amber-200">
           {t(
-            'Changes need Owner approval before they take effect.',
-            'बदलावों को लागू होने से पहले मालिक की स्वीकृति आवश्यक है।',
+            'Changes need Admin approval before they take effect.',
+            'बदलावों को लागू होने से पहले एडमिन की स्वीकृति आवश्यक है।',
           )}
         </p>
       )}

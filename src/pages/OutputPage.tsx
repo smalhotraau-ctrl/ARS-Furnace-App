@@ -222,8 +222,8 @@ export function OutputPage() {
               ) : (
                 <p className="rounded-2xl border border-dashed border-slate-600 p-4 text-center text-slate-400">
                   {t(
-                    'Awaiting QA or Plant Head verification before this heat closes.',
-                    'हीट बंद होने से पहले QA या प्लांट प्रमुख के सत्यापन की प्रतीक्षा है।',
+                    'Awaiting Quality Control or Plant Manager verification before this heat closes.',
+                    'हीट बंद होने से पहले Quality Control या प्लांट मैनेजर के सत्यापन की प्रतीक्षा है।',
                   )}
                 </p>
               )}
@@ -251,7 +251,7 @@ export function OutputPage() {
             />
           ) : (
             <p className="rounded-2xl border border-dashed border-slate-600 p-4 text-center text-slate-400">
-              {t('Output not yet entered by Supervisor.', 'सुपरवाइज़र द्वारा अभी आउटपुट दर्ज नहीं किया गया है।')}
+              {t('Output not yet entered by Production Supervisor.', 'प्रोडक्शन सुपरवाइज़र द्वारा अभी आउटपुट दर्ज नहीं किया गया है।')}
             </p>
           )}
         </>
