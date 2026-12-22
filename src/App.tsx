@@ -17,6 +17,8 @@ import { PitFurnacePage } from './pages/PitFurnacePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SpectroPage } from './pages/SpectroPage'
 import { RmApp } from './rm/RmApp'
+import { MntApp } from './mnt/MntApp'
+import { BreakdownPage } from './mnt/pages/BreakdownPage'
 import { ScreenErrorBoundary } from './components/ui/ScreenErrorBoundary'
 import { UpdateChecker } from './components/ui/UpdateChecker'
 import { SessionLimitWatcher } from './components/ui/SessionLimitWatcher'
@@ -52,6 +54,16 @@ function AppShell() {
     )
   }
 
+  if (activeApp === 'mnt') {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-100 antialiased">
+        <ScreenErrorBoundary>
+          <MntApp role={user.role} onSwitchApp={switchApp} />
+        </ScreenErrorBoundary>
+      </div>
+    )
+  }
+
   function renderScreen() {
     switch (activeScreen) {
       case 'dashboard':
@@ -77,6 +89,8 @@ function AppShell() {
         return <MasterAdminPage />
       case 'costing':
         return <CostingPage />
+      case 'breakdown':
+        return <BreakdownPage />
     }
   }
 

@@ -23,6 +23,7 @@ export type AppScreen =
   | 'reports'
   | 'master_admin'
   | 'costing'
+  | 'breakdown'
 
 interface NavItem {
   id: AppScreen
@@ -51,6 +52,7 @@ const NAV_ICONS: Record<AppScreen, string> = {
   reports: '📊',
   master_admin: '⚙️',
   costing: '💰',
+  breakdown: '🔧',
 }
 
 // Pit Furnace is inactive for now: only the Owner sees it (owner decision, Dec 2026).
@@ -63,6 +65,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { id: 'output', en: 'Output & Close', hi: 'आउटपुट व समापन', icon: NAV_ICONS.output },
     { id: 'bundling', en: 'Bundling', hi: 'बंडलिंग', icon: NAV_ICONS.bundling },
     { id: 'dispatch', en: 'Dispatch', hi: 'डिस्पैच', icon: NAV_ICONS.dispatch },
+    { id: 'breakdown', en: 'Breakdown', hi: 'खराबी', icon: NAV_ICONS.breakdown },
     { id: 'reports', en: 'Reports', hi: 'रिपोर्ट', icon: NAV_ICONS.reports },
   ],
   qa: [
@@ -109,6 +112,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   rm_gate: [],
   rm_office: [],
   rm_iqc: [],
+  // Maintenance uses the Maintenance app's own menu (src/mnt).
+  maintenance: [],
 }
 
 export function RoleNav({ role, activeScreen, onNavigate, onSwitchApp }: RoleNavProps) {

@@ -8,7 +8,9 @@ export type RmFloorRole = 'rm_gate' | 'rm_iqc'
 export type RmOfficeRole = 'rm_office'
 /** Furnace finished goods: bundling and dispatch (with the big weighbridge). Phone. */
 export type FgDispatchRole = 'fg_dispatch'
-export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole | RmOfficeRole | FgDispatchRole
+/** Maintenance app: daily machine checks and repairs (migration 60). Phone. */
+export type MaintenanceRole = 'maintenance'
+export type UserRole = FurnaceFloorRole | 'plant_head' | 'admin_owner' | RmFloorRole | RmOfficeRole | FgDispatchRole | MaintenanceRole
 
 export const ALL_USER_ROLES: UserRole[] = [
   'supervisor',
@@ -19,6 +21,7 @@ export const ALL_USER_ROLES: UserRole[] = [
   'rm_iqc',
   'rm_office',
   'fg_dispatch',
+  'maintenance',
 ]
 
 export function isUserRole(value: string): value is UserRole {
@@ -53,4 +56,5 @@ export const ROLE_LABELS: Record<UserRole, { en: string; hi: string }> = withFal
   rm_iqc: { en: 'IQC Supervisor', hi: 'आईक्यूसी सुपरवाइज़र' },
   rm_office: { en: 'Office', hi: 'ऑफ़िस' },
   fg_dispatch: { en: 'Dispatch', hi: 'डिस्पैच' },
+  maintenance: { en: 'Maintenance', hi: 'मेंटेनेंस' },
 }, { en: 'Other role', hi: 'अन्य भूमिका' })

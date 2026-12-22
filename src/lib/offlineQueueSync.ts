@@ -88,6 +88,21 @@ export async function insertWriteOnly(
   return { saved: false, error }
 }
 
+// For saves that must happen all together (a machine check with its answers and tickets), done by a
+// database function that takes the client-made `idempotency_key`: calling it again with the same
+// key changes nothing. `refused` = the server read the entry and said no (a rule or permission),
+// as opposed to a network or server fault, which is simply tried again later.
+export async function callIdempotent(
+  schema: () => { rpc: (fn: string, args: Record<string, unknown>) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  fn: string,
+  payload: Record<string, unknown> & { idempotency_key: string },
+): Promise<{ result: string | null; error: unknown; refused: boolean }> {
+  const { data, error } = await schema().rpc(fn, { p: payload })
+  if (!error) return { result: String(data), error: null, refused: false }
+  const code = String((error as { code?: unknown }).code ?? '')
+  return { result: null, error, refused: /^(P0001|42501|22|23)/.test(code) }
+}
+
 // INSERT keyed by a client-generated `idempotency_key`, so a retried queue action (a flush that
 // reports ambiguous failure and gets correctly retried, two tabs/devices open at once, a
 // concurrent flush that slips past the in-flight lock, etc.) can never create a second row.
