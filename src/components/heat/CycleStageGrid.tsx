@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { CycleLogEntry, CycleStage } from '../../types/heat'
 import { CYCLE_STAGES } from '../../types/heat'
 import { CYCLE_STAGE_META } from '../../lib/heatLabels'
@@ -170,6 +171,17 @@ export function CycleStageGrid({
     }
   }
 
+  // Catch-up taps: a stage finished under a minute after it started was almost always tapped
+  // later, in a batch. Ask once; never block (the Supervisor can still finish it).
+  const [quickFinish, setQuickFinish] = useState<CycleLogEntry | null>(null)
+  function tapFinish(entry: CycleLogEntry) {
+    if (Date.now() - new Date(entry.start_ts).getTime() < QUICK_FINISH_MS) {
+      setQuickFinish(entry)
+      return
+    }
+    void once(entry.stage, () => onFinish(entry))
+  }
+
   const targetByStage = useMemo(
     () => new Map(stageTimeStandards.map((row) => [row.stage, row.target_minutes])),
     [stageTimeStandards],
@@ -275,7 +287,7 @@ export function CycleStageGrid({
                   {!readOnly && <button
                     type="button"
                     disabled={disabled || busyStage != null}
-                    onClick={() => void once(stage, () => onFinish(latest))}
+                    onClick={() => tapFinish(latest)}
                     className="mt-3 min-h-11 w-full rounded-xl bg-amber-500 text-sm font-semibold text-on-accent disabled:opacity-50"
                   >
                     {t('Finish', 'समाप्त')}
@@ -304,6 +316,63 @@ export function CycleStageGrid({
           )
         })}
       </div>
+      {quickFinish && (
+        <QuickFinishDialog
+          entry={quickFinish}
+          onKeepRunning={() => setQuickFinish(null)}
+          onFinishNow={() => {
+            const entry = quickFinish
+            setQuickFinish(null)
+            void once(entry.stage, () => onFinish(entry))
+          }}
+        />
+      )}
     </section>
+  )
+}
+
+const QUICK_FINISH_MS = 60_000
+
+function QuickFinishDialog({
+  entry,
+  onKeepRunning,
+  onFinishNow,
+}: {
+  entry: CycleLogEntry
+  onKeepRunning: () => void
+  onFinishNow: () => void
+}) {
+  const { t } = useLanguage()
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(entry.start_ts).getTime()) / 1000))
+  const meta = CYCLE_STAGE_META[entry.stage]
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm space-y-4 rounded-2xl border border-amber-500/60 bg-slate-900 p-5 shadow-xl">
+        <p className="text-lg font-bold text-amber-200">
+          ⏱️ {t('Did this stage really take under a minute?', 'क्या यह स्टेज सच में एक मिनट से कम में पूरा हुआ?')}
+        </p>
+        <p className="text-sm text-slate-200">
+          {t(
+            `${meta.en} started ${seconds} seconds ago. Tap Start and Finish at the real moment the stage starts and ends, not later all together.`,
+            `${meta.hi} ${seconds} सेकंड पहले शुरू हुआ। स्टेज जब सच में शुरू और ख़त्म हो, तभी Start और Finish दबाएँ, बाद में एक साथ नहीं।`,
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={onKeepRunning}
+          className="min-h-12 w-full rounded-xl bg-emerald-500 text-base font-bold text-on-accent"
+        >
+          {t('Not finished yet', 'अभी पूरा नहीं हुआ')}
+        </button>
+        <button
+          type="button"
+          onClick={onFinishNow}
+          className="min-h-11 w-full rounded-xl border border-amber-500/60 text-sm font-semibold text-amber-200"
+        >
+          {t('Yes, it has finished', 'हाँ, पूरा हो गया')}
+        </button>
+      </div>
+    </div>,
+    document.body,
   )
 }
