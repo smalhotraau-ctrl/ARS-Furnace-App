@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Planned maintenance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a1628}
+a{color:inherit;text-decoration:none}a:hover{color:#ffffff}
+input::placeholder,textarea::placeholder{color:#93a8c2;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 1040px; box-sizing: border-box; background: #0a1628; color: #f1f5f9; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column">
+<div style="height: 4px; background: #b98aff; flex: none"></div>
+<div style="background: #06101c; border-bottom: 1px solid #2d4563; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="/_blob/d9d36e82e414024ad46c861d3e5aeedd" alt="Auto Recycling Systems" style="height: 32px; width: auto">
+<div style="flex: 1; font-size: 18px; font-weight: 700; color: #d8b4fe">Maintenance</div>
+<div style="font-size: 13px; color: #93a8c2">Maintenance login</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; font-weight: 600"><a href="Main.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Today</a><a href="Repairs.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Repairs (3)</a><a href="PlannedJob.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #d8b4fe; border-bottom: 3px solid #b98aff">Planned (2)</a><a href="GeneratorLog.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Generator</a></div>
+</div><div style="padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1"><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">Planned maintenance</h1><div style="color: #93a8c2">तय मेंटेनेंस</div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: center; background: #451a03; border-radius: 14px; padding: 12px 14px"><div><div style="font-weight: 700">Air compressor, 1500-hour service</div><div style="font-size: 14px; color: #fcd34d">Was planned for 19 Dec</div></div><div style="color: #fcd34d; font-weight: 700; white-space: nowrap">Overdue</div></div>
+<div style="background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><div><div style="font-size: 18px; font-weight: 700">Forklift 1, quarterly</div><div style="font-size: 14px; color: #93a8c2">Planned for today, 22 Dec</div></div><span style="display: inline-block; white-space: nowrap; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #3b0764; color: #d8b4fe">Today</span></div>
+<sc-for list="{{ pts }}" as="p" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2d4563; padding-top: 12px">
+<div><div style="font-weight: 600">{{ p.en }}</div><div style="font-size: 14px; color: #93a8c2">{{ p.hi }}</div></div>
+<div style="display: flex; gap: 6px"><button type="button" onClick="{{ p.a }}" style="flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid; {{ p.as }}">OK</button><button type="button" onClick="{{ p.b }}" style="flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid; {{ p.bs }}">Part changed</button><button type="button" onClick="{{ p.c }}" style="flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid; {{ p.cs }}">Problem</button></div></div></sc-for>
+<div style="display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #2d4563; padding-top: 12px"><label for="nx" style="font-weight: 600">Next date / अगली तारीख</label><input id="nx" type="date" value="{{ next }}" onChange="{{ setNext }}" style="box-sizing: border-box; width: 100%; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: #0a1628; color: #f1f5f9; font: inherit; font-size: 16px; padding: 10px 12px; color-scheme: dark"></div>
+</div>
+<button type="button" onClick="{{ save }}" disabled="{{ nr }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #b98aff; color: #0b1a12; font: inherit; font-size: 17px; font-weight: 700; padding: 0 18px; opacity: {{ op }}">{{ text }}</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1040}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { a: { 0: 'b', 1: 'a' }, next: '2027-03-22', done: false }; }
+renderVals() {
+const src = [{"en": "Change engine oil and filter", "hi": "इंजन ऑयल व फिल्टर बदलें"}, {"en": "Check brake shoes", "hi": "ब्रेक शू जाँचें"}, {"en": "Check lift chain wear", "hi": "लिफ्ट चेन घिसाव जाँचें"}, {"en": "Clean and check battery terminals", "hi": "बैटरी टर्मिनल साफ करें"}];
+const s = this.state, off = 'border-color: #6b849e; background: transparent; color: #f1f5f9';
+const on = { a: 'border-color: #11d489; background: #11d489; color: #0b1a12', b: 'border-color: #38bdf8; background: #38bdf8; color: #0b1a12', c: 'border-color: #fb7185; background: #fb7185; color: #0b1a12' };
+const nr = Object.keys(s.a).length < 4 || !s.next || s.done, bad = Object.values(s.a).includes('c');
+const st = (i, k) => s.a[i] === k ? on[k] : off, set = (i, k) => () => this.setState({ a: { ...s.a, [i]: k }, done: false });
+return { next: s.next, setNext: (e) => this.setState({ next: e.target.value, done: false }), nr, op: nr && !s.done ? 0.5 : 1, save: () => this.setState({ done: true }),
+text: s.done ? (bad ? 'Saved, ticket opened' : 'Saved') : 'Finish service',
+pts: src.map((p, i) => ({ ...p, a: set(i, 'a'), b: set(i, 'b'), c: set(i, 'c'), as: st(i, 'a'), bs: st(i, 'b'), cs: st(i, 'c') })) };
+}
+}
+</script>
+</body>
+</html>

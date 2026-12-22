@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Generator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a1628}
+a{color:inherit;text-decoration:none}a:hover{color:#ffffff}
+input::placeholder,textarea::placeholder{color:#93a8c2;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 960px; box-sizing: border-box; background: #0a1628; color: #f1f5f9; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column">
+<div style="height: 4px; background: #b98aff; flex: none"></div>
+<div style="background: #06101c; border-bottom: 1px solid #2d4563; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="/_blob/d9d36e82e414024ad46c861d3e5aeedd" alt="Auto Recycling Systems" style="height: 32px; width: auto">
+<div style="flex: 1; font-size: 18px; font-weight: 700; color: #d8b4fe">Maintenance</div>
+<div style="font-size: 13px; color: #93a8c2">Maintenance login</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; font-weight: 600"><a href="Main.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Today</a><a href="Repairs.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Repairs (3)</a><a href="PlannedJob.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Planned (2)</a><a href="GeneratorLog.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #d8b4fe; border-bottom: 3px solid #b98aff">Generator</a></div>
+</div><div style="padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1"><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">Generator</h1><div style="color: #93a8c2">जनरेटर</div><div style="font-size: 14px; color: #93a8c2">DG-01 · backup</div></div>
+<div style="font-weight: 600; color: #cbd5e1">Did it run today? / आज चला?</div>
+<div style="display: flex; gap: 8px"><button type="button" onClick="{{ no }}" style="flex: 1; min-height: 48px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; border: 1px solid; {{ ns }}">No / नहीं</button><button type="button" onClick="{{ yes }}" style="flex: 1; min-height: 48px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; border: 1px solid; {{ ys }}">Yes / हाँ</button></div>
+<sc-if value="{{ ran }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="hm" style="font-weight: 600">Hour meter now / घंटा मीटर</label><input id="hm" inputmode="decimal" value="{{ hm }}" onChange="{{ th }}" style="box-sizing: border-box; width: 100%; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: #0a1628; color: #f1f5f9; font: inherit; font-size: 16px; padding: 10px 12px"><div style="font-size: 14px; color: #93a8c2">At the last fill: 1240.5 hours</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="dl" style="font-weight: 600">Diesel filled today (litres) / डीज़ल भरा</label><input id="dl" inputmode="decimal" value="{{ dl }}" onChange="{{ td }}" style="box-sizing: border-box; width: 100%; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: #0a1628; color: #f1f5f9; font: inherit; font-size: 16px; padding: 10px 12px"><div style="font-size: 14px; color: #93a8c2">Leave empty if not filled</div></div>
+<div style="background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px; display: flex; justify-content: space-between; align-items: center"><div><div style="font-weight: 600">Diesel per hour</div><div style="font-size: 14px; color: #93a8c2">since the last fill</div></div><div style="font-size: 28px; font-weight: 700">{{ rate }}</div></div></div></sc-if>
+<div style="font-weight: 600; color: #cbd5e1">Quick look / एक नज़र</div>
+<sc-for list="{{ look }}" as="p" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px"><div style="flex: 1"><div style="font-weight: 600">{{ p.en }}</div><div style="font-size: 14px; color: #93a8c2">{{ p.hi }}</div></div><div style="display: flex; gap: 6px; width: 170px"><button type="button" onClick="{{ p.ok }}" style="flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid; {{ p.a }}">OK</button><button type="button" onClick="{{ p.bad }}" style="flex: 1; min-height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid; {{ p.b }}">Problem</button></div></div></sc-for>
+<button type="button" onClick="{{ save }}" disabled="{{ nr }}" style="min-height: 56px; border: 0; border-radius: 14px; background: #b98aff; color: #0b1a12; font: inherit; font-size: 17px; font-weight: 700; padding: 0 18px; opacity: {{ op }}">{{ text }}</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":960}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { ran: true, hm: '1246.5', dl: '48', a: {}, done: false }; }
+renderVals() {
+const s = this.state, h = parseFloat(s.hm) - 1240.5, l = parseFloat(s.dl), off = 'border-color: #6b849e; background: transparent; color: #f1f5f9';
+const g = 'border-color: #11d489; background: #11d489; color: #0b1a12', r = 'border-color: #fb7185; background: #fb7185; color: #0b1a12', v = 'border-color: #b98aff; background: #b98aff; color: #0b1a12';
+const nr = Object.keys(s.a).length < 3, set = (i, k) => () => this.setState({ a: { ...s.a, [i]: k }, done: false });
+return { ran: s.ran, yes: () => this.setState({ ran: true }), no: () => this.setState({ ran: false }), ys: s.ran ? v : off, ns: s.ran ? off : v,
+hm: s.hm, dl: s.dl, th: (e) => this.setState({ hm: e.target.value }), td: (e) => this.setState({ dl: e.target.value }),
+rate: h > 0 && l > 0 ? (l / h).toFixed(1) + ' L' : '–', nr, op: nr ? 0.5 : 1, save: () => this.setState({ done: true }), text: s.done ? 'Saved' : nr ? 'Answer the 3 points' : 'Save / सेव करें',
+look: [['No oil or diesel leak', 'तेल/डीज़ल लीक नहीं'], ['Battery fine', 'बैटरी ठीक'], ['Coolant level fine', 'कूलेंट ठीक']].map((x, i) => ({ en: x[0], hi: x[1], ok: set(i, 'ok'), bad: set(i, 'bad'), a: s.a[i] === 'ok' ? g : off, b: s.a[i] === 'bad' ? r : off })) };
+}
+}
+</script>
+</body>
+</html>
