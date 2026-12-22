@@ -8,6 +8,8 @@ in plain language and keep each change small and clear.
 
 Product specs live in the repo root: `03_APP_Furnace_PRD_v2.md` (master index) and the module
 files `03a`–`03l`. Read the relevant module file before changing a screen.
+Raw Material (`src/rm`): `04_…`, `04a_…`. Maintenance (`src/mnt`): `05_APP_Maintenance_Round1_Plan.md`.
+The three apps share logins and this website, but no data.
 
 ## Rules
 

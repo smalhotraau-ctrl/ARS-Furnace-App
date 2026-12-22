@@ -1,0 +1,164 @@
+import { useState, type ReactNode } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { useLanguage } from '../../context/LanguageContext'
+import { readableError } from '../../lib/errorMessage'
+import { describeRequest } from '../lib/describeRequest'
+import { CHECK_DEADLINE_HOUR, addDays, dailyMachines, dayIst, hourIst, hoursOpen, isLong, isOpen, missedOn, runFor } from '../lib/mntLogic'
+import { decideChange, setClosedDay } from '../lib/mntService'
+import type { MntData } from '../lib/mntTypes'
+import { Alert, Button, Card, Chip, Heading, TicketCard, formatDay, runTone, useNames } from '../components/mntUi'
+
+function Item({ title, detail, tone, children }: { title: string; detail?: string; tone: 'red' | 'amber' | 'green' | 'plain'; children?: ReactNode }) {
+  const colour = { red: 'text-red-300', amber: 'text-amber-300', green: 'text-emerald-300', plain: 'text-slate-300' }[tone]
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-lg font-bold text-slate-100">{title}</p>
+        {detail && <p className={`break-words ${colour}`}>{detail}</p>}
+      </div>
+      {children && <div className="flex gap-2">{children}</div>}
+    </Card>
+  )
+}
+
+// Plant Head / Owner home. Plant Head: what the floor finished or missed. Owner: only what is stuck
+// or needs his approval. Both see the whole plant below.
+export function OfficeTodayPage({ data, now, reload, onOpenTicket, onOpenMachine }: {
+  data: MntData
+  now: Date
+  reload: () => Promise<void>
+  onOpenTicket: (key: string) => void
+  onOpenMachine: (code: string) => void
+}) {
+  const { user } = useAuth()
+  const { t, language } = useLanguage()
+  const names = useNames(data)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const isOwner = user?.role === 'admin_owner'
+
+  const today = dayIst(now)
+  const yesterday = addDays(today, -1)
+  const closedToday = data.closedDays.includes(today)
+  const machines = dailyMachines(data)
+  const doneToday = machines.filter((m) => runFor(data, m.code, today))
+  const toVerify = data.tickets.filter((k) => k.status === 'fixed')
+  const open = data.tickets.filter(isOpen)
+  const long = open.filter((k) => isLong(k, now))
+  const pending = data.requests.filter((r) => r.status === 'pending')
+  const missedYesterday = missedOn(data, yesterday)
+  const missedToday = hourIst(now) >= CHECK_DEADLINE_HOUR ? missedOn(data, today) : []
+  const older = [2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).map((day) => ({ day, list: missedOn(data, day) })).filter((x) => x.list.length > 0)
+  const list = (ms: { code: string }[]) => ms.map((m) => names.machine(m.code)).join(', ')
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+      await reload()
+    } catch (err) {
+      setError(readableError(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const verifyItems = toVerify.map((k) => (
+    <Item key={k.key} tone="green" title={`${names.machine(k.machine)}: ${t('fixed, please verify', 'ठीक हुई, कृपया जाँचें')}`} detail={[...k.events].reverse().find((e) => e.kind === 'fixed')?.note ?? k.problem}>
+      <Button kind="plain" onClick={() => onOpenTicket(k.key)}>{t('Verify', 'जाँचें')}</Button>
+    </Item>
+  ))
+  const missedItems = [
+    ...(missedToday.length > 0 ? [<Item key="mt" tone="amber" title={t(`${missedToday.length} machines not checked today`, `आज ${missedToday.length} मशीनें नहीं जाँची गईं`)} detail={list(missedToday)} />] : []),
+    ...(missedYesterday.length > 0
+      ? [
+          <Item key="my" tone="amber" title={t(`${missedYesterday.length} machines not checked yesterday`, `कल ${missedYesterday.length} मशीनें नहीं जाँची गईं`)} detail={`${list(missedYesterday)}. ${t('Maintenance can fill them today, marked late.', 'मेंटेनेंस आज भर सकता है, देर से मानी जाएगी।')}`}>
+            <Button kind="plain" disabled={busy} onClick={() => void run(() => setClosedDay(yesterday, true))}>{t('Plant was closed', 'प्लांट बंद था')}</Button>
+          </Item>,
+        ]
+      : []),
+  ]
+  const longItems = long.map((k) => (
+    <Item key={k.key} tone="red" title={`${names.machine(k.machine)}: ${t(`open for ${hoursOpen(k, now)} hours`, `${hoursOpen(k, now)} घंटे से खुला`)}`} detail={k.problem + (k.big ? ` · ${t('marked as big', 'बड़ी खराबी')}` : '')}>
+      <Button kind="plain" onClick={() => onOpenTicket(k.key)}>{t('See', 'देखें')}</Button>
+    </Item>
+  ))
+  const changeItems = pending.map((r) => {
+    const d = describeRequest(r, data, t)
+    return (
+      <Item key={r.id} tone="plain" title={d.title} detail={`${d.detail} · ${r.by}`}>
+        {isOwner ? (
+          <>
+            <Button kind="plain" disabled={busy} onClick={() => void run(() => decideChange(r.id, false))}>{t('Reject', 'अस्वीकार')}</Button>
+            <Button disabled={busy} onClick={() => void run(() => decideChange(r.id, true))} className="!min-h-12 !text-base">{t('Approve', 'स्वीकृत')}</Button>
+          </>
+        ) : (
+          <Chip tone="amber">{t('Waiting for Owner', 'मालिक की स्वीकृति बाकी')}</Chip>
+        )}
+      </Item>
+    )
+  })
+
+  const mine = isOwner ? [...longItems, ...changeItems] : [...verifyItems, ...missedItems, ...longItems]
+  const others = isOwner ? [...verifyItems, ...missedItems] : changeItems
+
+  return (
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">
+            {mine.length === 0 ? t('Nothing needs you now', 'अभी आपके लिए कुछ नहीं') : mine.length === 1 ? t('1 thing needs you', '1 काम आपके लिए') : t(`${mine.length} things need you`, `${mine.length} काम आपके लिए`)}
+          </h1>
+          <p className="text-slate-400">{formatDay(today, language)}</p>
+        </div>
+        <Button kind="plain" disabled={busy} onClick={() => void run(() => setClosedDay(today, !closedToday))}>
+          {closedToday ? t('Plant is marked closed today. Undo', 'आज प्लांट बंद है। वापस लें') : t('Plant closed today', 'आज प्लांट बंद है')}
+        </Button>
+      </div>
+      {error && <Alert tone="red">{error}</Alert>}
+      {mine.length > 0 && <div className="grid gap-3 lg:grid-cols-2">{mine}</div>}
+      {others.length > 0 && (
+        <section className="space-y-2">
+          <Heading>{isOwner ? t('With the Plant Head', 'प्लांट प्रमुख के पास') : t('Waiting for the Owner', 'मालिक के पास')}</Heading>
+          <div className="grid gap-3 lg:grid-cols-2">{others}</div>
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <Heading>{t(`Today’s checks: ${doneToday.length} of ${machines.length} done`, `आज की जाँच: ${machines.length} में से ${doneToday.length} हुई`)}</Heading>
+        {data.firstCheck == null && <p className="text-sm text-slate-400">{t('No check has been saved yet. Missed checks are counted from the first one.', 'अभी कोई जाँच सेव नहीं हुई। छूटी जाँच पहली जाँच के बाद से गिनी जाती है।')}</p>}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {machines.map((m) => {
+            const tone = runTone(runFor(data, m.code, today))
+            const look = {
+              ok: ['border-emerald-500/60 bg-emerald-950/60', 'text-emerald-300', t('Fine', 'ठीक')],
+              bad: ['border-red-500/60 bg-red-950/60', 'text-red-300', t('Problem', 'खराबी')],
+              idle: ['border-slate-600 bg-slate-700', 'text-slate-200', t('Not running', 'बंद')],
+              none: ['border-dashed border-slate-500', 'text-slate-400', t('Not checked yet', 'अभी नहीं जाँची')],
+            }[tone]
+            return (
+              <button key={m.code} type="button" onClick={() => onOpenMachine(m.code)} className={`min-h-16 rounded-xl border px-3 py-2 text-left ${look[0]}`}>
+                <span className="block font-semibold text-slate-100">{t(m.name, m.nameHi)}</span>
+                <span className={`block text-sm ${look[1]}`}>{look[2]}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <Heading>{t(`Open breakdowns (${open.length})`, `खुली खराबियाँ (${open.length})`)}</Heading>
+        {open.length === 0 && <p className="text-slate-400">{t('No machine has an open breakdown.', 'किसी मशीन में खराबी नहीं।')}</p>}
+        <div className="grid gap-3 lg:grid-cols-3">{open.map((k) => <TicketCard key={k.key} ticket={k} data={data} onOpen={() => onOpenTicket(k.key)} />)}</div>
+      </section>
+
+      {older.length > 0 && (
+        <section className="space-y-2">
+          <Heading>{t('Checks missed in the last 7 days', 'पिछले 7 दिन में छूटी जाँच')}</Heading>
+          <ul className="space-y-1 text-slate-300">{older.map((x) => <li key={x.day}><b>{formatDay(x.day, language)}</b>: {list(x.list)}</li>)}</ul>
+        </section>
+      )}
+    </div>
+  )
+}

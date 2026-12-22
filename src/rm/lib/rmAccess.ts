@@ -1,6 +1,6 @@
 import { isRmOnlyRole, type AppUser, type UserRole } from '../../types/auth'
 
-export type ActiveApp = 'furnace' | 'rm'
+export type ActiveApp = 'furnace' | 'rm' | 'mnt'
 
 // Who can open which app. The two apps share logins but no data (owner decision, 09 Dec 2026).
 //
@@ -14,7 +14,13 @@ export function canOpenRmApp(user: AppUser): boolean {
 }
 
 export function canOpenFurnaceApp(role: UserRole): boolean {
-  return !isRmOnlyRole(role)
+  return !isRmOnlyRole(role) && role !== 'maintenance'
+}
+
+// Maintenance (migration 60): its own login, plus Plant Head and Owner through the switch.
+// Supervisors report breakdowns from a tab inside the Furnace app instead.
+export function canOpenMntApp(role: UserRole): boolean {
+  return role === 'maintenance' || RM_OFFICE_ROLES.includes(role)
 }
 
 /** True when this login can move between both apps, so the switch is shown. */
@@ -25,9 +31,11 @@ export function canSwitchApps(user: AppUser): boolean {
 const ACTIVE_APP_KEY = 'ars.activeApp'
 
 export function loadActiveApp(user: AppUser): ActiveApp {
+  if (user.role === 'maintenance') return 'mnt'
   if (!canOpenFurnaceApp(user.role)) return 'rm'
   if (!canOpenRmApp(user)) return 'furnace'
-  return localStorage.getItem(ACTIVE_APP_KEY) === 'rm' ? 'rm' : 'furnace'
+  const saved = localStorage.getItem(ACTIVE_APP_KEY)
+  return saved === 'rm' || (saved === 'mnt' && canOpenMntApp(user.role)) ? saved : 'furnace'
 }
 
 export function saveActiveApp(app: ActiveApp): void {

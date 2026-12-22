@@ -18,8 +18,9 @@ const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Furnace roles plus the Raw Material roles (migrations 44 and 51).
-const ROLES = new Set(['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc', 'rm_office', 'fg_dispatch'])
+// Furnace roles plus the Raw Material roles (migrations 44 and 51),
+// Dispatch (58) and Maintenance (60).
+const ROLES = new Set(['supervisor', 'qa', 'plant_head', 'admin_owner', 'rm_gate', 'rm_iqc', 'rm_office', 'fg_dispatch', 'maintenance'])
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
