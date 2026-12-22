@@ -132,7 +132,7 @@ export async function fetchReportDataset(
         { key: 'plan_date', label: 'Plan Date' },
         { key: 'furnace_code', label: 'Furnace' },
         { key: 'status', label: 'Status' },
-        { key: 'owner_reviewed', label: 'Owner Reviewed' },
+        { key: 'owner_reviewed', label: 'Admin Reviewed' },
         { key: 'planned_kg', label: 'Planned (kg)' },
       ],
       rows: scoped.map((p) => ({

@@ -16,8 +16,8 @@ export function WeighmentWindowSetting({ hours, onSave }: { hours: number; onSav
       <p className="font-semibold text-slate-100">{t('Weighment window', 'वज़न की समय सीमा')}</p>
       <p className="text-sm text-slate-400">
         {t(
-          'Hours after Cleaning to enter the output weights. After that the heat shows as “Weighment overdue” on your and the Plant Head’s dashboard.',
-          'क्लीनिंग के बाद आउटपुट वज़न दर्ज करने के घंटे। उसके बाद हीट आपके और प्लांट हेड के डैशबोर्ड पर “वज़न में देरी” दिखेगी।',
+          'Hours after Cleaning to enter the output weights. After that the heat shows as “Weighment overdue” on your and the Plant Manager’s dashboard.',
+          'क्लीनिंग के बाद आउटपुट वज़न दर्ज करने के घंटे। उसके बाद हीट आपके और प्लांट मैनेजर के डैशबोर्ड पर “वज़न में देरी” दिखेगी।',
         )}
       </p>
       <div className="flex flex-wrap items-center gap-3">

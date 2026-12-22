@@ -28,8 +28,8 @@ function ScreenFailed() {
         <p className="text-lg font-bold text-amber-100">{t('This screen did not load properly.', 'यह स्क्रीन ठीक से नहीं खुली।')}</p>
         <p className="text-sm text-slate-300">
           {t(
-            'Your saved entries are safe. Tap Reload. If it happens again, send a screenshot to the Owner.',
-            'आपकी सेव की गई एंट्री सुरक्षित हैं। Reload दबाएँ। फिर से हो तो मालिक को स्क्रीनशॉट भेजें।',
+            'Your saved entries are safe. Tap Reload. If it happens again, send a screenshot to the Admin.',
+            'आपकी सेव की गई एंट्री सुरक्षित हैं। Reload दबाएँ। फिर से हो तो एडमिन को स्क्रीनशॉट भेजें।',
           )}
         </p>
         <button

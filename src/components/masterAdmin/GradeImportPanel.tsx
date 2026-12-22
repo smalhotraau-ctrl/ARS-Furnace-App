@@ -208,7 +208,7 @@ export function GradeImportPanel({ existingActiveGrades, autoApproved, onImport,
               ? t('Saving…', 'सेव हो रहा है…')
               : autoApproved
                 ? t(`Add ${counts.new} grades`, `${counts.new} ग्रेड जोड़ें`)
-                : t(`Send ${counts.new} grades for Owner approval`, `${counts.new} ग्रेड मालिक की स्वीकृति हेतु भेजें`)}
+                : t(`Send ${counts.new} grades for Admin approval`, `${counts.new} ग्रेड एडमिन की स्वीकृति हेतु भेजें`)}
           </button>
         </div>
       )}

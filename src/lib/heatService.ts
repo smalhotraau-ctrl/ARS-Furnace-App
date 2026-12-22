@@ -485,7 +485,7 @@ export async function startHeat(
   enqueueHeatAction({ kind: 'heat_insert', localId, payload: insert, emergency })
   if (heatNo !== suggestedNo) {
     // Supervisor changed the suggested number at start: logged for Plant Head / Owner to check.
-    enqueueHeatNoChange(user, localId, suggestedNo, heatNo, 'Set by Supervisor at heat start')
+    enqueueHeatNoChange(user, localId, suggestedNo, heatNo, 'Set by Production Supervisor at heat start')
   }
 
   if (navigator.onLine) void syncHeatQueue()
@@ -1281,7 +1281,7 @@ async function runHeatQueueSync(): Promise<number> {
           at: new Date().toISOString(),
           action: action.kind,
           message:
-            'A charge correction was not saved: this heat is already complete, so only the Plant Head can change its charge lines.',
+            'A charge correction was not saved: this heat is already complete, so only the Plant Manager can change its charge lines.',
         })
       } else if (action.kind === 'charge_update') {
         updateLocalChargeLine(action.lineId, { _pending: false })

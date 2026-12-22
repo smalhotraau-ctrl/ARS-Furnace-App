@@ -173,8 +173,8 @@ export function RmTodayPage() {
         <h1 className="text-2xl font-bold text-slate-100">{t('Raw Material today', 'कच्चा माल आज')}</h1>
         <p className="text-sm text-slate-400">
           {t(
-            'Gate Entry → IQC → Stock. Tap any box to see its details; tap a row to open the full bill.',
-            'गेट एंट्री → आईक्यूसी → स्टॉक। विवरण के लिए किसी भी बॉक्स पर दबाएँ; पूरा बिल देखने के लिए किसी लाइन पर दबाएँ।',
+            'Gate Entry → Inward QC → Stock. Tap any box to see its details; tap a row to open the full bill.',
+            'गेट एंट्री → इनवर्ड क्यूसी → स्टॉक। विवरण के लिए किसी भी बॉक्स पर दबाएँ; पूरा बिल देखने के लिए किसी लाइन पर दबाएँ।',
           )}
         </p>
       </header>
@@ -203,7 +203,7 @@ export function RmTodayPage() {
             onRemoveLot={async (lot, reason) => {
               if (!lot.id) throw new Error(t('This lot has not reached the server yet.', 'यह लॉट अभी सर्वर तक नहीं पहुँचा।'))
               await removeIqcLot(lot.id, reason)
-              setNotice(t(`IQC lot ${lot.lotNo ?? ''} removed. Its bill lines are back in "Waiting for IQC".`, `आईक्यूसी लॉट ${lot.lotNo ?? ''} हटाया गया। इसकी बिल लाइनें फिर "आईक्यूसी बाकी" में हैं।`))
+              setNotice(t(`Inward QC lot ${lot.lotNo ?? ''} removed. Its bill lines are back in "Waiting for Inward QC".`, `इनवर्ड क्यूसी लॉट ${lot.lotNo ?? ''} हटाया गया। इसकी बिल लाइनें फिर "इनवर्ड क्यूसी बाकी" में हैं।`))
               await load()
             }}
           />
@@ -226,7 +226,7 @@ export function RmTodayPage() {
                 <Card key={lot.key} className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 text-sm">
                     <p className="text-base font-semibold text-slate-100">
-                      {t('IQC report', 'आईक्यूसी रिपोर्ट')} · {t('Lot', 'लॉट')} {lot.lotNo} · {partyName(e.partyId)}
+                      {t('Inward QC report', 'इनवर्ड क्यूसी रिपोर्ट')} · {t('Lot', 'लॉट')} {lot.lotNo} · {partyName(e.partyId)}
                     </p>
                     <p className="text-slate-300">
                       {t('Bill', 'बिल')} {e.billNo} · {lines.map((l) => `${billingName(l.billingTypeCode)} ${formatKg(l.kg)}`).join(' + ')} ·{' '}
@@ -248,7 +248,7 @@ export function RmTodayPage() {
                         }}
                       />
                     ) : (
-                      <Chip tone="wait">{t('Waiting for Owner: sleeve weight', 'मालिक का इंतज़ार: स्लीव का वज़न')}</Chip>
+                      <Chip tone="wait">{t('Waiting for Admin: sleeve weight', 'एडमिन का इंतज़ार: स्लीव का वज़न')}</Chip>
                     )
                   ) : (
                     <SmallButton primary disabled={busy} onClick={() => void checkAndPrint(lot)}>
@@ -271,11 +271,11 @@ export function RmTodayPage() {
                         {t('New billed item', 'नया बिल आइटम')}: {b.name}
                       </p>
                       <p className="text-slate-400">
-                        {t('Needs sorting at IQC', 'आईक्यूसी पर छँटाई')} · {t('added by', 'जोड़ा')} {name(b.createdBy)} {t('at the gate', 'गेट पर')}
+                        {t('Needs sorting at Inward QC', 'इनवर्ड क्यूसी पर छँटाई')} · {t('added by', 'जोड़ा')} {name(b.createdBy)} {t('at the gate', 'गेट पर')}
                       </p>
                     </div>
                     {clubWaiting.has(b.id) ? (
-                      <Chip tone="wait">{t('Club request waiting for Owner', 'मिलाने का अनुरोध मालिक के पास')}</Chip>
+                      <Chip tone="wait">{t('Club request waiting for Admin', 'मिलाने का अनुरोध एडमिन के पास')}</Chip>
                     ) : (
                       <SmallButton primary disabled={busy} onClick={() => void run(() => approveBillingType(b.code), 'Approved.', 'स्वीकृत।')}>
                         {t('Approve', 'स्वीकृत करें')}
@@ -305,12 +305,12 @@ export function RmTodayPage() {
                         onClick={() =>
                           void run(
                             () => proposeListChange({ target: 'billing_type', action: 'club', targetId: b.id, payload: { into_code: clubInto[b.id] } }),
-                            isOwner ? 'Clubbed.' : 'Sent to Owner for approval.',
-                            isOwner ? 'मिला दिया गया।' : 'मालिक की स्वीकृति के लिए भेजा गया।',
+                            isOwner ? 'Clubbed.' : 'Sent to Admin for approval.',
+                            isOwner ? 'मिला दिया गया।' : 'एडमिन की स्वीकृति के लिए भेजा गया।',
                           )
                         }
                       >
-                        {isOwner ? t('Club', 'मिलाएँ') : t('Send to Owner', 'मालिक को भेजें')}
+                        {isOwner ? t('Club', 'मिलाएँ') : t('Send to Admin', 'एडमिन को भेजें')}
                       </SmallButton>
                     </div>
                   )}
@@ -332,11 +332,11 @@ export function RmTodayPage() {
                       </p>
                       <p className="text-slate-400">
                         {t(MATERIAL_GROUP_LABELS[group].en, MATERIAL_GROUP_LABELS[group].hi)} · {t('added by', 'जोड़ा')}{' '}
-                        {name(m.createdBy)} {group === 'consumable' ? t('at the gate', 'गेट पर') : t('during IQC', 'आईक्यूसी के दौरान')}
+                        {name(m.createdBy)} {group === 'consumable' ? t('at the gate', 'गेट पर') : t('during Inward QC', 'इनवर्ड क्यूसी के दौरान')}
                       </p>
                     </div>
                     {clubWaiting.has(m.id) ? (
-                      <Chip tone="wait">{t('Club request waiting for Owner', 'मिलाने का अनुरोध मालिक के पास')}</Chip>
+                      <Chip tone="wait">{t('Club request waiting for Admin', 'मिलाने का अनुरोध एडमिन के पास')}</Chip>
                     ) : (
                       <SmallButton
                         primary
@@ -370,12 +370,12 @@ export function RmTodayPage() {
                         onClick={() =>
                           void run(
                             () => proposeListChange({ target: 'material_type', action: 'club', targetId: m.id, payload: { into_id: clubInto[m.id] } }),
-                            isOwner ? 'Clubbed.' : 'Sent to Owner for approval.',
-                            isOwner ? 'मिला दिया गया।' : 'मालिक की स्वीकृति के लिए भेजा गया।',
+                            isOwner ? 'Clubbed.' : 'Sent to Admin for approval.',
+                            isOwner ? 'मिला दिया गया।' : 'एडमिन की स्वीकृति के लिए भेजा गया।',
                           )
                         }
                       >
-                        {isOwner ? t('Club', 'मिलाएँ') : t('Send to Owner', 'मालिक को भेजें')}
+                        {isOwner ? t('Club', 'मिलाएँ') : t('Send to Admin', 'एडमिन को भेजें')}
                       </SmallButton>
                     </div>
                   )}
@@ -402,12 +402,12 @@ export function RmTodayPage() {
       {data && removed.length > 0 && (
         <details className="rounded-2xl border border-slate-700 bg-slate-900/40 p-4">
           <summary className="cursor-pointer text-base font-semibold text-slate-200">
-            {t(`Removed by Owner, last 60 days (${removed.length})`, `मालिक द्वारा हटाए गए, पिछले 60 दिन (${removed.length})`)}
+            {t(`Removed by Admin, last 60 days (${removed.length})`, `एडमिन द्वारा हटाए गए, पिछले 60 दिन (${removed.length})`)}
           </summary>
           <ul className="mt-3 space-y-1 text-sm">
             {removed.map((r) => (
               <li key={`${r.kind}-${r.id}`} className="text-slate-300">
-                {r.kind === 'bill' ? t('Bill', 'बिल') : t('IQC lot', 'आईक्यूसी लॉट')} {r.label}
+                {r.kind === 'bill' ? t('Bill', 'बिल') : t('Inward QC lot', 'इनवर्ड क्यूसी लॉट')} {r.label}
                 {r.partyId ? ` · ${partyName(r.partyId)}` : ''} · {formatDate(r.removedAt)} {formatTime(r.removedAt)} · {name(r.removedBy)} · “{r.reason}”
               </li>
             ))}

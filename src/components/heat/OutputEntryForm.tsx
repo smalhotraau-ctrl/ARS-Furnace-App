@@ -92,8 +92,8 @@ export function OutputEntryForm({ chargedNetKg, initial, prefill, onCancel, onSu
       {correcting && (
         <p className="text-sm text-amber-200">
           {t(
-            'The Owner will see the original and corrected figures and acknowledge the change.',
-            'मालिक मूल और सुधरे आंकड़े देखकर बदलाव स्वीकार करेंगे।',
+            'The Admin will see the original and corrected figures and acknowledge the change.',
+            'एडमिन मूल और सुधरे आंकड़े देखकर बदलाव स्वीकार करेंगे।',
           )}
         </p>
       )}
@@ -129,7 +129,7 @@ export function OutputEntryForm({ chargedNetKg, initial, prefill, onCancel, onSu
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             aria-label={t('Reason casting weights were not recorded', 'कास्टिंग वज़न दर्ज न होने का कारण')}
-            placeholder={t('Reason (required). The Owner will review it.', 'कारण (ज़रूरी)। मालिक इसे देखेंगे।')}
+            placeholder={t('Reason (required). The Admin will review it.', 'कारण (ज़रूरी)। एडमिन इसे देखेंगे।')}
             className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-base"
           />
         </div>
@@ -226,7 +226,7 @@ export function OutputEntryForm({ chargedNetKg, initial, prefill, onCancel, onSu
         </button>
       ) : (
         <p className="text-center text-xs text-slate-500">
-          {t('This does not close the heat — QA or Plant Head must verify.', 'यह हीट बंद नहीं करता — QA या प्लांट प्रमुख को सत्यापित करना होगा।')}
+          {t('This does not close the heat — Quality Control or Plant Manager must verify.', 'यह हीट बंद नहीं करता — Quality Control या प्लांट मैनेजर को सत्यापित करना होगा।')}
         </p>
       )}
     </section>

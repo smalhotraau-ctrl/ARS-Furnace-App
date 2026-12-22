@@ -192,7 +192,7 @@ export function RmOfficePage() {
       await officeCheckBill(sel.id, changes, reason.trim())
       setNotice(
         sel.verifiedAt
-          ? t('Correction saved (Owner).', 'सुधार सेव हुआ (मालिक)।')
+          ? t('Correction saved (Admin).', 'सुधार सेव हुआ (एडमिन)।')
           : changed
             ? t(`Bill ${draft.billNo} corrected and verified.`, `बिल ${draft.billNo} सुधारा और जाँचा गया।`)
             : t(`Bill ${draft.billNo} verified.`, `बिल ${draft.billNo} जाँचा गया।`),
@@ -215,7 +215,7 @@ export function RmOfficePage() {
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 lg:max-w-6xl xl:max-w-7xl">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-100">{t('Office check of gate entries', 'गेट एंट्री की ऑफ़िस जाँच')}</h1>
+        <h1 className="text-2xl font-bold text-slate-100">{t('Commercial check of gate entries', 'गेट एंट्री की कमर्शियल जाँच')}</h1>
         <p className="text-sm text-slate-400">
           {t(
             'Check each bill once against the paper bill and its photo: Verify, or correct it here with a reason and verify. Nothing goes back to the gate. Verified bills are locked.',
@@ -285,7 +285,7 @@ export function RmOfficePage() {
                 <Card>
                   <p className="text-sm text-slate-300">
                     {sel.photoPath
-                      ? t('The photo has not reached the office yet. It uploads when the gate phone has signal.', 'फ़ोटो अभी ऑफ़िस तक नहीं पहुँची। गेट फ़ोन में सिग्नल आने पर अपलोड होगी।')
+                      ? t('The photo has not reached the office yet. It uploads when the gate phone has signal.', 'फ़ोटो अभी कमर्शियल तक नहीं पहुँची। गेट फ़ोन में सिग्नल आने पर अपलोड होगी।')
                       : t('No photo was taken for this bill.', 'इस बिल की फ़ोटो नहीं ली गई।')}
                   </p>
                 </Card>
@@ -305,13 +305,13 @@ export function RmOfficePage() {
                 {sel.verifiedAt ? (
                   <Chip tone="done">
                     {log.some((c) => c.field === 'note')
-                      ? t('Before photos: not office-checked', 'फ़ोटो से पहले का: ऑफ़िस जाँच नहीं')
+                      ? t('Before photos: not office-checked', 'फ़ोटो से पहले का: कमर्शियल जाँच नहीं')
                       : log.length
                         ? t('Corrected and verified', 'सुधारा और जाँचा')
                         : t('Verified', 'जाँचा गया')}
                   </Chip>
                 ) : (
-                  <Chip tone="wait">{t('Waiting for office check', 'ऑफ़िस जाँच बाकी')}</Chip>
+                  <Chip tone="wait">{t('Waiting for office check', 'कमर्शियल जाँच बाकी')}</Chip>
                 )}
               </div>
 
@@ -458,21 +458,21 @@ export function RmOfficePage() {
                   </SmallButton>
                 )}
                 {sel.verifiedAt && isOwner && !ownerEdit && (
-                  <SmallButton onClick={() => setOwnerEdit(true)}>{t('Correct (Owner)', 'सुधारें (मालिक)')}</SmallButton>
+                  <SmallButton onClick={() => setOwnerEdit(true)}>{t('Correct (Admin)', 'सुधारें (एडमिन)')}</SmallButton>
                 )}
                 {sel.verifiedAt && isOwner && ownerEdit && (
                   <SmallButton primary disabled={busy || !changed} onClick={() => void submit()}>
-                    {t('Save Owner correction', 'मालिक का सुधार सेव करें')}
+                    {t('Save Admin correction', 'एडमिन का सुधार सेव करें')}
                   </SmallButton>
                 )}
               </div>
               {isOwner && (
                 <div className="border-t border-slate-700 pt-3">
                   <RemoveControl
-                    label={t('Remove this bill (Owner)', 'यह बिल हटाएँ (मालिक)')}
+                    label={t('Remove this bill (Admin)', 'यह बिल हटाएँ (एडमिन)')}
                     warning={t(
-                      'The whole bill disappears from every list and from stock, with all its IQC lots. Kept on record with your reason.',
-                      'पूरा बिल, उसके सभी आईक्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा।',
+                      'The whole bill disappears from every list and from stock, with all its Inward QC lots. Kept on record with your reason.',
+                      'पूरा बिल, उसके सभी इनवर्ड क्यूसी लॉट के साथ, हर सूची और स्टॉक से हट जाएगा। आपके कारण के साथ रिकॉर्ड में रहेगा।',
                     )}
                     onRemove={async (r) => {
                       await removeBill(sel.id, r)
@@ -485,7 +485,7 @@ export function RmOfficePage() {
               )}
               {sel.verifiedAt && !isOwner && (
                 <p className="text-xs text-slate-400">
-                  {t('Verified and locked. Only the Owner can still correct it.', 'जाँचा और लॉक। अब केवल मालिक सुधार सकते हैं।')}
+                  {t('Verified and locked. Only the Admin can still correct it.', 'जाँचा और लॉक। अब केवल एडमिन सुधार सकते हैं।')}
                 </p>
               )}
 

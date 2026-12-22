@@ -94,7 +94,7 @@ export function OfficeTodayPage({ data, now, reload, onOpenTicket, onOpenMachine
             <Button disabled={busy} onClick={() => void run(() => decideChange(r.id, true))} className="!min-h-12 !text-base">{t('Approve', 'स्वीकृत')}</Button>
           </>
         ) : (
-          <Chip tone="amber">{t('Waiting for Owner', 'मालिक की स्वीकृति बाकी')}</Chip>
+          <Chip tone="amber">{t('Waiting for Admin', 'एडमिन की स्वीकृति बाकी')}</Chip>
         )}
       </Item>
     )
@@ -120,7 +120,7 @@ export function OfficeTodayPage({ data, now, reload, onOpenTicket, onOpenMachine
       {mine.length > 0 && <div className="grid gap-3 lg:grid-cols-2">{mine}</div>}
       {others.length > 0 && (
         <section className="space-y-2">
-          <Heading>{isOwner ? t('With the Plant Head', 'प्लांट प्रमुख के पास') : t('Waiting for the Owner', 'मालिक के पास')}</Heading>
+          <Heading>{isOwner ? t('With the Plant Manager', 'प्लांट मैनेजर के पास') : t('Waiting for the Admin', 'एडमिन के पास')}</Heading>
           <div className="grid gap-3 lg:grid-cols-2">{others}</div>
         </section>
       )}

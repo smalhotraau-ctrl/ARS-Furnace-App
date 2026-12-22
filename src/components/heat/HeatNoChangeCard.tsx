@@ -88,8 +88,8 @@ export function HeatNoChangeCard({
             ) : (
               <p className="mt-1 text-xs text-slate-400">
                 {mine && canAcknowledge
-                  ? t('Waiting for the Owner or Plant Head to check (not you).', 'आपका बदलाव: मालिक या प्लांट हेड जांचेंगे।')
-                  : t('Waiting for Plant Head or Owner to check.', 'प्लांट हेड या मालिक की जांच बाकी।')}
+                  ? t('Waiting for the Admin or Plant Manager to check (not you).', 'आपका बदलाव: एडमिन या प्लांट मैनेजर जांचेंगे।')
+                  : t('Waiting for Plant Manager or Admin to check.', 'प्लांट मैनेजर या एडमिन की जांच बाकी।')}
               </p>
             )}
           </div>
@@ -134,7 +134,7 @@ export function HeatNoChangeCard({
               className="min-h-12 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-base"
             />
             <p className="text-xs text-slate-400">
-              {t('Plant Head or Owner will see and check this change.', 'प्लांट हेड या मालिक यह बदलाव देखेंगे।')}
+              {t('Plant Manager or Admin will see and check this change.', 'प्लांट मैनेजर या एडमिन यह बदलाव देखेंगे।')}
             </p>
             {error && (
               <p className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-red-200">{t(error.en, error.hi)}</p>

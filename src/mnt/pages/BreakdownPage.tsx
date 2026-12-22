@@ -136,7 +136,7 @@ function ReportForm({ data, onDone, onOpenTicket }: { data: MntData; onDone: (ma
       </label>
       <label className="flex min-h-12 items-center gap-3">
         <input type="checkbox" checked={big} onChange={(e) => setBig(e.target.checked)} className="h-6 w-6" />
-        <span className="text-slate-200">{t('Big breakdown, will take over a day (Owner will see it)', 'बड़ी खराबी, एक दिन से ज़्यादा लगेगा (मालिक को दिखेगी)')}</span>
+        <span className="text-slate-200">{t('Big breakdown, will take over a day (Admin will see it)', 'बड़ी खराबी, एक दिन से ज़्यादा लगेगा (एडमिन को दिखेगी)')}</span>
       </label>
       {error && <Alert tone="red">{error}</Alert>}
       <Button accent="furnace" disabled={!machine || stopped == null || !problem.trim() || saving} onClick={send} className="w-full">{t('Send to Maintenance', 'मेंटेनेंस को भेजें')}</Button>

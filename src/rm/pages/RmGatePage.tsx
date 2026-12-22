@@ -121,8 +121,8 @@ export function RmGatePage() {
       if (res.existed && !res.active) {
         setPartyError(
           t(
-            `This GST number belongs to ${res.name}, which is switched off. Ask Plant Head to switch it back on.`,
-            `यह जीएसटी नंबर ${res.name} का है, जो बंद है। प्लांट प्रमुख से इसे फिर चालू करने को कहें।`,
+            `This GST number belongs to ${res.name}, which is switched off. Ask Plant Manager to switch it back on.`,
+            `यह जीएसटी नंबर ${res.name} का है, जो बंद है। प्लांट मैनेजर से इसे फिर चालू करने को कहें।`,
           ),
         )
         return
@@ -240,7 +240,7 @@ export function RmGatePage() {
     const anySortable = out.some((l) => l.billingTypeCode !== 'CONSUMABLES')
     setNotice(
       anySortable
-        ? t('Saved. Sent to IQC.', 'सेव हो गया। आईक्यूसी को भेजा गया।')
+        ? t('Saved. Sent to Inward QC.', 'सेव हो गया। इनवर्ड क्यूसी को भेजा गया।')
         : t('Saved. Added to stock.', 'सेव हो गया। स्टॉक में जुड़ गया।'),
     )
     setView('home')
@@ -253,8 +253,8 @@ export function RmGatePage() {
   const chip = (s: EntryStatus) =>
     ({
       upload: <Chip tone="upload">{t('Waiting to upload', 'अपलोड बाकी')}</Chip>,
-      waiting: <Chip tone="wait">{t('Waiting for IQC', 'आईक्यूसी बाकी')}</Chip>,
-      in_progress: <Chip tone="info">{t('IQC in progress', 'आईक्यूसी चल रही')}</Chip>,
+      waiting: <Chip tone="wait">{t('Waiting for Inward QC', 'इनवर्ड क्यूसी बाकी')}</Chip>,
+      in_progress: <Chip tone="info">{t('Inward QC in progress', 'इनवर्ड क्यूसी चल रही')}</Chip>,
       sorted: <Chip tone="done">{t('Sorted', 'छँट गया')}</Chip>,
       stock: <Chip tone="done">{t('In stock', 'स्टॉक में')}</Chip>,
     })[s]
@@ -288,7 +288,7 @@ export function RmGatePage() {
                     </p>
                     {!e.pending && (
                       <p className="text-xs font-semibold text-slate-300">
-                        {e.verifiedAt ? t('Office: verified', 'ऑफ़िस: जाँचा गया') : t('Office: waiting for check', 'ऑफ़िस: जाँच बाकी')}
+                        {e.verifiedAt ? t('Commercial: verified', 'कमर्शियल: जाँचा गया') : t('Commercial: waiting for check', 'कमर्शियल: जाँच बाकी')}
                       </p>
                     )}
                   </div>
@@ -311,7 +311,7 @@ export function RmGatePage() {
                     onSave={async (changes, reason) => {
                       await gateCorrectBill(e.id, changes, reason)
                       setCorrectingId(null)
-                      setNotice(t('Corrected. The Office will see what you changed.', 'सुधार हो गया। ऑफ़िस देखेगा कि क्या बदला।'))
+                      setNotice(t('Corrected. The Commercial will see what you changed.', 'सुधार हो गया। कमर्शियल देखेगा कि क्या बदला।'))
                       await load()
                     }}
                   />
@@ -534,7 +534,7 @@ export function RmGatePage() {
                   <legend className="text-sm font-semibold text-slate-200">{t('Where does it go?', 'यह कहाँ जाएगा?')}</legend>
                   {(
                     [
-                      ['sortable', t('Needs sorting at IQC', 'आईक्यूसी पर छँटाई होगी')],
+                      ['sortable', t('Needs sorting at Inward QC', 'इनवर्ड क्यूसी पर छँटाई होगी')],
                       ['consumable', t('Consumable, straight to stock', 'उपभोग्य, सीधे स्टॉक में')],
                     ] as const
                   ).map(([k, label]) => (
@@ -545,7 +545,7 @@ export function RmGatePage() {
                   ))}
                 </fieldset>
                 <p className="text-xs text-slate-300">
-                  {t('You can use it straight away. Plant Head approves it.', 'आप इसे तुरंत इस्तेमाल कर सकते हैं। प्लांट प्रमुख इसे स्वीकृत करेंगे।')}
+                  {t('You can use it straight away. Plant Manager approves it.', 'आप इसे तुरंत इस्तेमाल कर सकते हैं। प्लांट मैनेजर इसे स्वीकृत करेंगे।')}
                 </p>
                 <SmallButton primary disabled={busy} onClick={() => void addNewItem()}>
                   {t('Add and use', 'जोड़ें और इस्तेमाल करें')}

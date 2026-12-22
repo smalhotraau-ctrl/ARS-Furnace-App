@@ -69,8 +69,8 @@ export function GateCorrectForm({ entry, parties, lineName, onSave, onCancel }: 
       <h3 className="text-base font-semibold text-slate-100">{t('Correct this bill', 'यह बिल सुधारें')}</h3>
       <p className="text-xs text-slate-400">
         {t(
-          'Change only what is wrong. The Office will see what you changed and why.',
-          'सिर्फ़ जो गलत है वही बदलें। ऑफ़िस देखेगा कि क्या और क्यों बदला।',
+          'Change only what is wrong. The Commercial will see what you changed and why.',
+          'सिर्फ़ जो गलत है वही बदलें। कमर्शियल देखेगा कि क्या और क्यों बदला।',
         )}
       </p>
       <Field label={t('Party', 'पार्टी')} htmlFor={`gc-party-${entry.id}`}>

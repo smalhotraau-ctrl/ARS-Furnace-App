@@ -184,7 +184,7 @@ export async function updateApprovalSetting(
 
 // ---------------------------------------------------------------------------
 // Apply a decided (approved) change to its target table. Shared by the auto-approve path
-// (Plant Head's own client, right after proposing, when the gate is off), the Owner's Approve
+// (Plant Head's own client, right after proposing, when the gate is off), the Admin's Approve
 // action in the change-request queue, and Owner's own direct edits (which never go through a
 // change_requests row at all — see applyDirectChange below) — the same write, just performed by
 // whichever side's RLS grant currently permits it. Only the fields actually needed to perform

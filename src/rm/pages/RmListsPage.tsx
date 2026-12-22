@@ -108,8 +108,8 @@ export function RmListsPage() {
   function propose(change: ProposeListChange) {
     return run(
       () => proposeListChange(change),
-      isOwner ? 'Saved.' : 'Sent to Owner for approval.',
-      isOwner ? 'सेव हो गया।' : 'मालिक की स्वीकृति के लिए भेजा गया।',
+      isOwner ? 'Saved.' : 'Sent to Admin for approval.',
+      isOwner ? 'सेव हो गया।' : 'एडमिन की स्वीकृति के लिए भेजा गया।',
     )
   }
 
@@ -129,14 +129,14 @@ export function RmListsPage() {
           {isOffice
             ? isOwner
               ? t(
-                  'Your changes apply at once. Plant Head changes wait here for your approval. Nothing is ever deleted — items are switched off.',
-                  'आपके बदलाव तुरंत लागू होते हैं। प्लांट प्रमुख के बदलाव यहाँ आपकी स्वीकृति का इंतज़ार करते हैं। कुछ भी हटाया नहीं जाता — बंद किया जाता है।',
+                  'Your changes apply at once. Plant Manager changes wait here for your approval. Nothing is ever deleted — items are switched off.',
+                  'आपके बदलाव तुरंत लागू होते हैं। प्लांट मैनेजर के बदलाव यहाँ आपकी स्वीकृति का इंतज़ार करते हैं। कुछ भी हटाया नहीं जाता — बंद किया जाता है।',
                 )
               : t(
-                  'Your changes are sent to Owner for approval. Nothing is ever deleted — items are switched off.',
-                  'आपके बदलाव मालिक की स्वीकृति के लिए जाते हैं। कुछ भी हटाया नहीं जाता — बंद किया जाता है।',
+                  'Your changes are sent to Admin for approval. Nothing is ever deleted — items are switched off.',
+                  'आपके बदलाव एडमिन की स्वीकृति के लिए जाते हैं। कुछ भी हटाया नहीं जाता — बंद किया जाता है।',
                 )
-            : t('These lists are set by Plant Head and Owner.', 'ये सूचियाँ प्लांट प्रमुख और मालिक तय करते हैं।')}
+            : t('These lists are set by Plant Manager and Admin.', 'ये सूचियाँ प्लांट मैनेजर और एडमिन तय करते हैं।')}
         </p>
       </header>
 
@@ -323,7 +323,7 @@ function PendingChanges({
   return (
     <section className="space-y-3 rounded-2xl border border-amber-500/50 bg-amber-950/30 p-4">
       <h2 className="text-base font-semibold text-amber-200">
-        {t(`Waiting for Owner approval (${pending.length})`, `मालिक की स्वीकृति लंबित (${pending.length})`)}
+        {t(`Waiting for Admin approval (${pending.length})`, `एडमिन की स्वीकृति लंबित (${pending.length})`)}
       </h2>
       <ul className="space-y-3">
         {pending.map((r) => (
@@ -362,7 +362,7 @@ function PendingChanges({
                 </div>
               </>
             ) : (
-              <p className="text-sm text-amber-200">{t('Waiting for Owner approval', 'मालिक की स्वीकृति का इंतज़ार')}</p>
+              <p className="text-sm text-amber-200">{t('Waiting for Admin approval', 'एडमिन की स्वीकृति का इंतज़ार')}</p>
             )}
           </li>
         ))}

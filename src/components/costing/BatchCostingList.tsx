@@ -52,7 +52,7 @@ export function BatchCostingList({
   const STAGE: Record<CostingStage, { en: string; hi: string; cls: string }> = {
     not_started: { en: 'Not started', hi: 'शुरू नहीं', cls: 'text-amber-300' },
     draft: { en: 'Draft', hi: 'ड्राफ्ट', cls: 'text-sky-300' },
-    waiting_owner: { en: 'Waiting for Owner', hi: 'मालिक की प्रतीक्षा', cls: 'text-amber-300' },
+    waiting_owner: { en: 'Waiting for Admin', hi: 'एडमिन की प्रतीक्षा', cls: 'text-amber-300' },
     acknowledged: { en: 'Acknowledged', hi: 'स्वीकृत', cls: 'text-emerald-300' },
     complete: { en: 'Complete', hi: 'पूर्ण', cls: 'text-emerald-300' },
   }
