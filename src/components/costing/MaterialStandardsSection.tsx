@@ -154,8 +154,8 @@ export function MaterialStandardsSection({
           <h2 className="text-lg font-semibold text-slate-100">{t('Material standards', 'सामग्री मानक')}</h2>
           <p className="text-sm text-slate-400">
             {t(
-              'Composition and dross / iron / melt loss % per material. Every new batch sheet starts from these; the Plant Head can change them for one batch.',
-              'हर सामग्री की संरचना व ड्रॉस / आयरन / मेल्ट लॉस %। हर नई बैच शीट इन्हीं से शुरू होती है; प्लांट हेड एक बैच के लिए बदल सकते हैं।',
+              'Composition and dross / iron / melt loss % per material. Every new batch sheet starts from these; the Plant Manager can change them for one batch.',
+              'हर सामग्री की संरचना व ड्रॉस / आयरन / मेल्ट लॉस %। हर नई बैच शीट इन्हीं से शुरू होती है; प्लांट मैनेजर एक बैच के लिए बदल सकते हैं।',
             )}
           </p>
         </div>

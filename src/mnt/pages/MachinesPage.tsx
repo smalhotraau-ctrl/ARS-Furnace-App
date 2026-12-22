@@ -32,7 +32,7 @@ export function MachinesPage({ data, reload, openCode, onOpenCode, onOpenTicket 
     setNotice(null)
     try {
       const result = await changeList(action, payload)
-      setNotice(result === 'applied' ? t('List changed', 'सूची बदल गई') : t('Sent to the Owner for approval', 'मालिक की स्वीकृति के लिए भेजा'))
+      setNotice(result === 'applied' ? t('List changed', 'सूची बदल गई') : t('Sent to the Admin for approval', 'एडमिन की स्वीकृति के लिए भेजा'))
       await reload()
       return true
     } catch (err) {
@@ -54,7 +54,7 @@ export function MachinesPage({ data, reload, openCode, onOpenCode, onOpenTicket 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{t(`${data.machines.filter((m) => m.active).length} machines`, `${data.machines.filter((m) => m.active).length} मशीनें`)}</h1>
-          <p className="text-slate-400">{isOwner ? t('Your changes apply at once.', 'आपके बदलाव तुरंत लागू होते हैं।') : t('Changes go to the Owner for approval.', 'बदलाव मालिक की स्वीकृति के बाद लागू होते हैं।')}</p>
+          <p className="text-slate-400">{isOwner ? t('Your changes apply at once.', 'आपके बदलाव तुरंत लागू होते हैं।') : t('Changes go to the Admin for approval.', 'बदलाव एडमिन की स्वीकृति के बाद लागू होते हैं।')}</p>
         </div>
         <Button kind="plain" onClick={() => setAdding(!adding)}>{adding ? t('Close', 'बंद करें') : t('Add a machine', 'मशीन जोड़ें')}</Button>
       </div>

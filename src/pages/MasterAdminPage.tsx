@@ -417,7 +417,7 @@ export function MasterAdminPage() {
             guarded(async () => {
               // Owner: the request is created and approved in one go; the PIN shows once.
               const request = await proposeUserCreate(user, { username, role: nextRole })
-              const result = await decideUserChangeRequest(user, request, true, 'Created directly by Owner')
+              const result = await decideUserChangeRequest(user, request, true, 'Created directly by Admin')
               if (result.pin) setRevealedPin({ username: request.payload.username, pin: result.pin })
             })
           }

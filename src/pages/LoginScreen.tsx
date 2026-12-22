@@ -177,8 +177,8 @@ export function LoginScreen() {
 
         <p className="ars-login-mute text-sm">
           {t(
-            `Forgot your PIN? Ask the Owner to reset it. Floor sign-ins end after ${FLOOR_SIGN_IN_HOURS} hours.`,
-            `पिन भूल गए? मालिक से रीसेट करवाएँ। फ्लोर साइन-इन ${FLOOR_SIGN_IN_HOURS} घंटे बाद समाप्त होता है।`,
+            `Forgot your PIN? Ask the Admin to reset it. Floor sign-ins end after ${FLOOR_SIGN_IN_HOURS} hours.`,
+            `पिन भूल गए? एडमिन से रीसेट करवाएँ। फ्लोर साइन-इन ${FLOOR_SIGN_IN_HOURS} घंटे बाद समाप्त होता है।`,
           )}
         </p>
       </form>

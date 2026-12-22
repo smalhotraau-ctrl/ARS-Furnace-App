@@ -34,7 +34,7 @@ export function OutputEditNotice({
       className={`space-y-3 rounded-2xl border p-4 ${acked ? 'border-slate-700 bg-slate-800/40' : 'border-amber-500/60 bg-amber-950/30'}`}
     >
       <p className={`font-bold ${acked ? 'text-slate-100' : 'text-amber-100'}`}>
-        {t('Output corrected by Plant Head', 'प्लांट हेड द्वारा आउटपुट सुधारा गया')} · {new Date(output.edited_at).toLocaleString()}
+        {t('Output corrected by Plant Manager', 'प्लांट मैनेजर द्वारा आउटपुट सुधारा गया')} · {new Date(output.edited_at).toLocaleString()}
       </p>
       <ul className="space-y-1 text-sm text-slate-200">
         {changed.map(([label, a, b]) => (
@@ -50,7 +50,7 @@ export function OutputEditNotice({
       )}
       {acked ? (
         <p className="text-sm font-semibold text-emerald-300">
-          ✓ {t('Acknowledged by Owner', 'मालिक द्वारा स्वीकृत')} · {new Date(output.edit_acknowledged_at!).toLocaleString()}
+          ✓ {t('Acknowledged by Admin', 'एडमिन द्वारा स्वीकृत')} · {new Date(output.edit_acknowledged_at!).toLocaleString()}
         </p>
       ) : isOwner ? (
         <button
@@ -72,7 +72,7 @@ export function OutputEditNotice({
           {t('Acknowledge correction', 'सुधार स्वीकार करें')}
         </button>
       ) : (
-        <p className="text-sm font-semibold text-amber-200">{t('Waiting for Owner acknowledgement.', 'मालिक की स्वीकृति की प्रतीक्षा।')}</p>
+        <p className="text-sm font-semibold text-amber-200">{t('Waiting for Admin acknowledgement.', 'एडमिन की स्वीकृति की प्रतीक्षा।')}</p>
       )}
       {error && <p className="text-sm text-red-300">{error}</p>}
     </section>

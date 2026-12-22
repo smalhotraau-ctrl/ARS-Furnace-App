@@ -131,7 +131,7 @@ export function PlantDashboard({
       .map((o) => ({
         key: `outedit-${o.id}`,
         heatId: o.heat_id,
-        label: `${t('Output corrected by Plant Head', 'प्लांट हेड ने आउटपुट सुधारा')} · ${heatNo(o.heat_id)}`,
+        label: `${t('Output corrected by Plant Manager', 'प्लांट मैनेजर ने आउटपुट सुधारा')} · ${heatNo(o.heat_id)}`,
         onOpen: () => goTo('output', { heatId: o.heat_id }),
       })),
     ...premiumRequests.map((s) => ({
@@ -190,8 +190,8 @@ export function PlantDashboard({
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          labelEn={isOwner ? 'Waiting for you' : 'Waiting for Owner'}
-          labelHi={isOwner ? 'आपकी प्रतीक्षा' : 'मालिक की प्रतीक्षा'}
+          labelEn={isOwner ? 'Waiting for you' : 'Waiting for Admin'}
+          labelHi={isOwner ? 'आपकी प्रतीक्षा' : 'एडमिन की प्रतीक्षा'}
           value={waiting.length}
           tone={waiting.length > 0 ? 'warning' : 'neutral'}
           onClick={() => scrollToId('dash-waiting')}
@@ -222,7 +222,7 @@ export function PlantDashboard({
       {/* Waiting for a decision */}
       <Panel
         id="dash-waiting"
-        title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Owner approval', 'मालिक की स्वीकृति की प्रतीक्षा')}
+        title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Admin approval', 'एडमिन की स्वीकृति की प्रतीक्षा')}
         count={waiting.length}
         tone="amber"
         empty={t('Nothing waiting.', 'कुछ भी प्रतीक्षा में नहीं।')}

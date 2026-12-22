@@ -65,8 +65,8 @@ export function RmLoginsPage() {
         <h1 className="text-2xl font-bold text-slate-100">{t('Raw Material logins', 'कच्चा माल लॉगिन')}</h1>
         <p className="text-sm text-slate-400">
           {t(
-            'Gate Entry, IQC Supervisor and Office. Give each person their own login. These logins open only the Raw Material app.',
-            'गेट एंट्री, आईक्यूसी सुपरवाइज़र और ऑफ़िस। हर व्यक्ति को अपना लॉगिन दें। ये लॉगिन केवल कच्चा माल ऐप खोलते हैं।',
+            'Security & Gate, Inward QC and Commercial. Give each person their own login. These logins open only the Raw Material app.',
+            'सिक्योरिटी व गेट, इनवर्ड क्यूसी और कमर्शियल। हर व्यक्ति को अपना लॉगिन दें। ये लॉगिन केवल कच्चा माल ऐप खोलते हैं।',
           )}
         </p>
       </header>
@@ -100,7 +100,7 @@ export function RmLoginsPage() {
             guarded(async () => {
               // Owner: the request is created and approved in one go; the PIN shows once.
               const request = await proposeUserCreate(user, { username, role: nextRole })
-              const result = await decideUserChangeRequest(user, request, true, 'Created directly by Owner')
+              const result = await decideUserChangeRequest(user, request, true, 'Created directly by Admin')
               if (result.pin) setRevealedPin({ username: request.payload.username, pin: result.pin })
             })
           }

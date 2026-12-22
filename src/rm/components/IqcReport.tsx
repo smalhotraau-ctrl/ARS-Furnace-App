@@ -28,7 +28,7 @@ interface Props {
 
 // The printed IQC report, stapled to the purchase bill. Always printed light, like paper,
 // whatever the screen theme. Designed to feel like a finished job: lot number, a big
-// "aluminium recovered" ring, the sorter's name and the Plant Head's CHECKED stamp.
+// "aluminium recovered" ring, the sorter's name and the Plant Manager's CHECKED stamp.
 export function IqcReport({ lot, entry, partyName, partyGstin, billingName, types, userName, lotsFinishedThatDay, documents, onClose }: Props) {
   const { t } = useLanguage()
 
@@ -86,14 +86,14 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
       className="rm-print-root fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 px-3 py-6"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-label={t('IQC report', 'आईक्यूसी रिपोर्ट')} className="rm-paper w-full max-w-[794px] overflow-hidden rounded-md bg-white text-[#0f172a] shadow-2xl">
+      <div role="dialog" aria-label={t('Inward QC report', 'इनवर्ड क्यूसी रिपोर्ट')} className="rm-paper w-full max-w-[794px] overflow-hidden rounded-md bg-white text-[#0f172a] shadow-2xl">
         <div className="flex flex-wrap justify-between gap-4 bg-[linear-gradient(120deg,#075985,#0284c7_60%,#38bdf8)] px-7 py-5 text-white">
           <div>
             <h2 className="text-2xl font-bold leading-tight">{t('Inward Quality Check Report', 'आवक गुणवत्ता जांच रिपोर्ट')}</h2>
             <p className="text-sm opacity-90">{t('ARS · Raw Material · attach with the purchase bill', 'एआरएस · कच्चा माल · खरीद बिल के साथ लगाएँ')}</p>
           </div>
           <div className="text-right">
-            <span className="text-sm">{t('IQC lot', 'आईक्यूसी लॉट')}</span>
+            <span className="text-sm">{t('Inward QC lot', 'इनवर्ड क्यूसी लॉट')}</span>
             <b className="block text-3xl font-extrabold tracking-wide">
               {t('No.', 'नं.')} {lot.lotNo ?? '—'}
             </b>
@@ -259,7 +259,7 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
           <div className="mt-6 grid grid-cols-2 gap-6 text-sm text-[#475569]">
             <div className="border-t border-[#cbd5e1] pt-2">
               <b className="block text-[15px] text-[#0f172a]">{userName(lot.finishedBy ?? lot.openedBy)}</b>
-              {t('IQC Supervisor', 'आईक्यूसी सुपरवाइज़र')}
+              {t('Inward QC', 'इनवर्ड क्यूसी')}
               {lot.finishedAt ? ` · ${t('finished at', 'पूरा')} ${formatTime(lot.finishedAt)}` : ''}
               {lotsFinishedThatDay != null && lotsFinishedThatDay > 0 && (
                 <>
@@ -269,7 +269,7 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
               )}
             </div>
             <div className="border-t border-[#cbd5e1] pt-2">
-              <b className="block text-[15px] text-[#0f172a]">{lot.checkedBy ? userName(lot.checkedBy) : t('Plant Head', 'प्लांट प्रमुख')}</b>
+              <b className="block text-[15px] text-[#0f172a]">{lot.checkedBy ? userName(lot.checkedBy) : t('Plant Manager', 'प्लांट मैनेजर')}</b>
               {t('Checked by', 'जाँचकर्ता')}
               {lot.checkedAt ? ` · ${formatDate(lot.checkedAt)}` : ''}
               <br />

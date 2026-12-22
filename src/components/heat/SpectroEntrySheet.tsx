@@ -55,8 +55,8 @@ export function SpectroEntrySheet({
       >
         <p className="text-sm text-amber-200">
           {t(
-            `Grade ${gradeCode} has no element ranges yet. Ask the Plant Head to add them in Master Admin → Grade Specs.`,
-            `ग्रेड ${gradeCode} की तत्व सीमाएँ अभी नहीं हैं। प्लांट हेड से Master Admin → Grade Specs में जुड़वाएँ।`,
+            `Grade ${gradeCode} has no element ranges yet. Ask the Plant Manager to add them in Master Admin → Grade Specs.`,
+            `ग्रेड ${gradeCode} की तत्व सीमाएँ अभी नहीं हैं। प्लांट मैनेजर से Master Admin → Grade Specs में जुड़वाएँ।`,
           )}
         </p>
       </NumberPadSheet>

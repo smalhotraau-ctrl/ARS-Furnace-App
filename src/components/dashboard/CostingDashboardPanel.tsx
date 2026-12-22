@@ -80,7 +80,7 @@ export function CostingDashboardPanel({
 
       {showWaiting && waiting.length > 0 && (
         <Group
-          title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Owner', 'मालिक की प्रतीक्षा')}
+          title={isOwner ? t('Waiting for you', 'आपकी प्रतीक्षा') : t('Waiting for Admin', 'एडमिन की प्रतीक्षा')}
           count={waiting.length}
           tone="amber"
         >
@@ -141,7 +141,7 @@ export function CostingDashboardPanel({
                   {st === 'acknowledged'
                     ? t('Acknowledged', 'स्वीकृत')
                     : st === 'waiting_owner'
-                      ? t('Waiting for Owner', 'मालिक की प्रतीक्षा')
+                      ? t('Waiting for Admin', 'एडमिन की प्रतीक्षा')
                       : t('Complete', 'पूर्ण')}
                   {alerts.length > 0 && <span className="text-red-300"> · ⚠ {alerts.join(' · ')}</span>}
                   {s.atr_issues.length > 0 && s.atr_text && <span className="text-sky-300"> · {t('Action Taken Report filed', 'कार्रवाई रिपोर्ट दर्ज')}</span>}

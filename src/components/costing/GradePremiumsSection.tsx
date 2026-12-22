@@ -32,12 +32,12 @@ export function GradePremiumsSection({
         <p className="text-sm text-slate-400">
           {canEdit
             ? t(
-                '₹/kg over the day’s scrap rate. Every new costing sheet for the grade uses it. Plant Head can request a different premium on a sheet; you approve it.',
-                'दिन के स्क्रैप भाव से ऊपर ₹/kg। उस ग्रेड की हर नई शीट में लगेगा। प्लांट हेड किसी शीट पर अलग प्रीमियम माँग सकते हैं; आप स्वीकृत करें।',
+                '₹/kg over the day’s scrap rate. Every new costing sheet for the grade uses it. Plant Manager can request a different premium on a sheet; you approve it.',
+                'दिन के स्क्रैप भाव से ऊपर ₹/kg। उस ग्रेड की हर नई शीट में लगेगा। प्लांट मैनेजर किसी शीट पर अलग प्रीमियम माँग सकते हैं; आप स्वीकृत करें।',
               )
             : t(
-                'Set by the Owner. To use a different premium on a sheet, open the sheet and request it.',
-                'मालिक तय करते हैं। किसी शीट पर अलग प्रीमियम के लिए शीट खोलकर अनुरोध करें।',
+                'Set by the Admin. To use a different premium on a sheet, open the sheet and request it.',
+                'एडमिन तय करते हैं। किसी शीट पर अलग प्रीमियम के लिए शीट खोलकर अनुरोध करें।',
               )}
         </p>
       </div>
