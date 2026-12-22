@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gate: gate passes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a1628}
+a{color:inherit;text-decoration:none}a:hover{color:#ffffff}
+input::placeholder,textarea::placeholder{color:#93a8c2;opacity:1}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;background:#12263d;border-radius:14px;font-size:15px}.t th,.t td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #2d4563}.t thead th{color:#93a8c2;font-size:14px;font-weight:600}.t tbody th{font-weight:600}.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; background: #0a1628; color: #f1f5f9; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column">
+<div style="height: 4px; background: #38bdf8; flex: none"></div>
+<div style="background: #06101c; border-bottom: 1px solid #2d4563; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="/_blob/d9d36e82e414024ad46c861d3e5aeedd" alt="Auto Recycling Systems" style="height: 32px; width: auto">
+<div style="flex: 1; font-size: 18px; font-weight: 700; color: #7dd3fc">Raw Material</div>
+<div style="font-size: 13px; color: #93a8c2">Gate Entry</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; font-weight: 600"><a href="GateList.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Gate entry</a><a href="GateList.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #7dd3fc; border-bottom: 3px solid #38bdf8">Gate pass</a></div>
+</div>
+<div id="body" style="padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">1 item can go out</h1><div style="font-size: 14px; color: #93a8c2">1 सामान बाहर जा सकता है</div></div><button type="button" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: transparent; color: #f1f5f9; font: inherit; font-weight: 600; padding: 0 16px">Scan a printed pass / स्कैन करें</button><div style="font-weight: 600; color: #cbd5e1">Approved, can go out (1) / जा सकता है</div><a href="GateOut.dc.html" style="display: flex; flex-direction: column; gap: 6px; background: #12263d; border: 2px solid #11d489; border-radius: 14px; padding: 14px"><div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start"><div style="font-size: 17px; font-weight: 700">Forklift 2 hydraulic cylinder</div><span style="display: inline-block; white-space: nowrap; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #022c22; color: #5ee9b0">Approved</span></div><div>Approved by Plant Head, 10:50 AM</div><div style="font-size: 13px; color: #93a8c2">GP-06 · to Sample Hydraulics</div></a><div style="font-weight: 600; color: #cbd5e1">Not approved, do not let out (1) / मत जाने दें</div><div style="display: flex; flex-direction: column; gap: 6px; background: #12263d; border: 2px solid #fb7185; border-radius: 14px; padding: 14px"><div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start"><div style="font-size: 17px; font-weight: 700">Polishing machine motor</div><span style="display: inline-block; white-space: nowrap; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #4c0519; color: #fda4af">Not approved</span></div><div>Waiting for Plant Head or Owner</div><div style="font-size: 13px; color: #93a8c2">GP-07 · to Sample Motor Works</div></div><div style="font-weight: 600; color: #cbd5e1">Outside, to come back (2) / वापस आना है</div><a href="GateIn.dc.html" style="display: flex; flex-direction: column; gap: 6px; background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px"><div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start"><div style="font-size: 17px; font-weight: 700">RO plant, 2 standby pumps</div><span style="display: inline-block; white-space: nowrap; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #082f49; color: #7dd3fc">Due 24 Dec</span></div><div>From Sample Pump House</div><div style="font-size: 13px; color: #93a8c2">GP-04 · tap when it comes back</div></a><div style="display: flex; flex-direction: column; gap: 6px; background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px"><div style="display: flex; justify-content: space-between; gap: 8px; align-items: flex-start"><div style="font-size: 17px; font-weight: 700">Crane 1 spare brake coil</div><span style="display: inline-block; white-space: nowrap; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #4c0519; color: #fda4af">2 days late</span></div><div>From Sample Crane Service</div><div style="font-size: 13px; color: #93a8c2">GP-05 · was due 20 Dec</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,226 +1,354 @@
 {
-"v": 3,
-"createdOnFiles": {
-"v": 1,
-"at": "2026-12-22T08:40:00Z"
-},
-"title": "ARS Maintenance App — Prototype v1",
-"launch": {
-"view": "canvas"
-},
-"pages": [],
-"boards": {
-"Main.dc.html": {
-"x": 0,
-"y": 0,
-"w": 390,
-"h": 900,
-"title": "Today's work",
-"is_interactive": true
-},
-"MachineCheck.dc.html": {
-"x": 470,
-"y": 0,
-"w": 390,
-"h": 1080,
-"title": "Machine check",
-"is_interactive": true
-},
-"Repairs.dc.html": {
-"x": 940,
-"y": 0,
-"w": 390,
-"h": 900,
-"title": "Repairs"
-},
-"RepairDetail.dc.html": {
-"x": 1410,
-"y": 0,
-"w": 390,
-"h": 900,
-"title": "One repair",
-"is_interactive": true
-},
-"PlannedJob.dc.html": {
-"x": 1880,
-"y": 0,
-"w": 390,
-"h": 1040,
-"title": "Planned maintenance",
-"is_interactive": true
-},
-"ScaleCheck.dc.html": {
-"x": 2350,
-"y": 0,
-"w": 390,
-"h": 960,
-"title": "Weighing scale check",
-"is_interactive": true
-},
-"GeneratorLog.dc.html": {
-"x": 2820,
-"y": 0,
-"w": 390,
-"h": 960,
-"title": "Generator",
-"is_interactive": true
-},
-"SupBreakdowns.dc.html": {
-"x": 0,
-"y": 1460,
-"w": 390,
-"h": 900,
-"title": "Supervisor: breakdowns"
-},
-"ReportBreakdown.dc.html": {
-"x": 470,
-"y": 1460,
-"w": 390,
-"h": 1110,
-"title": "Supervisor: report a breakdown",
-"is_interactive": true
-},
-"SupTicket.dc.html": {
-"x": 940,
-"y": 1460,
-"w": 390,
-"h": 900,
-"title": "Supervisor: follow a ticket"
-},
-"PlantHead.dc.html": {
-"x": 0,
-"y": 2950,
-"w": 1280,
-"h": 960,
-"title": "Plant Head: today",
-"is_interactive": true,
-"expand": "fill"
-},
-"VerifyRepair.dc.html": {
-"x": 1360,
-"y": 2950,
-"w": 1280,
-"h": 720,
-"title": "Plant Head: verify a repair",
-"is_interactive": true,
-"expand": "fill"
-},
-"Owner.dc.html": {
-"x": 2720,
-"y": 2950,
-"w": 1280,
-"h": 640,
-"title": "Owner: today",
-"is_interactive": true,
-"expand": "fill"
-},
-"PmCalendar.dc.html": {
-"x": 0,
-"y": 4290,
-"w": 1280,
-"h": 840,
-"title": "Planned maintenance calendar",
-"expand": "fill"
-},
-"MachineHistory.dc.html": {
-"x": 1360,
-"y": 4290,
-"w": 1280,
-"h": 560,
-"title": "One machine: history",
-"expand": "fill"
-},
-"MachineList.dc.html": {
-"x": 2720,
-"y": 4290,
-"w": 1280,
-"h": 860,
-"title": "Machine and check lists",
-"expand": "fill"
-},
-"NcTracker.dc.html": {
-"x": 0,
-"y": 5270,
-"w": 1280,
-"h": 520,
-"title": "NC tracker",
-"expand": "fill"
-},
-"Spares.dc.html": {
-"x": 1360,
-"y": 5270,
-"w": 1280,
-"h": 600,
-"title": "Critical spares",
-"expand": "fill"
-},
-"Reports.dc.html": {
-"x": 2720,
-"y": 5270,
-"w": 1280,
-"h": 600,
-"title": "Reports",
-"is_interactive": true,
-"expand": "fill"
-}
-},
-"order": [
-"Main.dc.html",
-"MachineCheck.dc.html",
-"Repairs.dc.html",
-"RepairDetail.dc.html",
-"PlannedJob.dc.html",
-"ScaleCheck.dc.html",
-"GeneratorLog.dc.html",
-"SupBreakdowns.dc.html",
-"ReportBreakdown.dc.html",
-"SupTicket.dc.html",
-"PlantHead.dc.html",
-"VerifyRepair.dc.html",
-"Owner.dc.html",
-"PmCalendar.dc.html",
-"MachineHistory.dc.html",
-"MachineList.dc.html",
-"NcTracker.dc.html",
-"Spares.dc.html",
-"Reports.dc.html"
-],
-"notes": {
-"t0": {
-"x": 0,
-"y": -240,
-"text": "Maintenance person, on the phone",
-"kind": "title1",
-"maxW": 3210
-},
-"t1": {
-"x": 0,
-"y": 1220,
-"text": "Supervisor, inside the Furnace app",
-"kind": "title1",
-"maxW": 1330
-},
-"t2": {
-"x": 0,
-"y": 2710,
-"text": "Plant Head and Owner",
-"kind": "title1",
-"maxW": 4000
-},
-"t3": {
-"x": 0,
-"y": 4050,
-"text": "Lists and records",
-"kind": "title1",
-"maxW": 4000
-},
-"sample": {
-"x": 1410,
-"y": 1460,
-"w": 380,
-"text": "All names, dates and readings here are sample data. Machine codes other than SF, WS and DG are placeholders.\n\nPress Play on a screen to try it.",
-"size": "l"
-}
-},
-"designSystems": []
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T08:40:00Z"
+ },
+ "title": "ARS Maintenance App — Prototype v1",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 956,
+   "title": "Today's work",
+   "is_interactive": true
+  },
+  "MachineCheck.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1136,
+   "title": "Machine check",
+   "is_interactive": true
+  },
+  "Repairs.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1016,
+   "title": "Repairs"
+  },
+  "RepairDetail.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 956,
+   "title": "One repair",
+   "is_interactive": true
+  },
+  "PlannedJob.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 1096,
+   "title": "Planned maintenance",
+   "is_interactive": true
+  },
+  "ScaleCheck.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1016,
+   "title": "Weighing scale check",
+   "is_interactive": true
+  },
+  "GeneratorLog.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1016,
+   "title": "Generator",
+   "is_interactive": true
+  },
+  "SupBreakdowns.dc.html": {
+   "x": 0,
+   "y": 1460,
+   "w": 390,
+   "h": 900,
+   "title": "Supervisor: breakdowns"
+  },
+  "ReportBreakdown.dc.html": {
+   "x": 470,
+   "y": 1460,
+   "w": 390,
+   "h": 1110,
+   "title": "Supervisor: report a breakdown",
+   "is_interactive": true
+  },
+  "SupTicket.dc.html": {
+   "x": 940,
+   "y": 1460,
+   "w": 390,
+   "h": 900,
+   "title": "Supervisor: follow a ticket"
+  },
+  "PlantHead.dc.html": {
+   "x": 0,
+   "y": 2950,
+   "w": 1280,
+   "h": 1010,
+   "title": "Plant Head: today",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "VerifyRepair.dc.html": {
+   "x": 1360,
+   "y": 2950,
+   "w": 1280,
+   "h": 720,
+   "title": "Plant Head: verify a repair",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Owner.dc.html": {
+   "x": 2720,
+   "y": 2950,
+   "w": 1280,
+   "h": 710,
+   "title": "Owner: today",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "PmCalendar.dc.html": {
+   "x": 0,
+   "y": 4290,
+   "w": 1280,
+   "h": 840,
+   "title": "Planned maintenance calendar",
+   "expand": "fill"
+  },
+  "MachineHistory.dc.html": {
+   "x": 1360,
+   "y": 4290,
+   "w": 1280,
+   "h": 560,
+   "title": "One machine: history",
+   "expand": "fill"
+  },
+  "MachineList.dc.html": {
+   "x": 2720,
+   "y": 4290,
+   "w": 1280,
+   "h": 870,
+   "title": "Machine and check lists",
+   "expand": "fill"
+  },
+  "NcTracker.dc.html": {
+   "x": 0,
+   "y": 5270,
+   "w": 1280,
+   "h": 520,
+   "title": "NC tracker",
+   "expand": "fill"
+  },
+  "Spares.dc.html": {
+   "x": 1360,
+   "y": 5270,
+   "w": 1280,
+   "h": 600,
+   "title": "Critical spares",
+   "expand": "fill"
+  },
+  "Reports.dc.html": {
+   "x": 2720,
+   "y": 5270,
+   "w": 1280,
+   "h": 670,
+   "title": "Reports",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "GatePasses.dc.html": {
+   "x": 0,
+   "y": 6440,
+   "w": 390,
+   "h": 1060,
+   "title": "Gate passes"
+  },
+  "GatePassNew.dc.html": {
+   "x": 470,
+   "y": 6440,
+   "w": 390,
+   "h": 1210,
+   "title": "New gate pass",
+   "is_interactive": true
+  },
+  "GatePassBack.dc.html": {
+   "x": 940,
+   "y": 6440,
+   "w": 390,
+   "h": 1230,
+   "title": "Check a returned item",
+   "is_interactive": true
+  },
+  "Warranties.dc.html": {
+   "x": 1410,
+   "y": 6440,
+   "w": 390,
+   "h": 1030,
+   "title": "Live warranties",
+   "is_interactive": true
+  },
+  "WarrantyAdd.dc.html": {
+   "x": 1880,
+   "y": 6440,
+   "w": 390,
+   "h": 1250,
+   "title": "Add a warranty",
+   "is_interactive": true
+  },
+  "GateList.dc.html": {
+   "x": 2590,
+   "y": 6440,
+   "w": 390,
+   "h": 900,
+   "title": "Gate: gate passes"
+  },
+  "GateOut.dc.html": {
+   "x": 3060,
+   "y": 6440,
+   "w": 390,
+   "h": 1060,
+   "title": "Gate: let an item out",
+   "is_interactive": true
+  },
+  "GateIn.dc.html": {
+   "x": 3530,
+   "y": 6440,
+   "w": 390,
+   "h": 900,
+   "title": "Gate: item comes back",
+   "is_interactive": true
+  },
+  "GatePassApprove.dc.html": {
+   "x": 0,
+   "y": 8290,
+   "w": 1280,
+   "h": 760,
+   "title": "Plant Head or Owner: approve a gate pass",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "GatePassRegister.dc.html": {
+   "x": 1360,
+   "y": 8290,
+   "w": 1280,
+   "h": 760,
+   "title": "All gate passes",
+   "expand": "fill"
+  },
+  "WarrantyRegister.dc.html": {
+   "x": 2720,
+   "y": 8290,
+   "w": 1280,
+   "h": 600,
+   "title": "Live warranties",
+   "expand": "fill"
+  },
+  "GatePassPrint.dc.html": {
+   "x": 4080,
+   "y": 8290,
+   "w": 794,
+   "h": 1123,
+   "title": "Printed gate pass (optional), A4",
+   "paper": "a4"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "MachineCheck.dc.html",
+  "Repairs.dc.html",
+  "RepairDetail.dc.html",
+  "PlannedJob.dc.html",
+  "ScaleCheck.dc.html",
+  "GeneratorLog.dc.html",
+  "SupBreakdowns.dc.html",
+  "ReportBreakdown.dc.html",
+  "SupTicket.dc.html",
+  "PlantHead.dc.html",
+  "VerifyRepair.dc.html",
+  "Owner.dc.html",
+  "PmCalendar.dc.html",
+  "MachineHistory.dc.html",
+  "MachineList.dc.html",
+  "NcTracker.dc.html",
+  "Spares.dc.html",
+  "Reports.dc.html",
+  "GatePasses.dc.html",
+  "GatePassNew.dc.html",
+  "GatePassBack.dc.html",
+  "Warranties.dc.html",
+  "WarrantyAdd.dc.html",
+  "GateList.dc.html",
+  "GateOut.dc.html",
+  "GateIn.dc.html",
+  "GatePassApprove.dc.html",
+  "GatePassRegister.dc.html",
+  "WarrantyRegister.dc.html",
+  "GatePassPrint.dc.html"
+ ],
+ "notes": {
+  "t0": {
+   "x": 0,
+   "y": -240,
+   "text": "Maintenance person, on the phone",
+   "kind": "title1",
+   "maxW": 3210
+  },
+  "t1": {
+   "x": 0,
+   "y": 1220,
+   "text": "Supervisor, inside the Furnace app",
+   "kind": "title1",
+   "maxW": 1330
+  },
+  "t2": {
+   "x": 0,
+   "y": 2710,
+   "text": "Plant Head and Owner",
+   "kind": "title1",
+   "maxW": 4000
+  },
+  "t3": {
+   "x": 0,
+   "y": 4050,
+   "text": "Lists and records",
+   "kind": "title1",
+   "maxW": 4000
+  },
+  "sample": {
+   "x": 1410,
+   "y": 1460,
+   "w": 380,
+   "text": "All names, dates and readings here are sample data. Machine codes other than SF, WS and DG are placeholders.\n\nPress Play on a screen to try it.",
+   "size": "l"
+  },
+  "t4": {
+   "x": 0,
+   "y": 6200,
+   "text": "Gate pass and warranty: Maintenance",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "t5": {
+   "x": 2590,
+   "y": 6200,
+   "text": "Gate pass: at the gate",
+   "kind": "title1",
+   "maxW": 1330
+  },
+  "t6": {
+   "x": 0,
+   "y": 8050,
+   "text": "Gate pass and warranty: Plant Head and Owner",
+   "kind": "title1",
+   "maxW": 4870
+  }
+ },
+ "designSystems": []
 }

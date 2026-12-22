@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gate: item comes back</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a1628}
+a{color:inherit;text-decoration:none}a:hover{color:#ffffff}
+input::placeholder,textarea::placeholder{color:#93a8c2;opacity:1}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;background:#12263d;border-radius:14px;font-size:15px}.t th,.t td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #2d4563}.t thead th{color:#93a8c2;font-size:14px;font-weight:600}.t tbody th{font-weight:600}.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 900px; box-sizing: border-box; background: #0a1628; color: #f1f5f9; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column">
+<div style="height: 4px; background: #38bdf8; flex: none"></div>
+<div style="background: #06101c; border-bottom: 1px solid #2d4563; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="/_blob/d9d36e82e414024ad46c861d3e5aeedd" alt="Auto Recycling Systems" style="height: 32px; width: auto">
+<div style="flex: 1; font-size: 18px; font-weight: 700; color: #7dd3fc">Raw Material</div>
+<div style="font-size: 13px; color: #93a8c2">Gate Entry</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; font-weight: 600"><a href="GateList.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Gate entry</a><a href="GateList.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #7dd3fc; border-bottom: 3px solid #38bdf8">Gate pass</a></div>
+</div>
+<div id="body" style="padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<sc-if value="{{ editing }}" hint-placeholder-val="{{ true }}"><a href="GateList.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0 -10px; color: inherit; opacity: 0.9; font-weight: 600">‹ Gate passes</a><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">RO plant, 2 standby pumps</h1><div style="font-size: 14px; color: #93a8c2">आरओ प्लांट के 2 पंप</div></div><div style="display: flex; flex-direction: column; gap: 8px; background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px"><div style="display: flex; justify-content: space-between; gap: 12px"><div style="color: #93a8c2; flex: none">Pass</div><div style="font-weight: 600; text-align: right">GP-04</div></div><div style="display: flex; justify-content: space-between; gap: 12px"><div style="color: #93a8c2; flex: none">Came from</div><div style="font-weight: 600; text-align: right">Sample Pump House</div></div><div style="display: flex; justify-content: space-between; gap: 12px"><div style="color: #93a8c2; flex: none">Went out</div><div style="font-weight: 600; text-align: right">18 Dec, 3:00 PM</div></div><div style="display: flex; justify-content: space-between; gap: 12px"><div style="color: #93a8c2; flex: none">Due back</div><div style="font-weight: 600; text-align: right">24 Dec</div></div></div><div style="font-weight: 600">How many came back? / कितने वापस आए?</div><div style="display: flex; gap: 8px"><button type="button" onClick="{{ n2_go }}" aria-pressed="{{ n2_on }}" style="flex: 1; min-height: 52px; border: 2px solid; border-radius: 12px; font: inherit; font-weight: 600; padding: 4px 8px; {{ n2_s }}">Both (2)<br><span style="font-size: 13px">दोनों</span></button><button type="button" onClick="{{ n1_go }}" aria-pressed="{{ n1_on }}" style="flex: 1; min-height: 52px; border: 2px solid; border-radius: 12px; font: inherit; font-weight: 600; padding: 4px 8px; {{ n1_s }}">Only 1<br><span style="font-size: 13px">सिर्फ़ 1</span></button></div><sc-if value="{{ part }}" hint-placeholder-val="{{ false }}"><div style="background: #451a03; color: #fcd34d; border-radius: 12px; padding: 12px 14px">GP-04 stays open until the other pump comes back.<br>दूसरा पंप आने तक पास चालू रहेगा।</div></sc-if><button type="button" onClick="{{ bill_go }}" aria-pressed="{{ bill_on }}" style="min-height: 56px; border: 2px dashed; border-radius: 12px; font: inherit; font-weight: 600; padding: 6px 12px; {{ bill_s }}"><sc-if value="{{ bill_off }}" hint-placeholder-val="{{ true }}">Photo of vendor bill / बिल की फ़ोटो</sc-if><sc-if value="{{ bill_on }}" hint-placeholder-val="{{ false }}">Bill photo added / फ़ोटो हो गई</sc-if></button><button type="button" onClick="{{ nob_go }}" aria-pressed="{{ nob_on }}" style="display: flex; align-items: center; gap: 12px; text-align: left; min-height: 60px; border: 2px solid; border-radius: 12px; font: inherit; font-weight: 600; padding: 8px 14px; {{ nob_s }}"><span aria-hidden="true" style="display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; box-sizing: border-box; flex: none; border: 2px solid currentColor; border-radius: 7px"><sc-if value="{{ nob_on }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 8.5l4 4 8-9"></path></svg></sc-if></span><span>Vendor gave no bill<br><span style="font-size: 13px">बिल नहीं मिला</span></span></button><button type="button" onClick="{{ go }}" disabled="{{ nr }}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 56px; border: 0; border-radius: 14px; background: #38bdf8; color: #0b1a12; font: inherit; font-size: 17px; font-weight: 700; padding: 0 18px; opacity: {{ op }}">{{ text }}</button></sc-if><sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px; background: #022c22; border: 1px solid #11d489; border-radius: 14px; padding: 20px"><div style="font-size: 22px; font-weight: 700; color: #a7f3d0">{{ result }}</div><div>Maintenance will now check the repair and enter the warranty.</div><div style="color: #a7f3d0">अब मेंटेनेंस जाँच करेगा</div></div><a href="GateList.dc.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 56px; border: 0; border-radius: 14px; background: #38bdf8; color: #0b1a12; font: inherit; font-size: 17px; font-weight: 700; padding: 0 18px">Back to gate passes</a></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+on(c) { return c ? 'border-color: #38bdf8; background: #38bdf8; color: #0b1a12' : 'border-color: #6b849e; background: transparent; color: #f1f5f9'; }
+typers(keys) { const o = {}; keys.forEach((k) => { o[k] = this.state[k]; o['t_' + k] = (e) => this.setState({ [k]: e.target.value }); }); return o; }
+picks(key, map) { const o = {}; Object.keys(map).forEach((n) => { const c = this.state[key] === map[n]; o[n + '_on'] = c; o[n + '_s'] = this.on(c); o[n + '_go'] = () => this.setState({ [key]: map[n] }); }); return o; }
+tog(keys) { const o = {}; keys.forEach((k) => { const c = !!this.state[k]; o[k + '_on'] = c; o[k + '_off'] = !c; o[k + '_s'] = c ? 'border-color: #11d489; background: #022c22; color: #a7f3d0' : 'border-color: #6b849e; background: transparent; color: #f1f5f9'; o[k + '_go'] = () => this.setState({ [k]: !c }); }); return o; }
+constructor(p) { super(p); this.state = { n: 0, bill: false, nob: false, done: false }; }
+renderVals() {
+const s = this.state, text = !s.n ? 'Tap how many came back' : !s.bill && !s.nob ? 'Add the bill photo' : 'Received / आ गया', nr = !text.startsWith('Received');
+return { ...this.tog(['bill', 'nob']), ...this.picks('n', { n2: 2, n1: 1 }), part: s.n === 1, text, nr, op: nr ? 0.5 : 1, editing: !s.done, done: s.done, result: s.n === 1 ? '1 of 2 pumps received' : 'Both pumps received', go: () => this.setState({ done: true }) };
+}
+}
+</script>
+</body>
+</html>
