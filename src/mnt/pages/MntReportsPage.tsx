@@ -6,7 +6,7 @@ import type { ReportDataset } from '../../types/reports'
 import { addDays, dayIst, downMinutes } from '../lib/mntLogic'
 import { fetchCheckReport, fetchTicketReport } from '../lib/mntService'
 import type { MntData, Ticket } from '../lib/mntTypes'
-import { passNo, passTitle } from '../lib/passLogic'
+import { passNo, passTitle, ticketRef } from '../lib/passLogic'
 import { fetchPassReport, fetchWarrantyReport } from '../lib/passService'
 import type { PassStatus } from '../lib/passTypes'
 import { Alert, Button, Heading, inputClass } from '../components/mntUi'
@@ -43,7 +43,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
           const fixed = [...k.events].reverse().find((e) => e.kind === 'fixed')
           const down = downMinutes(k)
           return {
-            no: k.no, machine: machineName(k.machine) + (k.place ? ` (${k.place})` : ''), reported: when(k.at), by: k.by, dept: k.dept && isUserRole(k.dept) ? ROLE_LABELS[k.dept].en : '', problem: k.problem, status: STATUS[k.status],
+            no: ticketRef(k), machine: machineName(k.machine) + (k.place ? ` (${k.place})` : ''), reported: when(k.at), by: k.by, dept: k.dept && isUserRole(k.dept) ? ROLE_LABELS[k.dept].en : '', problem: k.problem, status: STATUS[k.status],
             work: fixed?.note ?? '', parts: fixed?.parts ?? '', hours: down == null ? '' : Math.round((down / 60) * 10) / 10,
           }
         }),
@@ -80,7 +80,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
         ],
         rows: list.map((w) => ({
           item: w.item, machine: w.machine ? machineName(w.machine) : '', kind: w.kind === 'new' ? 'New' : 'Repair', vendor: w.vendor, phone: w.vendorPhone ?? '', covers: w.covers ?? '',
-          starts: w.starts, ends: w.ends, pass: w.passNo ? passNo({ no: w.passNo }) : '',
+          starts: w.starts, ends: w.ends, pass: w.passNo ? passNo({ no: w.passNo, docNo: w.passDocNo }) : '',
         })),
       }
     }
@@ -89,7 +89,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
       ...runs.map((r) => ({
         date: r.date, machine: machineName(r.machine), code: r.machine,
         result: r.notRunning ? 'Not running' : r.problems.length > 0 ? 'Problem' : 'Fine',
-        problems: r.problems.map((p) => `${p.en}: ${p.note} (ticket ${p.ticketNo ?? '-'}${p.cancelled ? ', cancelled' : ''})`).join('; '),
+        problems: r.problems.map((p) => `${p.en}: ${p.note} (ticket ${p.ticketDocNo ?? p.ticketNo ?? '-'}${p.cancelled ? ', cancelled' : ''})`).join('; '),
         by: r.by, at: when(r.at), late: r.late ? `Late: ${r.lateReason ?? ''}` : '',
       })),
       ...missed.map((m) => ({ date: m.date, machine: machineName(m.machine), code: m.machine, result: 'NOT CHECKED', problems: '', by: '', at: '', late: '' })),

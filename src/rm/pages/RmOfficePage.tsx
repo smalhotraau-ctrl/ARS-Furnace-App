@@ -1,3 +1,4 @@
+import { grnPrefix } from '../lib/rmInwardService'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -265,7 +266,7 @@ export function RmOfficePage() {
                   className={`w-full rounded-xl border px-3 py-2 text-left text-sm ${e.id === selId ? 'border-sky-400 bg-sky-950/50' : 'border-slate-700 bg-slate-800/60 hover:border-sky-500'}`}
                 >
                   <p className="font-semibold text-slate-100">
-                    {party(e.partyId)?.name ?? t('Party', 'पार्टी')} · {e.billNo}
+                    {grnPrefix(e)}{party(e.partyId)?.name ?? t('Party', 'पार्टी')} · {e.billNo}
                   </p>
                   <p className="text-xs text-slate-400">
                     {formatDate(e.enteredAt)} {formatTime(e.enteredAt)}

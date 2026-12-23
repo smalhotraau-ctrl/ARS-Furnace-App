@@ -222,7 +222,7 @@ export function WarrantyCard({ w, data, today, onRemove }: { w: Warranty; data: 
       </div>
       {open && (
         <div className="space-y-2">
-          <p className="text-sm text-slate-400">{t(`Started ${formatDate(w.starts, language)}, ${w.months} months`, `${formatDate(w.starts, language)} से, ${w.months} महीने`)}{w.passNo ? ` · ${passNo({ no: w.passNo })}` : ''} · {t('entered by', 'दर्ज किया')} {w.by}</p>
+          <p className="text-sm text-slate-400">{t(`Started ${formatDate(w.starts, language)}, ${w.months} months`, `${formatDate(w.starts, language)} से, ${w.months} महीने`)}{w.passNo ? ` · ${passNo({ no: w.passNo, docNo: w.passDocNo })}` : ''} · {t('entered by', 'दर्ज किया')} {w.by}</p>
           {w.photo && <SavedPhoto path={w.photo} label={t('Bill or warranty card', 'बिल या वारंटी कार्ड')} />}
           {!w.pending && (reason == null ? (
             <button type="button" onClick={() => setReason('')} className="min-h-11 text-sm font-semibold text-slate-300 underline">{t('Entered by mistake? Remove', 'गलती से दर्ज? हटाएँ')}</button>

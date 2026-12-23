@@ -8,7 +8,10 @@ import type { GatePass, PassData, PassStatus, PassStepKind, Warranty } from './p
 /** Warranties ending within this many days are shown on top. */
 export const ENDING_SOON_DAYS = 30
 
-export const passNo = (p: { no: number | null }) => (p.no == null ? null : `GP-${String(p.no).padStart(2, '0')}`)
+export const passNo = (p: { no: number | null; docNo?: string | null }) =>
+  p.docNo ?? (p.no == null ? null : `GP-${String(p.no).padStart(2, '0')}`)
+/** A breakdown ticket's number on screen: ARS/MT/26-27/0003, or the old running number until it has one. */
+export const ticketRef = (k: { no: number | null; docNo?: string | null }) => k.docNo ?? (k.no == null ? null : String(k.no))
 
 export const passTitle = (p: GatePass) => p.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(', ')
 
@@ -86,7 +89,7 @@ export function mergePasses(server: PassData, queue: MntQueueAction[]): PassData
         addWarranty({
           key: s.warranty.key, machine: pass.machine, item: pass.items.map((i) => i.name).join(', '), kind: 'repair', vendor: pass.vendor, vendorPhone: pass.vendorPhone,
           covers: s.warranty.covers || null, starts: s.warranty.starts, months: s.warranty.months, ends: addMonths(s.warranty.starts, s.warranty.months),
-          photo: null, passNo: pass.no, by: a.username, at: s.at, pending: true,
+          photo: null, passNo: pass.no, passDocNo: pass.docNo ?? null, by: a.username, at: s.at, pending: true,
         })
       }
     } else if (a.kind === 'warranty') {

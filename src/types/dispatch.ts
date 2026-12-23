@@ -43,6 +43,8 @@ export interface Dispatch {
   kg_dispatched: number
   shortage_kg: number | null
   shortage_reported_date: string | null
+  /** Our own number, e.g. ARS/DSP/26-27/0001 (migration 64). Null until it reaches the server. */
+  doc_no?: string | null
   /** Big weighbridge at dispatch (migration 58). */
   vehicle_no?: string | null
   weighbridge_gross_kg?: number | null

@@ -1,3 +1,4 @@
+import { lotRef, grnPrefix } from '../lib/rmInwardService'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -97,7 +98,7 @@ export function RmIqcPage() {
   const linesText = (ls: InwardLine[]) => ls.map((l) => `${billedName(l.billingTypeCode)} ${formatKg(l.kg)}`).join(' + ')
   const lotLines = (lot: IqcLot) => entryOf(lot.inwardEntryId)?.lines.filter((l) => lot.lineIds.includes(l.id)) ?? []
   const weighed = (lot: IqcLot) => liveWeighments(lot).reduce((a, w) => a + w.kg, 0)
-  const lotTitle = (lot: IqcLot) => (lot.lotNo != null ? `${t('Lot', 'लॉट')} ${lot.lotNo}` : t('New lot', 'नया लॉट'))
+  const lotTitle = (lot: IqcLot) => (lotRef(lot) || t('New lot', 'नया लॉट'))
 
   const waiting = data.entries
     .filter((e) => !e.pending && unsortedLines(e, data.lots).length > 0)
@@ -187,7 +188,7 @@ export function RmIqcPage() {
             <>
               <div>
                 <h2 className="text-lg font-semibold text-slate-100">
-                  {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
                 </h2>
                 <p className="text-sm text-slate-400">{t('How will this bill be sorted?', 'यह बिल कैसे छाँटा जाएगा?')}</p>
               </div>
@@ -523,7 +524,7 @@ export function RmIqcPage() {
                 <p className="text-slate-300">{linesText(unsortedLines(e, data.lots))}</p>
                 <p className="text-xs text-slate-400">
                   {formatTime(e.enteredAt)}
-                  {e.vehicleNo ? ` · ${e.vehicleNo}` : ''} · {t('Bill', 'बिल')} {e.billNo}
+                  {e.vehicleNo ? ` · ${e.vehicleNo}` : ''} · {grnPrefix(e)}{t('Bill', 'बिल')} {e.billNo}
                 </p>
               </div>
               <Chip tone="wait">{t('Sort now', 'छाँटें')}</Chip>

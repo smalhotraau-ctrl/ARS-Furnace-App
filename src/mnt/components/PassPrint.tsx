@@ -46,7 +46,7 @@ export function PassPrint({ pass, data, onClose }: { pass: GatePass; data: PassD
     ['Date / तारीख', day(dayIst(pass.at))],
     ['Back by / कब तक', day(pass.due)],
     ['Sent to / किसके पास', [pass.vendor, pass.vendorPhone].filter(Boolean).join(', ')],
-    ['For / किसके लिए', [pass.ticketNo ? `Ticket ${pass.ticketNo}` : null, machine].filter(Boolean).join(', ') || '-'],
+    ['For / किसके लिए', [pass.ticketNo ? `Ticket ${pass.ticketDocNo ?? pass.ticketNo}` : null, machine].filter(Boolean).join(', ') || '-'],
     ['Repair needed / मरम्मत', pass.fault],
     ['Challan no. / चालान', pass.challan ?? '-'],
     ['Value, about / कीमत', pass.value == null ? '-' : `Rs ${pass.value.toLocaleString('en-IN')}`],

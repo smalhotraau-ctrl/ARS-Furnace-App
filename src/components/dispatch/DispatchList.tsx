@@ -63,7 +63,7 @@ export function DispatchList({
                 </div>
                 <div>
                   <p className="font-semibold text-slate-100">
-                    {dispatch.party_name} · {dispatch.invoice_no}
+                    {dispatch.doc_no ? `${dispatch.doc_no} · ` : ''}{dispatch.party_name} · {dispatch.invoice_no}
                   </p>
                   <p className="text-sm text-slate-400">
                     {dispatch.dispatch_date} · {fmt(dispatch.kg_dispatched)} kg · {lines.length}{' '}
