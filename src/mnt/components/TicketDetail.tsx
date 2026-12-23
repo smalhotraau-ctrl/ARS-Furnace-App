@@ -6,7 +6,7 @@ import { canConfirm, dayIst, doNotUse, downMinutes, hoursOpen, isLong } from '..
 import { ticketStep } from '../lib/mntService'
 import type { StepKind } from '../lib/mntStore'
 import type { MntData, Ticket } from '../lib/mntTypes'
-import { liveFor } from '../lib/passLogic'
+import { liveFor, ticketRef } from '../lib/passLogic'
 import type { PassData } from '../lib/passTypes'
 import { PassCard, WarrantyNotice } from './passUi'
 import { Alert, Button, Card, StatusChip, formatWhen, inputClass, useNames, useReporter, type Accent } from './mntUi'
@@ -61,7 +61,7 @@ export function TicketDetail({ ticket, data, passes = null, now, accent = 'mnt',
         <div>
           <h1 className="text-2xl font-bold text-slate-100">{names.machine(ticket.machine)}</h1>
           <p className="text-sm text-slate-400">
-            {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')}{ticket.facility ? '' : ` · ${ticket.machine}`}
+            {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticketRef(ticket)}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')}{ticket.facility ? '' : ` · ${ticket.machine}`}
           </p>
           {ticket.place && <p className="break-words font-semibold text-slate-200">{ticket.place}</p>}
         </div>

@@ -1,3 +1,4 @@
+import { grnPrefix } from '../lib/rmInwardService'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { compressPhoto } from '../lib/rmPhotoStore'
 import { useAuth } from '../../context/AuthContext'
@@ -284,7 +285,7 @@ export function RmGatePage() {
                     <p className="text-base font-semibold text-slate-100">{partyNameOf(e.partyId)}</p>
                     <p className="text-slate-300">{lineText(e)}</p>
                     <p className="text-xs text-slate-400">
-                      {formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo} · {t(`${e.docsReceived.length} documents`, `${e.docsReceived.length} कागज़`)}
+                      {grnPrefix(e)}{formatTime(e.enteredAt)} · {t('Bill', 'बिल')} {e.billNo} · {t(`${e.docsReceived.length} documents`, `${e.docsReceived.length} कागज़`)}
                     </p>
                     {!e.pending && (
                       <p className="text-xs font-semibold text-slate-300">

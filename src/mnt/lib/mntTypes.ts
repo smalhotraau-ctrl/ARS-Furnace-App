@@ -36,7 +36,7 @@ export interface CheckRun {
   by: string
   at: string
   /** ticketNo is null while the check is still only on this phone. */
-  problems: { en: string; hi: string; note: string; ticketNo: number | null; cancelled: boolean }[]
+  problems: { en: string; hi: string; note: string; ticketNo: number | null; ticketDocNo?: string | null; cancelled: boolean }[]
   pending?: boolean
 }
 
@@ -55,6 +55,8 @@ export interface TicketEvent {
 export interface Ticket {
   key: string
   no: number | null
+  /** e.g. ARS/MT/26-27/0003 (migration 64). Null until it reaches the server. */
+  docNo?: string | null
   machine: string
   /** Where it is, e.g. "Accounts room". Office and building items. */
   place?: string | null

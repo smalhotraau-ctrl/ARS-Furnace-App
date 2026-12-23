@@ -124,8 +124,8 @@ export function PassDetail({ pass, data, now, accent = 'mnt', reload, onBack, on
           {facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex gap-3"><dt className="w-32 shrink-0 text-sm text-slate-400">{k}</dt><dd className="min-w-0 break-words text-slate-100">{v}</dd></div>)}
         </dl>
         {pass.ticketKey && (onOpenTicket ? (
-          <button type="button" onClick={() => onOpenTicket(pass.ticketKey!)} className="min-h-11 font-semibold text-slate-200 underline">{t(`See breakdown ticket ${pass.ticketNo ?? ''}`, `खराबी टिकट ${pass.ticketNo ?? ''} देखें`)}</button>
-        ) : <p className="text-sm text-slate-400">{t('Breakdown ticket', 'खराबी टिकट')} {pass.ticketNo ?? ''}</p>)}
+          <button type="button" onClick={() => onOpenTicket(pass.ticketKey!)} className="min-h-11 font-semibold text-slate-200 underline">{t(`See breakdown ticket ${pass.ticketDocNo ?? pass.ticketNo ?? ''}`, `खराबी टिकट ${pass.ticketDocNo ?? pass.ticketNo ?? ''} देखें`)}</button>
+        ) : <p className="text-sm text-slate-400">{t('Breakdown ticket', 'खराबी टिकट')} {pass.ticketDocNo ?? pass.ticketNo ?? ''}</p>)}
         <SavedPhoto path={pass.photo} label={t('Photo by Maintenance', 'मेंटेनेंस की फ़ोटो')} />
       </Card>
 

@@ -177,6 +177,7 @@ export function rowToDispatch(row: Record<string, unknown>): Dispatch {
     shortage_kg: row.shortage_kg != null ? Number(row.shortage_kg) : null,
     shortage_reported_date: row.shortage_reported_date ? String(row.shortage_reported_date) : null,
     vehicle_no: row.vehicle_no ? String(row.vehicle_no) : null,
+    doc_no: row.doc_no ? String(row.doc_no) : null,
     weighbridge_gross_kg: row.weighbridge_gross_kg != null ? Number(row.weighbridge_gross_kg) : null,
     weighbridge_tare_kg: row.weighbridge_tare_kg != null ? Number(row.weighbridge_tare_kg) : null,
     created_by: String(row.created_by),

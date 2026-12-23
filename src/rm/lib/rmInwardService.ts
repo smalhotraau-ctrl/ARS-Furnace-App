@@ -36,6 +36,8 @@ export interface InwardEntry {
   entryDate: string
   partyId: string
   billNo: string
+  /** Our own number, e.g. ARS/GRN/26-27/0053. Null until the entry reaches the server. */
+  grnNo?: string | null
   vehicleNo: string | null
   enteredBy: string
   enteredAt: string
@@ -121,6 +123,8 @@ export interface IqcLot {
   key: string
   id: string | null
   lotNo: number | null
+  /** e.g. ARS/LOT/26-27/0010. Null until the lot reaches the server. */
+  docNo?: string | null
   inwardEntryId: string
   lineIds: string[]
   openedBy: string
@@ -240,6 +244,7 @@ function rowToEntry(r: Record<string, unknown>): InwardEntry {
     entryDate: String(r.entry_date),
     partyId: String(r.party_id),
     billNo: String(r.bill_no),
+    grnNo: str(r.doc_no),
     vehicleNo: str(r.vehicle_no),
     enteredBy: String(r.entered_by),
     enteredAt: String(r.entered_at),
@@ -261,6 +266,7 @@ function rowToLot(r: Record<string, unknown>): IqcLot {
     key: String(r.idempotency_key),
     id: String(r.id),
     lotNo: r.lot_no == null ? null : num(r.lot_no),
+    docNo: str(r.doc_no),
     inwardEntryId: String(r.inward_entry_id),
     lineIds: lotLines.map((x) => String(x.inward_line_id)),
     openedBy: String(r.opened_by),
@@ -789,10 +795,10 @@ export interface RemovedItem {
 export async function fetchRemoved(days = 60): Promise<RemovedItem[]> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
   const [b, l] = await Promise.all([
-    material().from('inward_entries').select('id, bill_no, party_id, removed_at, removed_by, removed_reason').gte('removed_at', since),
+    material().from('inward_entries').select('id, bill_no, doc_no, party_id, removed_at, removed_by, removed_reason').gte('removed_at', since),
     material()
       .from('iqc_lots')
-      .select('id, lot_no, removed_at, removed_by, removed_reason, inward_entries(bill_no, party_id, removed_at)')
+      .select('id, lot_no, doc_no, removed_at, removed_by, removed_reason, inward_entries(bill_no, party_id, removed_at)')
       .gte('removed_at', since),
   ])
   if (b.error) throw b.error
@@ -802,7 +808,7 @@ export async function fetchRemoved(days = 60): Promise<RemovedItem[]> {
     items.push({
       kind: 'bill',
       id: String(r.id),
-      label: String(r.bill_no),
+      label: `${r.doc_no ? `${String(r.doc_no)} · ` : ''}${String(r.bill_no)}`,
       partyId: str(r.party_id),
       removedAt: String(r.removed_at),
       removedBy: str(r.removed_by),
@@ -815,7 +821,7 @@ export async function fetchRemoved(days = 60): Promise<RemovedItem[]> {
     items.push({
       kind: 'lot',
       id: String(r.id),
-      label: `${r.lot_no ?? ''}${e ? ` · ${String(e.bill_no)}` : ''}`,
+      label: `${r.doc_no ?? r.lot_no ?? ''}${e ? ` · ${String(e.bill_no)}` : ''}`,
       partyId: e ? str(e.party_id) : null,
       removedAt: String(r.removed_at),
       removedBy: str(r.removed_by),
@@ -823,4 +829,14 @@ export async function fetchRemoved(days = 60): Promise<RemovedItem[]> {
     })
   }
   return items.sort((a, c) => c.removedAt.localeCompare(a.removedAt))
+}
+
+/** How a lot is named on screen: its ARS number, or the old running number until it has one. */
+export function lotRef(lot: { docNo?: string | null; lotNo: number | null }): string {
+  return lot.docNo ?? (lot.lotNo != null ? `#${lot.lotNo}` : '')
+}
+
+/** "ARS/GRN/26-27/0053 · " in front of a bill, when the entry has its number. */
+export function grnPrefix(entry: { grnNo?: string | null } | null | undefined): string {
+  return entry?.grnNo ? `${entry.grnNo} · ` : ''
 }

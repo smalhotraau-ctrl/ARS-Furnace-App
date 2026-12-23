@@ -1,3 +1,4 @@
+import { ticketRef } from '../lib/passLogic'
 import type { ReactNode } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
 import { ROLE_LABELS, isUserRole } from '../../types/auth'
@@ -129,7 +130,7 @@ export function TicketCard({ ticket, data, onOpen, extra }: { ticket: Ticket; da
       {ticket.pointEn && <span className="block text-sm text-slate-300">{t(ticket.pointEn, ticket.pointHi ?? ticket.pointEn)}</span>}
       <span className="block break-words text-slate-100">{ticket.problem}</span>
       <span className="block text-sm text-slate-400">
-        {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticket.no}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')} · {reporter(ticket)} · {formatWhen(ticket.at, language)}
+        {ticket.no != null ? `${t('Ticket', 'टिकट')} ${ticketRef(ticket)}` : t('Not uploaded yet', 'अभी अपलोड नहीं हुआ')} · {reporter(ticket)} · {formatWhen(ticket.at, language)}
       </span>
       {extra}
     </button>

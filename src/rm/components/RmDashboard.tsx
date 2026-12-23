@@ -1,3 +1,4 @@
+import { lotRef, grnPrefix } from '../lib/rmInwardService'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLanguage } from '../../context/LanguageContext'
 import {
@@ -410,7 +411,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
             {todays.map((e) => (
               <Row key={e.id} onClick={() => setOpenEntryId(e.id)} right={chip(entryStatus(e, lots))}>
                 <p className="font-semibold text-slate-100">
-                  {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
                 </p>
                 <p className="text-slate-300">{lineText(e)}</p>
                 <p className="text-xs text-slate-400">
@@ -432,7 +433,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                 right={<Chip tone="wait">{t(`Waiting ${since(e.enteredAt)}`, `${since(e.enteredAt)} से`)}</Chip>}
               >
                 <p className="font-semibold text-slate-100">
-                  {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
                 </p>
                 <p className="text-slate-300">{lineText(e, unsortedLines(e, lots).map((l) => l.id))}</p>
                 <p className="text-xs text-slate-400">
@@ -456,7 +457,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
               return (
                 <Row key={l.key} onClick={() => e && setOpenEntryId(e.id)} right={lotChip(l)}>
                   <p className="font-semibold text-slate-100">
-                    {l.lotNo != null ? `${t('Lot', 'लॉट')} ${l.lotNo} · ` : ''}
+                    {lotRef(l) ? `${lotRef(l)} · ` : ''}
                     {e ? partyName(e.partyId) : ''}
                   </p>
                   <p className="text-slate-300">
@@ -484,7 +485,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                 <li key={l.key} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3">
                   <button type="button" onClick={() => e && setOpenEntryId(e.id)} className="min-w-0 flex-1 text-left text-sm">
                     <p className="font-semibold text-slate-100">
-                      {t('Lot', 'लॉट')} {l.lotNo} · {e ? partyName(e.partyId) : ''}
+                      {lotRef(l)} · {e ? partyName(e.partyId) : ''}
                     </p>
                     <p className="text-slate-300">
                       {t('Aluminium', 'एल्युमिनियम')} {formatKg(alKg(l))} ({pct(alKg(l), billed)} {t('of bill', 'बिल का')}) · {t('weighed', 'तौला')}{' '}
@@ -510,7 +511,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
             {officeWaiting.map((e) => (
               <Row key={e.id} onClick={() => setOpenEntryId(e.id)} right={<Chip tone="wait">{t('Waiting for office check', 'कमर्शियल जाँच बाकी')}</Chip>}>
                 <p className="font-semibold text-slate-100">
-                  {partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
                 </p>
                 <p className="text-slate-300">{lineText(e)}</p>
                 <p className="text-xs text-slate-400">
@@ -606,7 +607,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                           return (
                             <Row key={l.key} onClick={() => e && setOpenEntryId(e.id)} right={lotChip(l)}>
                               <p className="font-semibold text-slate-100">
-                                {t('Lot', 'लॉट')} {l.lotNo} · {l.finishedAt ? formatDate(l.finishedAt) : ''} · {t('Bill', 'बिल')} {e?.billNo}
+                                {lotRef(l)} · {l.finishedAt ? formatDate(l.finishedAt) : ''} · {t('Bill', 'बिल')} {e?.billNo}
                               </p>
                               <p className="text-slate-300">
                                 {pct(alKg(l), billed)} · {formatKg(alKg(l))} {t('aluminium of', 'एल्युमिनियम, बिल')} {formatKg(billed)}
@@ -691,7 +692,7 @@ export function RmDashboard({ masters, entries, lots, userName, busy, onCheckAnd
                                   return (
                                     <Row key={l.key} onClick={() => e && setOpenEntryId(e.id)} right={lotChip(l)}>
                                       <p className="font-semibold text-slate-100">
-                                        {t('Lot', 'लॉट')} {l.lotNo} · {l.finishedAt ? formatDate(l.finishedAt) : ''} · {t('Bill', 'बिल')} {e?.billNo}
+                                        {lotRef(l)} · {l.finishedAt ? formatDate(l.finishedAt) : ''} · {t('Bill', 'बिल')} {e?.billNo}
                                       </p>
                                       <p className="text-slate-300">
                                         {c && c.real != null
@@ -860,7 +861,7 @@ function BillDetail({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-slate-100">
-              {t('Bill', 'बिल')} {entry.billNo}
+              {grnPrefix(entry)}{t('Bill', 'बिल')} {entry.billNo}
             </h2>
             <p className="text-sm text-slate-300">{partyText}</p>
             <p className="text-xs text-slate-400">
@@ -934,7 +935,7 @@ function BillDetail({
               <div key={lot.key} className="space-y-2 rounded-xl border border-slate-700 bg-slate-800/60 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold text-slate-100">
-                    {lot.lotNo != null ? `${t('Lot', 'लॉट')} ${lot.lotNo}` : t('New lot', 'नया लॉट')} ·{' '}
+                    {lotRef(lot) || t('New lot', 'नया लॉट')} ·{' '}
                     <span className="font-normal text-slate-300">
                       {entry.lines
                         .filter((l) => lot.lineIds.includes(l.id))

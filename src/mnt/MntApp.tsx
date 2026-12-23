@@ -16,6 +16,7 @@ import { OfficeTodayPage } from './pages/OfficeTodayPage'
 import { PassesPage, type PassView } from './pages/PassesPage'
 import { RepairsPage } from './pages/RepairsPage'
 import { WarrantiesPage } from './pages/WarrantiesPage'
+import { IndentsPage } from '../ind/IndentsPage'
 
 // The Maintenance app's shell (daily checks, breakdowns, gate passes, warranties). Beside the Furnace and Raw
 // Material apps in the same code, but it reads and writes only the "maintenance" section.
@@ -55,7 +56,9 @@ export function MntApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (a
       <main className={floorWorkerPageClass(role)}>
         <UploadStatus queue={queue} error={error ?? passes.error} onRetry={() => { void reload(); void reloadPasses() }} />
         <ScreenErrorBoundary key={`${screen}:${visit}`}>
-          {screen === 'passes' || screen === 'warranties' ? (
+          {screen === 'indents' ? (
+            <IndentsPage role={role} accent="mnt" />
+          ) : screen === 'passes' || screen === 'warranties' ? (
             !passes.data ? (
               !passes.error && <p className="text-slate-300">{t('Loading…', 'लोड हो रहा है…')}</p>
             ) : screen === 'warranties' ? (

@@ -1,3 +1,4 @@
+import { lotRef } from '../lib/rmInwardService'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -203,7 +204,7 @@ export function RmTodayPage() {
             onRemoveLot={async (lot, reason) => {
               if (!lot.id) throw new Error(t('This lot has not reached the server yet.', 'यह लॉट अभी सर्वर तक नहीं पहुँचा।'))
               await removeIqcLot(lot.id, reason)
-              setNotice(t(`Inward QC lot ${lot.lotNo ?? ''} removed. Its bill lines are back in "Waiting for Inward QC".`, `इनवर्ड क्यूसी लॉट ${lot.lotNo ?? ''} हटाया गया। इसकी बिल लाइनें फिर "इनवर्ड क्यूसी बाकी" में हैं।`))
+              setNotice(t(`Inward QC lot ${lotRef(lot)} removed. Its bill lines are back in "Waiting for Inward QC".`, `इनवर्ड क्यूसी लॉट ${lotRef(lot)} हटाया गया। इसकी बिल लाइनें फिर "इनवर्ड क्यूसी बाकी" में हैं।`))
               await load()
             }}
           />
@@ -226,7 +227,7 @@ export function RmTodayPage() {
                 <Card key={lot.key} className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 text-sm">
                     <p className="text-base font-semibold text-slate-100">
-                      {t('Inward QC report', 'इनवर्ड क्यूसी रिपोर्ट')} · {t('Lot', 'लॉट')} {lot.lotNo} · {partyName(e.partyId)}
+                      {t('Inward QC report', 'इनवर्ड क्यूसी रिपोर्ट')} · {lotRef(lot)} · {partyName(e.partyId)}
                     </p>
                     <p className="text-slate-300">
                       {t('Bill', 'बिल')} {e.billNo} · {lines.map((l) => `${billingName(l.billingTypeCode)} ${formatKg(l.kg)}`).join(' + ')} ·{' '}
@@ -243,7 +244,7 @@ export function RmTodayPage() {
                         lot={lot}
                         blocksKg={lotBlocksKg(lot)}
                         onSaved={() => {
-                          setNotice(t(`Sleeve weight saved for lot ${lot.lotNo ?? ''}. It can now be checked and printed.`, `लॉट ${lot.lotNo ?? ''} का स्लीव वज़न सेव हुआ। अब जाँच कर प्रिंट कर सकते हैं।`))
+                          setNotice(t(`Sleeve weight saved for lot ${lotRef(lot)}. It can now be checked and printed.`, `लॉट ${lotRef(lot)} का स्लीव वज़न सेव हुआ। अब जाँच कर प्रिंट कर सकते हैं।`))
                           void load()
                         }}
                       />
@@ -390,7 +391,7 @@ export function RmTodayPage() {
               <div className="flex flex-wrap gap-2">
                 {recentChecked.map((lot) => (
                   <SmallButton key={lot.key} onClick={() => void openPrint(lot)}>
-                    {t('Lot', 'लॉट')} {lot.lotNo} · {partyName(entryOf(lot.inwardEntryId)?.partyId ?? '')}
+                    {lotRef(lot)} · {partyName(entryOf(lot.inwardEntryId)?.partyId ?? '')}
                   </SmallButton>
                 ))}
               </div>

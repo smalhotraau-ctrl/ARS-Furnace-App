@@ -9,7 +9,7 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../lib/rmAccess'
 
-export type RmScreen = 'today' | 'gate' | 'gatepass' | 'iqc' | 'check' | 'breakdown' | 'stock' | 'lists' | 'logins'
+export type RmScreen = 'today' | 'gate' | 'gatepass' | 'iqc' | 'check' | 'indents' | 'breakdown' | 'stock' | 'lists' | 'logins'
 
 interface RmNavItem {
   id: RmScreen
@@ -34,6 +34,8 @@ const RM_NAV: RmNavItem[] = [
   { id: 'gatepass', en: 'Gate pass', hi: 'गेट पास', roles: ['rm_gate'] },
   { id: 'iqc', en: 'Inward QC', hi: 'इनवर्ड क्यूसी', roles: ['rm_iqc', ...OFFICE] },
   { id: 'check', en: 'Commercial check', hi: 'कमर्शियल जाँच', roles: ['rm_office', ...OFFICE] },
+  // Purchase requests (migration 65): Commercial orders, Security & Gate receives the goods.
+  { id: 'indents', en: 'Indents', hi: 'इंडेंट', roles: ['rm_office', 'rm_gate', ...OFFICE] },
   // Tickets to Maintenance. Plant Head and Owner use the Maintenance app.
   { id: 'breakdown', en: 'Breakdown', hi: 'खराबी', roles: ['rm_gate', 'rm_iqc', 'rm_office'] },
   { id: 'stock', en: 'Stock', hi: 'स्टॉक', roles: OFFICE },

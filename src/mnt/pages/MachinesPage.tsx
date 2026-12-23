@@ -1,3 +1,4 @@
+import { ticketRef } from '../lib/passLogic'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -209,7 +210,7 @@ function MachineHistory({ machine, data, onBack, onOpenTicket, onSendOut }: { on
             <Card key={k.key} className="grid gap-2 lg:grid-cols-[1fr_1fr_auto]">
               <div>
                 <p className="font-semibold text-slate-100">{k.place ? `${k.place}: ` : ''}{k.problem}</p>
-                <p className="text-sm text-slate-400">{t('Ticket', 'टिकट')} {k.no} · {formatWhen(k.at, language)}</p>
+                <p className="text-sm text-slate-400">{t('Ticket', 'टिकट')} {ticketRef(k)} · {formatWhen(k.at, language)}</p>
               </div>
               <div className="text-sm text-slate-300">
                 {fixed && <p>{fixed.note}</p>}

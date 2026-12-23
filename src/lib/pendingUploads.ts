@@ -26,6 +26,7 @@ import { getPendingPhotoCount, syncPendingPhotos } from '../rm/lib/rmPhotoStore'
 import { getMntPendingCount } from '../mnt/lib/mntStore'
 import { syncMntQueue } from '../mnt/lib/mntService'
 import { getCastingPendingCount, syncCastingQueue } from './castingService'
+import { getIndentPendingCount, syncIndentQueue } from '../ind/indentService'
 
 export function totalPendingUploads(): number {
   return (
@@ -39,7 +40,8 @@ export function totalPendingUploads(): number {
     getPitPendingCount() +
     getRmPendingCount() +
     getPendingPhotoCount() +
-    getMntPendingCount()
+    getMntPendingCount() +
+    getIndentPendingCount()
   )
 }
 
@@ -58,6 +60,7 @@ export async function uploadAllPending(user: AppUser): Promise<number> {
       () => syncRmQueue(),
       () => syncPendingPhotos(),
       () => syncMntQueue(),
+      () => syncIndentQueue(),
     ]
     for (const step of steps) {
       await step().catch(() => undefined)

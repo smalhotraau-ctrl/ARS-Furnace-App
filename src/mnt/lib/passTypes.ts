@@ -33,10 +33,13 @@ export interface GatePass {
   key: string
   /** Null while the pass is still only on this phone. */
   no: number | null
+  /** e.g. ARS/GP/26-27/0001 (migration 64). */
+  docNo?: string | null
   machine: string | null
   fault: string
   ticketKey: string | null
   ticketNo: number | null
+  ticketDocNo?: string | null
   vendor: string
   vendorPhone: string | null
   due: string
@@ -64,6 +67,7 @@ export interface Warranty {
   ends: string
   photo: string | null
   passNo: number | null
+  passDocNo?: string | null
   by: string
   at: string
   pending?: boolean

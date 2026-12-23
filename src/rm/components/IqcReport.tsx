@@ -1,3 +1,4 @@
+import { lotRef } from '../lib/rmInwardService'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../../context/LanguageContext'
@@ -95,7 +96,7 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
           <div className="text-right">
             <span className="text-sm">{t('Inward QC lot', 'इनवर्ड क्यूसी लॉट')}</span>
             <b className="block text-3xl font-extrabold tracking-wide">
-              {t('No.', 'नं.')} {lot.lotNo ?? '—'}
+              {t('No.', 'नं.')} {lotRef(lot) || '—'}
             </b>
           </div>
         </div>
@@ -108,6 +109,7 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
           <div className="mb-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
               [t('Party', 'पार्टी'), partyGstin ? `${partyName} · GST ${partyGstin}` : partyName],
+              ...(entry.grnNo ? [[t('GRN number', 'जीआरएन नंबर'), entry.grnNo]] : []),
               [t('Bill number', 'बिल नंबर'), entry.billNo],
               [t('Vehicle', 'गाड़ी'), entry.vehicleNo ?? '—'],
               [t('Date', 'तारीख'), formatDate(when)],
@@ -146,8 +148,8 @@ export function IqcReport({ lot, entry, partyName, partyGstin, billingName, type
               </h3>
               <p className="text-sm text-[#334155]">
                 {t(
-                  `${pct(al, billed)} of the billed weight. Lot ${lot.lotNo ?? ''} is sorted and in stock.`,
-                  `बिल के वज़न का ${pct(al, billed)}। लॉट ${lot.lotNo ?? ''} छँट गया और स्टॉक में है।`,
+                  `${pct(al, billed)} of the billed weight. Lot ${lotRef(lot)} is sorted and in stock.`,
+                  `बिल के वज़न का ${pct(al, billed)}। लॉट ${lotRef(lot)} छँट गया और स्टॉक में है।`,
                 )}
               </p>
               <div className="mt-3 flex h-[18px] overflow-hidden rounded-full bg-[#e2e8f0]">
