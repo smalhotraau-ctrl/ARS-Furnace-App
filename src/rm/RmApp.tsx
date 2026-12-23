@@ -15,6 +15,8 @@ import { RmOfficePage } from './pages/RmOfficePage'
 import { RmLoginsPage } from './pages/RmLoginsPage'
 import { RmStockPage } from './pages/RmStockPage'
 import { RmTodayPage } from './pages/RmTodayPage'
+import { IndentsPage } from '../ind/IndentsPage'
+import { floorWorkerPageClass } from '../lib/pageLayout'
 
 // The Raw Material app's shell. Lives beside the Furnace app in the same code, but only renders
 // src/rm screens, which read only the "material" database schema (logins are the shared
@@ -37,6 +39,7 @@ export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (ap
       {screen === 'gatepass' && <GatePassTab passes={passes} />}
       {screen === 'iqc' && <RmIqcPage />}
       {screen === 'check' && <RmOfficePage />}
+      {screen === 'indents' && <main className={floorWorkerPageClass(role)}><IndentsPage role={role} accent="gate" /></main>}
       {screen === 'breakdown' && <BreakdownPage accent="gate" />}
       {screen === 'stock' && <RmStockPage />}
       {screen === 'lists' && <RmListsPage />}
