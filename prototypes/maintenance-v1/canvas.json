@@ -285,7 +285,7 @@
    "x": 1410,
    "y": 9900,
    "w": 390,
-   "h": 680,
+   "h": 700,
    "title": "LSHS tank reading",
    "is_interactive": true
   },
@@ -317,7 +317,7 @@
    "x": 1360,
    "y": 11600,
    "w": 1280,
-   "h": 1070,
+   "h": 850,
    "title": "LSHS book",
    "expand": "fill"
   },

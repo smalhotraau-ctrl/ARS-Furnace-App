@@ -36,6 +36,7 @@ StockLoss, StockOil, StockRegister, StockLevels (Plant Manager and Admin). Not b
 - Stock = last count + received at gate - given out. Nobody types a stock figure except through a count.
 - Counts are blind: the expected figure is hidden until the count is saved.
 - Differences show only to Plant Manager and Admin, and never block the floor.
-- LSHS: received from gate receipts (kg changed to litres), used from the heats, checked against a daily tank reading.
-- Proposed stages: 1) main items, automatic receipts, LSHS, weekly count; 2) issue register and minimum levels;
-  3) all items, monthly loss report.
+- Owner decision, 24 Dec 2026: stock stands alone for now. No link to furnace heats (LSHS included) or to
+  Raw Material stock. Just get the data entered; consumption patterns come later.
+- LSHS used = last reading + received - reading today. It cannot show a loss until heats are linked.
+- Linking comes later, after usage is regular and one full inventory check has set clean opening figures.
