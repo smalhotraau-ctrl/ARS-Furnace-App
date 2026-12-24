@@ -6,9 +6,9 @@ export interface StockItem {
   name: string
   nameHi: string
   unit: string
-  /** 'tank': LSHS, known from a daily reading instead of being given out by hand. */
+  /** 'tank': LSHS in kg, known from a daily reading instead of being given out by hand. */
   kind: 'count' | 'tank'
-  /** Bought in another unit (LSHS in kg). buyFactor: stock units in one bought unit; null = not known yet. */
+  /** Bought in another unit (bolts in boxes). buyFactor: stock units in one bought unit; null = not known yet. */
   buyUnit: string | null
   buyFactor: number | null
   min: number | null
@@ -41,6 +41,8 @@ export interface StockEvent {
   by: string
   machine?: string | null
   takenBy?: string
+  /** Given out by Security at night, entered from their slip. */
+  night?: boolean
   ticketNo?: string | null
   /** Issues: how much of it was already taken back. */
   back?: number
@@ -80,7 +82,7 @@ interface Base extends Record<string, unknown> {
   idempotency_key: string
   at: string
 }
-export interface IssuePayload extends Base { item_id: string; qty: number; machine_code: string | null; ticket_key: string | null; taken_by: string }
+export interface IssuePayload extends Base { item_id: string; qty: number; machine_code: string | null; ticket_key: string | null; taken_by: string; night: boolean }
 export interface ReturnPayload extends Base { issue_key: string; kind: 'came_back' | 'mistake'; qty: number }
 export interface CountPayload extends Base { item_id: string; counted: number; photo: string | null }
 

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 import { readableError } from '../lib/errorMessage'
-import { Alert, Button, Chip, formatWhen, inputClass, useNames } from '../mnt/components/mntUi'
+import { Alert, Button, Chip, formatDay, formatWhen, inputClass, useNames } from '../mnt/components/mntUi'
 import { SavedPhoto } from '../mnt/components/passUi'
+import { dayIst } from '../mnt/lib/mntLogic'
 import type { MntData } from '../mnt/lib/mntTypes'
 import { fmtQty, gap, parseQty } from './stockLogic'
 import { takeBack } from './stockService'
@@ -97,7 +98,7 @@ export function Movement({ event: e, mnt, showItem }: { event: StockEvent; mnt: 
       {e.replaced && <p className="text-sm text-slate-300">{t('Counted again later: that count stands.', 'बाद में फिर गिना: वही गिनती मान्य है।')}</p>}
       {e.kind === 'receipt' && e.qty == null && <p className="text-amber-200">{t('Not added to stock yet: the units have to be matched first.', 'अभी स्टॉक में नहीं जुड़ा: पहले यूनिट मिलानी है।')}</p>}
       {e.kind === 'issue' && (e.back ?? 0) > 0 && <p className="text-sm text-slate-300">{t(`Taken back: ${fmtQty(e.back ?? 0)} ${e.unit}`, `वापस लिया: ${fmtQty(e.back ?? 0)} ${e.unit}`)}</p>}
-      <p className="text-sm text-slate-400">{formatWhen(e.at, language)} · {e.by}</p>
+      <p className="text-sm text-slate-400">{e.night ? t(`Night of ${formatDay(dayIst(e.at), language)}, by Security · entered by`, `${formatDay(dayIst(e.at), language)} की रात, सिक्योरिटी ने दिया · दर्ज किया`) : `${formatWhen(e.at, language)} ·`} {e.by}</p>
       {e.photo && <SavedPhoto path={e.photo} label={t('Photo of the reading', 'रीडिंग की फ़ोटो')} />}
       {e.kind === 'issue' && left > 0 && !open && <button type="button" className="min-h-11 text-sm font-semibold text-slate-200 underline" onClick={() => setOpen(true)}>{t('Came back or wrong entry', 'वापस आया या गलत एंट्री')}</button>}
       {open && (

@@ -6,7 +6,8 @@
 --   2. An issue register: what was given out, how much, for which machine or repair, and who took it.
 --   3. Counting: 5 items a week, chosen by the app. Maintenance does not see the expected figure first.
 --      A shortage is shown only to Plant Manager and Admin, who write what happened.
---   4. LSHS: a daily tank reading. Used = last reading + received - reading today. Not linked to heats.
+--   4. LSHS: a daily tank reading, in kg. 1 litre is taken as 1 kg for now (owner decision, 24 Dec 2026).
+--      Used = last reading + received - reading today. Not linked to heats.
 --   5. The one link: an indent item picked from the stock list adds to stock when the gate receives it.
 --
 -- Not linked to furnace heats or Raw Material stock (to be linked later, after a full inventory check).
@@ -27,7 +28,7 @@ CREATE TABLE IF NOT EXISTS stock.items (
   name_hi     text,
   unit        text NOT NULL CHECK (btrim(unit) <> ''),
   kind        text NOT NULL DEFAULT 'count' CHECK (kind IN ('count', 'tank')),
-  -- Bought in another unit, e.g. LSHS in kg, bolts in boxes: buy_factor = stock units in one bought unit.
+  -- Bought in another unit, e.g. bolts in boxes: buy_factor = stock units in one bought unit.
   buy_unit    text,
   buy_factor  numeric CHECK (buy_factor > 0),
   min_qty     numeric CHECK (min_qty >= 0),
@@ -47,6 +48,8 @@ CREATE TABLE IF NOT EXISTS stock.issues (
   machine_code    text REFERENCES maintenance.machines (code),
   ticket_id       uuid REFERENCES maintenance.tickets (id),
   taken_by        text NOT NULL CHECK (btrim(taken_by) <> ''),
+  -- Given out by Security at night; Maintenance enters it from their slip the next morning.
+  from_night_slip boolean NOT NULL DEFAULT false,
   done_by         uuid NOT NULL REFERENCES common.users (id),
   done_at         timestamptz NOT NULL,
   saved_at        timestamptz NOT NULL DEFAULT now(),
@@ -121,8 +124,8 @@ BEGIN
   END LOOP;
 END $$;
 
-INSERT INTO stock.items (name, name_hi, unit, kind, buy_unit)
-SELECT 'LSHS', 'एलएसएचएस', 'L', 'tank', 'kg' WHERE NOT EXISTS (SELECT 1 FROM stock.items WHERE kind = 'tank');
+INSERT INTO stock.items (name, name_hi, unit, kind)
+SELECT 'LSHS', 'एलएसएचएस', 'kg', 'tank' WHERE NOT EXISTS (SELECT 1 FROM stock.items WHERE kind = 'tank');
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -139,6 +142,8 @@ $$;
 CREATE OR REPLACE FUNCTION stock.factor_for(p_item uuid, p_unit text) RETURNS numeric
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT CASE WHEN stock.plain_unit(p_unit) = stock.plain_unit(unit) THEN 1
+              -- LSHS: 1 litre = 1 kg for now (owner decision, 24 Dec 2026)
+              WHEN kind = 'tank' AND stock.plain_unit(p_unit) IN ('kg', 'l') AND stock.plain_unit(unit) IN ('kg', 'l') THEN 1
               WHEN stock.plain_unit(p_unit) = stock.plain_unit(buy_unit) THEN buy_factor END
     FROM stock.items WHERE id = p_item
 $$;
@@ -243,8 +248,9 @@ BEGIN
   IF v_code IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance.machines WHERE code = v_code) THEN
     RAISE EXCEPTION 'Choose where it is going';
   END IF;
-  INSERT INTO stock.issues (idempotency_key, item_id, qty, machine_code, ticket_id, taken_by, done_by, done_at)
-  VALUES (v_key, v_item.id, (p ->> 'qty')::numeric, v_code, v_ticket.id, btrim(p ->> 'taken_by'), auth.uid(), stock.moment(p))
+  INSERT INTO stock.issues (idempotency_key, item_id, qty, machine_code, ticket_id, taken_by, from_night_slip, done_by, done_at)
+  VALUES (v_key, v_item.id, (p ->> 'qty')::numeric, v_code, v_ticket.id, btrim(p ->> 'taken_by'),
+          coalesce((p ->> 'night')::boolean, false), auth.uid(), stock.moment(p))
   ON CONFLICT (idempotency_key) DO NOTHING;
   RETURN 'saved';
 END;
@@ -404,7 +410,7 @@ CREATE OR REPLACE FUNCTION stock.events_json(p_from timestamptz, p_to timestampt
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT coalesce(jsonb_agg(q.e || jsonb_build_object('name', n.name, 'unit', n.unit) ORDER BY (q.e ->> 'at')::timestamptz DESC), '[]'::jsonb) FROM (
     SELECT jsonb_build_object('key', i.idempotency_key, 'item', i.item_id, 'kind', 'issue', 'qty', i.qty, 'at', i.done_at,
-             'by', purchase.username(i.done_by), 'machine', i.machine_code, 'takenBy', i.taken_by,
+             'by', purchase.username(i.done_by), 'machine', i.machine_code, 'takenBy', i.taken_by, 'night', i.from_night_slip,
              'ticketNo', (SELECT doc_no FROM maintenance.tickets k WHERE k.id = i.ticket_id),
              'back', coalesce((SELECT sum(qty) FROM stock.returns r WHERE r.issue_id = i.id), 0)) e
       FROM stock.issues i WHERE i.done_at >= p_from AND i.done_at < p_to

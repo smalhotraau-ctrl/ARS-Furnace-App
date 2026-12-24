@@ -38,8 +38,9 @@ export function mergeStock(server: StockData, queue: StockQueueAction[]): StockD
     const item = items.find((i) => i.id === a.payload.item_id)
     if (!item) continue
     if (a.kind === 'issue') {
-      if (item.book != null) item.book = round(item.book - a.payload.qty)
-      events.unshift({ ...base, item: item.id, name: item.name, unit: item.unit, kind: 'issue', qty: a.payload.qty, machine: a.payload.machine_code, takenBy: a.payload.taken_by, back: 0 })
+      // Last night's slip entered after this morning's count is already inside that count.
+      if (item.book != null && (!item.lastCount || Date.parse(p.at) > Date.parse(item.lastCount))) item.book = round(item.book - a.payload.qty)
+      events.unshift({ ...base, item: item.id, name: item.name, unit: item.unit, kind: 'issue', qty: a.payload.qty, machine: a.payload.machine_code, takenBy: a.payload.taken_by, night: a.payload.night, back: 0 })
     } else {
       item.book = a.payload.counted
       item.due = false
@@ -67,7 +68,7 @@ export const shortages = (d: StockData) => d.events.filter((e) => (gap(e) ?? 0) 
 /** Still needs an answer from Plant Manager or Admin. */
 export const unanswered = (d: StockData) => shortages(d).filter((e) => !e.decision)
 
-/** Received in a unit the stock list cannot convert yet, e.g. LSHS in kg with no kg-per-litre. */
+/** Received in a unit the stock list cannot convert yet, e.g. boxes with no pieces-per-box. */
 export const waitingUnits = (d: StockData) => d.items.filter((i) => i.waitingUnits)
 
 /** The number on the Stock tab: exactly the jobs shown under "To do now" for this login. */

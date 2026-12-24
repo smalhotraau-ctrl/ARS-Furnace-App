@@ -145,7 +145,9 @@ export function UnlinkedCard({ line, data, reload }: { line: UnlinkedItem; data:
   const [factor, setFactor] = useState('')
   const picked = items.find((i) => i.id === item)
   const plain = (u: string | null) => (u ?? '').toLowerCase().replace(/[ .]/g, '')
-  const asks = picked != null && plain(picked.unit) !== plain(line.unit) && !(plain(picked.buyUnit) === plain(line.unit) && picked.buyFactor != null)
+  // LSHS: 1 litre is taken as 1 kg for now.
+  const oneToOne = picked?.kind === 'tank' && ['kg', 'kgs', 'l', 'ltr', 'litre', 'litres'].includes(plain(line.unit))
+  const asks = picked != null && !oneToOne && plain(picked.unit) !== plain(line.unit) && !(plain(picked.buyUnit) === plain(line.unit) && picked.buyFactor != null)
   const link = (id: string | null) => {
     const f = asks && factor.trim() !== '' ? parseQty(factor) : null
     if (id && asks && factor.trim() !== '' && (f == null || f <= 0)) return setError(t('Write a number above 0.', '0 से बड़ी संख्या लिखें।'))
@@ -229,8 +231,7 @@ export function EditItem({ item, reload }: { item: StockItem; reload: () => Prom
   const tank = item.kind === 'tank'
   const [v, setV] = useState({
     name: item.name, nameHi: item.nameHi === item.name ? '' : item.nameHi, min: text(item.min), rate: text(item.rate), buyUnit: item.buyUnit ?? '',
-    // The tank asks "1 litre weighs how many kg", as the supplier's bill gives it; others "1 box is how many pcs".
-    compare: item.buyFactor == null ? '' : text(tank ? 1 / item.buyFactor : item.buyFactor),
+    compare: text(item.buyFactor),
   })
   const [saved, setSaved] = useState(false)
   const set = (patch: Partial<typeof v>) => { setV((x) => ({ ...x, ...patch })); setSaved(false) }
@@ -242,10 +243,10 @@ export function EditItem({ item, reload }: { item: StockItem; reload: () => Prom
     if (v.buyUnit.trim() && (c == null || c <= 0)) return setError(t('Write how the two units compare.', 'दोनों यूनिट का हिसाब लिखें।'))
     void run(async () => {
       // An untouched comparison goes back exactly as it was, so rounding on screen never changes it.
-      const same = v.compare === (item.buyFactor == null ? '' : text(tank ? 1 / item.buyFactor : item.buyFactor))
+      const same = v.compare === text(item.buyFactor)
       await saveItem({
         id: item.id, idempotency_key: crypto.randomUUID(), name: v.name.trim(), name_hi: v.nameHi.trim(), unit: item.unit,
-        buy_unit: v.buyUnit.trim() || null, buy_factor: !v.buyUnit.trim() ? null : same ? item.buyFactor : tank ? 1 / c! : c, min_qty: parseQty(v.min), rate: parseQty(v.rate), active,
+        buy_unit: v.buyUnit.trim() || null, buy_factor: !v.buyUnit.trim() ? null : same ? item.buyFactor : c, min_qty: parseQty(v.min), rate: parseQty(v.rate), active,
       })
       await reload()
       setSaved(true)
@@ -253,16 +254,16 @@ export function EditItem({ item, reload }: { item: StockItem; reload: () => Prom
   }
   return (
     <details className="rounded-2xl border border-slate-700 bg-slate-800/60 p-4" open={item.waitingUnits || undefined}>
-      <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-100">{t('Minimum, rate and buying unit', 'न्यूनतम, रेट और खरीद यूनिट')}</summary>
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold text-slate-100">{tank ? t('Minimum and rate', 'न्यूनतम और रेट') : t('Minimum, rate and buying unit', 'न्यूनतम, रेट और खरीद यूनिट')}</summary>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <Field label={t('Item name (English)', 'आइटम का नाम (अंग्रेज़ी)')}><input className={inputClass} value={v.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label={t('Name in Hindi (optional)', 'हिंदी नाम (ज़रूरी नहीं)')}><input className={inputClass} value={v.nameHi} onChange={(e) => set({ nameHi: e.target.value })} /></Field>
         <Field label={t('Keep at least (minimum)', 'कम से कम रखें (न्यूनतम)')}><NumberInput label={t('Minimum', 'न्यूनतम')} value={v.min} onChange={(x) => set({ min: x })} unit={item.unit} /></Field>
         <Field label={t(`Rate ₹ per ${item.unit}, used until an indent gives one`, `रेट ₹ प्रति ${item.unit}, इंडेंट से रेट आने तक`)}><NumberInput label={t('Rate', 'रेट')} value={v.rate} onChange={(x) => set({ rate: x })} /></Field>
-        <Field label={t(`Bought in another unit? (kept in ${item.unit})`, `दूसरी यूनिट में खरीदते हैं? (स्टॉक ${item.unit} में)`)}><input className={inputClass} value={v.buyUnit} placeholder={t('Leave empty if the same', 'एक ही हो तो खाली छोड़ें')} onChange={(e) => set({ buyUnit: e.target.value })} /></Field>
+        {!tank && <Field label={t(`Bought in another unit? (kept in ${item.unit})`, `दूसरी यूनिट में खरीदते हैं? (स्टॉक ${item.unit} में)`)}><input className={inputClass} value={v.buyUnit} placeholder={t('Leave empty if the same', 'एक ही हो तो खाली छोड़ें')} onChange={(e) => set({ buyUnit: e.target.value })} /></Field>}
         {v.buyUnit.trim() && (
-          <Field label={tank ? t(`1 ${item.unit} weighs how many ${v.buyUnit}? (density on the supplier’s bill)`, `1 ${item.unit} का वज़न कितने ${v.buyUnit}? (बिल पर डेंसिटी)`) : t(`1 ${v.buyUnit} is how many ${item.unit}?`, `1 ${v.buyUnit} में कितने ${item.unit}?`)}>
-            <NumberInput label={t('Comparison', 'हिसाब')} value={v.compare} onChange={(x) => set({ compare: x })} unit={tank ? v.buyUnit : item.unit} />
+          <Field label={t(`1 ${v.buyUnit} is how many ${item.unit}?`, `1 ${v.buyUnit} में कितने ${item.unit}?`)}>
+            <NumberInput label={t('Comparison', 'हिसाब')} value={v.compare} onChange={(x) => set({ compare: x })} unit={item.unit} />
           </Field>
         )}
       </div>

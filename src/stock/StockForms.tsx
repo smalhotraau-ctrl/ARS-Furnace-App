@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext'
 import { readableError } from '../lib/errorMessage'
 import { Alert, Button, Card, Heading, inputClass, useNames } from '../mnt/components/mntUi'
 import { DoneBox, Field, PhotoInput } from '../mnt/components/passUi'
-import { isOpen } from '../mnt/lib/mntLogic'
+import { addDays, dayIst, isOpen } from '../mnt/lib/mntLogic'
 import type { MntData } from '../mnt/lib/mntTypes'
 import { ticketRef } from '../mnt/lib/passLogic'
 import { fmtQty, parseQty, toCount } from './stockLogic'
@@ -35,6 +35,8 @@ export function GiveOutForm({ data, mnt, itemId, onBack }: { data: StockData; mn
   const name = useItemName()
   const names = useNames(mnt)
   const items = data.items.filter((i) => i.active && i.kind === 'count')
+  const [night, setNight] = useState<string | null>(null)
+  const yesterday = addDays(dayIst(), -1)
   const [item, setItem] = useState(itemId ?? '')
   const [qty, setQty] = useState('')
   const [place, setPlace] = useState<string | null>(null)
@@ -59,9 +61,10 @@ export function GiveOutForm({ data, mnt, itemId, onBack }: { data: StockData; mn
     if (place == null || (place === OTHER && !machine) || (place === TICKET && !ticket)) return setError(t('Choose where it is going.', 'कहाँ के लिए है चुनें।'))
     const who = taker === OTHER ? otherName : (taker ?? '')
     if (!who.trim()) return setError(t('Write who is taking it.', 'कौन ले रहा है लिखें।'))
+    if (night != null && (night < addDays(yesterday, -4) || night > yesterday)) return setError(t('Choose a night in the last 5 days.', 'पिछले 5 दिन की रात चुनें।'))
     setBusy(true)
     try {
-      giveOut(user!, { itemId: item, qty: n, machine: place === TICKET ? (tickets.find((k) => k.key === ticket)?.machine ?? null) : place === OTHER ? machine : place, ticketKey: place === TICKET ? ticket : null, takenBy: who })
+      giveOut(user!, { itemId: item, qty: n, machine: place === TICKET ? (tickets.find((k) => k.key === ticket)?.machine ?? null) : place === OTHER ? machine : place, ticketKey: place === TICKET ? ticket : null, takenBy: who, night })
       setDone(t(`${fmtQty(n)} ${picked.unit} of ${picked.name}, taken by ${who.trim()}.`, `${picked.nameHi} ${fmtQty(n)} ${picked.unit}, ${who.trim()} ने लिया।`))
     } catch (err) {
       setError(readableError(err, t))
@@ -79,6 +82,16 @@ export function GiveOutForm({ data, mnt, itemId, onBack }: { data: StockData; mn
       <BackLink onBack={onBack} />
       <h1 className="text-2xl font-bold text-slate-100">{t('Give out an item', 'सामान दें')}</h1>
       {items.length === 0 && <Alert tone="amber">{t('There is no item in the stock list yet. Add one first.', 'स्टॉक सूची में अभी कोई आइटम नहीं। पहले जोड़ें।')}</Alert>}
+      <div className="space-y-2">
+        <Heading>{t('When was it given out?', 'कब दिया गया?')}</Heading>
+        <Tiles value={night == null ? 'now' : 'night'} onPick={(v) => setNight(v === 'now' ? null : (night ?? yesterday))} options={[{ id: 'now', label: t('Now', 'अभी') }, { id: 'night', label: t('At night, by Security', 'रात में, सिक्योरिटी ने') }]} />
+        {night != null && (
+          <>
+            <Field label={t('Night of', 'किस रात')}><input type="date" className={inputClass} value={night} min={addDays(yesterday, -4)} max={yesterday} onChange={(e) => setNight(e.target.value)} /></Field>
+            <p className="text-sm text-slate-300">{t('Copy from Security’s slip, one item at a time.', 'सिक्योरिटी की पर्ची से लिखें, एक बार में एक आइटम।')}</p>
+          </>
+        )}
+      </div>
       <Field label={t('1. What?', '1. क्या?')}>
         <select className={inputClass} value={item} onChange={(e) => setItem(e.target.value)}>
           <option value="">{t('Choose…', 'चुनें…')}</option>
@@ -151,7 +164,7 @@ export function CountForm({ data, itemId, onBack }: { data: StockData; itemId?: 
     <div className="mx-auto max-w-lg space-y-4">
       <BackLink onBack={onBack} />
       <h1 className="text-2xl font-bold text-slate-100">{t('Count stock', 'स्टॉक गिनें')}</h1>
-      <p className="text-slate-300">{t('Go to the store, count, and write what is there. Write 0 if there is none. Before counting, write down anything given out and not yet entered.', 'स्टोर में जाकर गिनें और जो है वह लिखें। कुछ न हो तो 0 लिखें। गिनने से पहले, जो दिया पर दर्ज नहीं किया वह दर्ज करें।')}</p>
+      <p className="text-slate-300">{t('Go to the store, count, and write what is there. Write 0 if there is none. Before counting, enter anything given out and not yet written, including last night’s slip.', 'स्टोर में जाकर गिनें और जो है वह लिखें। कुछ न हो तो 0 लिखें। गिनने से पहले, जो दिया पर दर्ज नहीं किया वह दर्ज करें, रात की पर्ची भी।')}</p>
       {items.map((i) => (
         <Card key={i.id} className="flex items-center justify-between gap-3">
           <p className="min-w-0 flex-1 break-words font-bold text-slate-100">{name(i)}</p>
@@ -179,7 +192,7 @@ export function TankForm({ data, itemId, onBack }: { data: StockData; itemId: st
 
   async function submit() {
     setError(null)
-    if (n == null || n < 0) return setError(t('Write the litres in the tank.', 'टैंक में कितने लीटर है लिखें।'))
+    if (n == null || n < 0) return setError(t(`Write how much is in the tank, in ${item.unit}.`, `टैंक में कितना है ${item.unit} में लिखें।`))
     if (!photo) return setError(t('Take a photo of the dipstick or gauge.', 'डिपस्टिक या गेज की फ़ोटो लें।'))
     setBusy(true)
     try {
@@ -196,8 +209,9 @@ export function TankForm({ data, itemId, onBack }: { data: StockData; itemId: st
       <BackLink onBack={onBack} />
       <h1 className="text-2xl font-bold text-slate-100">{t(`${item.name} tank reading`, `${item.nameHi} टैंक की रीडिंग`)}</h1>
       <p className="text-slate-300">{t('Once a day, at the same time.', 'दिन में एक बार, एक ही समय पर।')}</p>
-      <Heading>{t('Litres in the tank', 'टैंक में लीटर')}</Heading>
-      <NumberInput label={t('Litres in the tank', 'टैंक में लीटर')} value={value} onChange={setValue} unit={item.unit} />
+      <Heading>{t(`In the tank (${item.unit})`, `टैंक में (${item.unit})`)}</Heading>
+      <NumberInput label={t('In the tank', 'टैंक में')} value={value} onChange={setValue} unit={item.unit} />
+      {item.unit.toLowerCase() === 'kg' && <p className="text-sm text-slate-300">{t('If the tank shows litres, write the same number: 1 litre is taken as 1 kg.', 'टैंक लीटर दिखाए तो वही संख्या लिखें: 1 लीटर को 1 kg माना है।')}</p>}
       {before != null && n != null && n > before && <Alert tone="amber">{t('This is more than the last reading and the oil received. Check it. If a tanker came, Security & Gate must enter it. You can still save.', 'यह पिछली रीडिंग और आए तेल से ज़्यादा है। जाँचें। टैंकर आया हो तो गेट पर दर्ज होना चाहिए। फिर भी सेव कर सकते हैं।')}</Alert>}
       <PhotoInput label={t('Photo of the dipstick or gauge', 'डिपस्टिक या गेज की फ़ोटो')} photo={photo} onPhoto={setPhoto} />
       {error && <Alert tone="red">{error}</Alert>}

@@ -100,7 +100,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
         rows: events.map((e) => {
           const diff = gap(e)
           return {
-            at: when(e.at), item: e.name, kind: e.tank ? 'Tank reading' : KIND[e.kind], qty: e.qty ?? '', unit: e.unit, place: e.machine ? machineName(e.machine) : (e.docNo ?? ''), taken: e.takenBy ?? '',
+            at: e.night ? `Night of ${dayIst(e.at)}, by Security` : when(e.at), item: e.name, kind: e.tank ? 'Tank reading' : KIND[e.kind], qty: e.qty ?? '', unit: e.unit, place: e.machine ? machineName(e.machine) : (e.docNo ?? ''), taken: e.takenBy ?? '',
             should: e.expected == null ? '' : Math.round(e.expected * 100) / 100, diff: diff ?? '',
             answer: e.replaced ? 'Counted again later' : e.decision ? ANSWER[e.decision] + (e.note ? `: ${e.note}` : '') : diff != null && diff < 0 ? 'NOT ANSWERED' : '', by: e.by,
           }

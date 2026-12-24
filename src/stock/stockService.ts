@@ -51,8 +51,12 @@ function save(user: AppUser, action: StockAction) {
 
 const stamp = () => ({ idempotency_key: crypto.randomUUID(), at: new Date().toISOString() })
 
-export function giveOut(user: AppUser, i: { itemId: string; qty: number; machine: string | null; ticketKey: string | null; takenBy: string }) {
-  save(user, { kind: 'issue', payload: { ...stamp(), item_id: i.itemId, qty: i.qty, machine_code: i.machine, ticket_key: i.ticketKey, taken_by: i.takenBy.trim() } })
+/** Night slips count as the end of that day, so a count the next morning compares correctly. */
+const endOfNight = (day: string) => new Date(`${day}T23:59:00+05:30`).toISOString()
+
+/** `night`: the date of the night Security gave it out, or null when it is given out now. */
+export function giveOut(user: AppUser, i: { itemId: string; qty: number; machine: string | null; ticketKey: string | null; takenBy: string; night: string | null }) {
+  save(user, { kind: 'issue', payload: { ...stamp(), ...(i.night ? { at: endOfNight(i.night) } : {}), night: i.night != null, item_id: i.itemId, qty: i.qty, machine_code: i.machine, ticket_key: i.ticketKey, taken_by: i.takenBy.trim() } })
 }
 
 export function takeBack(user: AppUser, issue: StockEvent, kind: 'came_back' | 'mistake', qty: number) {

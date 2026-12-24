@@ -263,10 +263,12 @@ Returnable passes only. Non-returnable passes are on hold.
   it. An item typed by hand is shown to Plant Manager and Admin after receipt: match it, or "not a stock item".
 - **Issue register.** What, how much, for which machine or repair ticket (a label only), who took it. Giving
   out more than the book shows is allowed, with a caution: it never blocks the floor.
+- **Night.** Security holds the key and gives out material on a paper slip. Maintenance enters the slip next
+  morning as "At night, by Security"; it counts as that night, so a morning count compares correctly.
 - **Weekly count.** 5 items, longest-uncounted first. Maintenance does not see the book figure of an item
   that is due, nor the difference afterwards. Shortages show only to Plant Manager and Admin, who answer:
   used but not written / spilled or damaged / count again / record as loss.
-- **LSHS.** One tank reading a day with photo. Used = last reading + received − reading today. Bought in kg,
-  kept in litres: receipts wait until the kg-per-litre figure is entered. Not linked to heats.
+- **LSHS.** One tank reading a day with photo. Used = last reading + received − reading today. Kept in kg,
+  with 1 litre taken as 1 kg for now, also when heats are linked later (owner decision). Not linked to heats.
 - **Later, only when the owner asks:** consumption patterns, and linking to heats and Raw Material after a full
   inventory check. Suggested test: daily LSHS readings, weekly counts done and most matching, 4 weeks in a row.
