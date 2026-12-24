@@ -28,6 +28,7 @@ import { syncMntQueue } from '../mnt/lib/mntService'
 import { getCastingPendingCount, syncCastingQueue } from './castingService'
 import { getIndentPendingCount, syncIndentQueue } from '../ind/indentService'
 import { getStockPendingCount, syncStockQueue } from '../stock/stockService'
+import { getShiftPendingCount, syncShiftQueue } from './shiftService'
 
 export function totalPendingUploads(): number {
   return (
@@ -43,7 +44,8 @@ export function totalPendingUploads(): number {
     getPendingPhotoCount() +
     getMntPendingCount() +
     getIndentPendingCount() +
-    getStockPendingCount()
+    getStockPendingCount() +
+    getShiftPendingCount()
   )
 }
 
@@ -64,6 +66,7 @@ export async function uploadAllPending(user: AppUser): Promise<number> {
       () => syncMntQueue(),
       () => syncIndentQueue(),
       () => syncStockQueue(),
+      () => syncShiftQueue(),
     ]
     for (const step of steps) {
       await step().catch(() => undefined)
