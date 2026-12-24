@@ -1,7 +1,7 @@
 # Maintenance app prototype v1
 
 Saved 22 Dec 2026 from the Claude design canvas "ARS Maintenance App — Prototype v1".
-31 screens, one file each (12 gate pass and warranty screens added 22 Dec 2026); `canvas.json` holds their order and titles.
+41 screens, one file each (12 gate pass and warranty screens added 22 Dec 2026, 10 stock screens added 24 Dec 2026); `canvas.json` holds their order and titles.
 
 - Design reference only. Not part of the live app or its build (`src/mnt` is the real app).
 - All names, dates and readings are sample data.
@@ -27,3 +27,15 @@ generator are Round 2; NC tracker and spares are Round 3. See `05_APP_Maintenanc
 - Maintenance enters each warranty, including its start date, and sees all live warranties in one list.
 
 Not built in the real app yet. It needs a database change, so the owner's approval comes first.
+
+## Stock: proposal, waiting for the owner's comments (24 Dec 2026)
+
+Screens: StockList, StockIssue, StockCount, StockTank, StockIndent, StockItem (Maintenance, phone);
+StockLoss, StockOil, StockRegister, StockLevels (Plant Manager and Admin). Not built in the real app.
+
+- Stock = last count + received at gate - given out. Nobody types a stock figure except through a count.
+- Counts are blind: the expected figure is hidden until the count is saved.
+- Differences show only to Plant Manager and Admin, and never block the floor.
+- LSHS: received from gate receipts (kg changed to litres), used from the heats, checked against a daily tank reading.
+- Proposed stages: 1) main items, automatic receipts, LSHS, weekly count; 2) issue register and minimum levels;
+  3) all items, monthly loss report.

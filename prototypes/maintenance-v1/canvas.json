@@ -257,6 +257,86 @@
    "h": 1123,
    "title": "Printed gate pass (optional), A4",
    "paper": "a4"
+  },
+  "StockList.dc.html": {
+   "x": 0,
+   "y": 9900,
+   "w": 390,
+   "h": 1110,
+   "title": "Stock"
+  },
+  "StockIssue.dc.html": {
+   "x": 470,
+   "y": 9900,
+   "w": 390,
+   "h": 1030,
+   "title": "Give out an item",
+   "is_interactive": true
+  },
+  "StockCount.dc.html": {
+   "x": 940,
+   "y": 9900,
+   "w": 390,
+   "h": 900,
+   "title": "Weekly count",
+   "is_interactive": true
+  },
+  "StockTank.dc.html": {
+   "x": 1410,
+   "y": 9900,
+   "w": 390,
+   "h": 680,
+   "title": "LSHS tank reading",
+   "is_interactive": true
+  },
+  "StockIndent.dc.html": {
+   "x": 1880,
+   "y": 9900,
+   "w": 390,
+   "h": 1110,
+   "title": "New indent, with stock shown",
+   "is_interactive": true
+  },
+  "StockItem.dc.html": {
+   "x": 2350,
+   "y": 9900,
+   "w": 390,
+   "h": 1010,
+   "title": "One item: every movement"
+  },
+  "StockLoss.dc.html": {
+   "x": 0,
+   "y": 11600,
+   "w": 1280,
+   "h": 1090,
+   "title": "Missing stock",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "StockOil.dc.html": {
+   "x": 1360,
+   "y": 11600,
+   "w": 1280,
+   "h": 1070,
+   "title": "LSHS book",
+   "expand": "fill"
+  },
+  "StockRegister.dc.html": {
+   "x": 2720,
+   "y": 11600,
+   "w": 1280,
+   "h": 890,
+   "title": "Issue register",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "StockLevels.dc.html": {
+   "x": 4080,
+   "y": 11600,
+   "w": 1280,
+   "h": 930,
+   "title": "Stock and minimum levels",
+   "expand": "fill"
   }
  },
  "order": [
@@ -290,7 +370,17 @@
   "GatePassApprove.dc.html",
   "GatePassRegister.dc.html",
   "WarrantyRegister.dc.html",
-  "GatePassPrint.dc.html"
+  "GatePassPrint.dc.html",
+  "StockList.dc.html",
+  "StockIssue.dc.html",
+  "StockCount.dc.html",
+  "StockTank.dc.html",
+  "StockIndent.dc.html",
+  "StockItem.dc.html",
+  "StockLoss.dc.html",
+  "StockOil.dc.html",
+  "StockRegister.dc.html",
+  "StockLevels.dc.html"
  ],
  "notes": {
   "t0": {
@@ -348,6 +438,20 @@
    "text": "Gate pass and warranty: Plant Head and Owner",
    "kind": "title1",
    "maxW": 4870
+  },
+  "t7": {
+   "x": 0,
+   "y": 9660,
+   "text": "Stock: Maintenance, on the phone",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "t8": {
+   "x": 0,
+   "y": 11360,
+   "text": "Stock: Plant Manager and Admin",
+   "kind": "title1",
+   "maxW": 5360
   }
  },
  "designSystems": []

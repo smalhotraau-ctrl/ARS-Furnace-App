@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LSHS tank reading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a1628}
+a{color:inherit;text-decoration:none}a:hover{color:#ffffff}
+input::placeholder,textarea::placeholder{color:#93a8c2;opacity:1}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;background:#12263d;border-radius:14px;font-size:15px}.t th,.t td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #2d4563}.t thead th{color:#93a8c2;font-size:14px;font-weight:600}.t tbody th{font-weight:600}.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 680px; box-sizing: border-box; background: #0a1628; color: #f1f5f9; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column">
+<div style="height: 4px; background: #b98aff; flex: none"></div>
+<div style="background: #06101c; border-bottom: 1px solid #2d4563; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<img src="/_blob/d9d36e82e414024ad46c861d3e5aeedd" alt="Auto Recycling Systems" style="height: 32px; width: auto">
+<div style="flex: 1; font-size: 18px; font-weight: 700; color: #d8b4fe">Maintenance</div>
+<div style="font-size: 13px; color: #93a8c2">Maintenance login</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px; font-weight: 600"><a href="Main.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Today</a><a href="Repairs.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Repairs (3)</a><a href="PlannedJob.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Planned (2)</a><a href="GeneratorLog.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Generator</a><a href="GatePasses.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Gate pass</a><a href="Warranties.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #93a8c2; border-bottom: 3px solid transparent">Warranty</a><a href="StockList.dc.html" style="padding: 12px 10px; white-space: nowrap; color: #d8b4fe; border-bottom: 3px solid #b98aff">Stock</a></div>
+</div>
+<div id="body" style="padding: 16px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><a href="StockList.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0 -10px; color: inherit; opacity: 0.9; font-weight: 600">‹ Stock</a><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">LSHS tank reading</h1><div style="font-size: 14px; color: #93a8c2">LSHS टैंक की रीडिंग</div><div style="font-size: 14px; color: #93a8c2">Once a day, at the same time.</div></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="dp" style="font-weight: 600">Litres in the tank / टैंक में लीटर</label><input id="dp" value="{{ v }}" onChange="{{ t_v }}" placeholder="Example 4600" inputmode="decimal" style="box-sizing: border-box; width: 100%; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: #0a1628; color: #f1f5f9; font: inherit; font-size: 16px; padding: 10px 12px; color-scheme: dark"></div><button type="button" onClick="{{ p_go }}" aria-pressed="{{ p_on }}" style="min-height: 56px; border: 2px dashed; border-radius: 12px; font: inherit; font-weight: 600; padding: 6px 12px; {{ p_s }}"><sc-if value="{{ p_off }}" hint-placeholder-val="{{ true }}">Photo of the dipstick or gauge / फ़ोटो</sc-if><sc-if value="{{ p_on }}" hint-placeholder-val="{{ false }}">Photo taken / फ़ोटो हो गई</sc-if></button><button type="button" onClick="{{ save }}" disabled="{{ notready }}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 56px; border: 0; border-radius: 14px; background: #b98aff; color: #0b1a12; font: inherit; font-size: 17px; font-weight: 700; padding: 0 18px; opacity: {{ op }}">{{ label }}</button><div style="background: #12263d; border: 1px solid #2d4563; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 600">You do not write anything else</div><div style="font-size: 14px; color: #93a8c2">Oil used comes from the heats. Oil received comes from the gate.<br>तेल की खपत हीट से और आया तेल गेट से अपने आप आता है।</div></div></sc-if><sc-if value="{{ done }}" hint-placeholder-val="{{ false }}"><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">Reading saved</h1><div style="font-size: 14px; color: #93a8c2">रीडिंग सेव हो गई</div></div><div style="background: #022c22; color: #5ee9b0; border-radius: 12px; padding: 12px 14px">{{ v }} litres saved with photo. / सेव हो गया।</div><a href="StockList.dc.html" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px; border: 1px solid #6b849e; border-radius: 12px; background: transparent; color: #f1f5f9; font: inherit; font-weight: 600; padding: 0 16px">Back to stock / स्टॉक</a></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":680}}'>
+class Component extends DCLogic {
+on(c) { return c ? 'border-color: #b98aff; background: #b98aff; color: #0b1a12' : 'border-color: #6b849e; background: transparent; color: #f1f5f9'; }
+typers(keys) { const o = {}; keys.forEach((k) => { o[k] = this.state[k]; o['t_' + k] = (e) => this.setState({ [k]: e.target.value }); }); return o; }
+picks(key, map) { const o = {}; Object.keys(map).forEach((n) => { const c = this.state[key] === map[n]; o[n + '_on'] = c; o[n + '_s'] = this.on(c); o[n + '_go'] = () => this.setState({ [key]: map[n] }); }); return o; }
+tog(keys) { const o = {}; keys.forEach((k) => { const c = !!this.state[k]; o[k + '_on'] = c; o[k + '_off'] = !c; o[k + '_s'] = c ? 'border-color: #11d489; background: #022c22; color: #a7f3d0' : 'border-color: #6b849e; background: transparent; color: #f1f5f9'; o[k + '_go'] = () => this.setState({ [k]: !c }); }); return o; }
+constructor(p) { super(p); this.state = { v: '', p: false, done: false }; }
+renderVals() {
+const s = this.state, num = Number(s.v) > 0, ok = num && s.p;
+return { ...this.typers(['v']), ...this.tog(['p']), open: !s.done, done: s.done, notready: !ok, op: ok ? 1 : 0.55, label: ok ? 'Save / सेव करें' : num ? 'Take the photo first' : 'Write the litres first', save: () => this.setState({ done: true }) };
+}
+}
+</script>
+</body>
+</html>
