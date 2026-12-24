@@ -6,6 +6,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import { RoleNav } from './components/RoleNav'
 import { BatchPlanPage } from './pages/BatchPlanPage'
 import { BundlingPage } from './pages/BundlingPage'
+import { ShiftsPage } from './pages/ShiftsPage'
 import { CostingPage } from './pages/CostingPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DispatchPage } from './pages/DispatchPage'
@@ -108,6 +109,8 @@ function AppShell() {
         return <MasterAdminPage />
       case 'costing':
         return <CostingPage />
+      case 'shifts':
+        return <ShiftsPage />
       case 'breakdown':
         return <BreakdownPage />
     }

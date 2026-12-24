@@ -1,3 +1,4 @@
+import { ShiftPanel } from '../components/shift/ShiftPanel'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { ChargePanel } from '../components/heat/ChargePanel'
@@ -372,6 +373,7 @@ export function HeatChargingPage() {
   return (
     <div className={floorWorkerPageClass(role)}>
       <BilingualText as="h1" en="Heat Charging & Cycle Log" hi="हीट चार्जिंग व साइकिल लॉग" className="text-3xl font-bold" />
+      <ShiftPanel heats={heats} />
 
       {showPendingIndicator && pendingUploads > 0 && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2 text-sm text-amber-200">
