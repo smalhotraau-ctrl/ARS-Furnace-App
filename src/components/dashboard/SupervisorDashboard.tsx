@@ -1,3 +1,4 @@
+import { ShiftPanel } from '../shift/ShiftPanel'
 import type { FurnaceOption } from '../../types/batchPlan'
 import { HeatStarted } from '../heat/HeatStarted'
 import type { Heat } from '../../types/heat'
@@ -29,6 +30,7 @@ export function SupervisorDashboard({ furnaces, heats, weighmentHours }: Supervi
 
   return (
     <div className="space-y-6">
+      <ShiftPanel heats={heats} />
       <WeightsPendingList heats={heats} hours={weighmentHours} />
 
       <StatCard
