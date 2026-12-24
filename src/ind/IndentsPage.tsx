@@ -6,6 +6,8 @@ import { Alert, Button, Card, Chip, Heading, inputClass, type Accent } from '../
 import type { UserRole } from '../types/auth'
 import type { Indent, IndentItem, NewIndentItem } from './indentTypes'
 import { isOpen, itemValue, remaining } from './indentTypes'
+import { fmtQty, hasEnough, sameName, suggestedOrder } from '../stock/stockLogic'
+import type { StockData, StockItem } from '../stock/stockTypes'
 import {
   decideIndent,
   dropRefused,
@@ -171,18 +173,40 @@ function Timeline({ d }: { d: Indent }) {
 // Raise (department heads)
 // ---------------------------------------------------------------------------
 
-interface ItemDraft { item: string; partNo: string; unit: string; qty: string; stock: string; purpose: string; rate: string }
-const blankItem = (): ItemDraft => ({ item: '', partNo: '', unit: '', qty: '', stock: '', purpose: '', rate: '' })
+interface ItemDraft { stockItemId: string | null; item: string; partNo: string; unit: string; qty: string; stock: string; purpose: string; rate: string }
+const blankItem = (): ItemDraft => ({ stockItemId: null, item: '', partNo: '', unit: '', qty: '', stock: '', purpose: '', rate: '' })
 
-function NewIndent({ role, accent, resend, onDone }: { role: UserRole; accent: Accent; resend?: Indent; onDone: (msg: string) => void }) {
+/** An item picked from the stock list brings its own name, unit and stock figure. */
+const fromStock = (i: StockItem): ItemDraft => ({
+  ...blankItem(), stockItemId: i.id, item: i.name, unit: i.buyUnit ?? i.unit, qty: suggestedOrder(i) == null ? '' : String(suggestedOrder(i)),
+})
+
+/** What the stock list says about an item, on the indent and on its approval. */
+function StockFacts({ item, approving }: { item: StockItem; approving?: IndentItem }) {
+  const { t } = useLanguage()
+  const day = useDay()
+  // On the approval screen the indent being approved is not itself "on order".
+  const factor = approving && item.buyUnit && approving.unit === item.buyUnit ? (item.buyFactor ?? 0) : 1
+  const onOrder = Math.max(0, item.onOrder - (approving ? approving.qty * factor : 0))
+  const parts = [
+    item.book != null && item.counted ? t(`In stock ${fmtQty(item.book)} ${item.unit}`, `स्टॉक में ${fmtQty(item.book)} ${item.unit}`)
+      : item.counted ? t('To be counted: the stock figure shows after the count', 'गिनना है: गिनती के बाद स्टॉक दिखेगा') : t('Not counted yet', 'अभी नहीं गिना'),
+    onOrder > 0 ? t(`${fmtQty(onOrder)} ${item.unit}${approving ? ' more' : ''} on order`, `${fmtQty(onOrder)} ${item.unit}${approving ? ' और' : ''} ऑर्डर पर`) : approving ? t('nothing else on order', 'और कोई ऑर्डर नहीं') : t('nothing on order', 'कोई ऑर्डर नहीं'),
+    item.min != null ? t(`minimum ${fmtQty(item.min)}`, `न्यूनतम ${fmtQty(item.min)}`) : '',
+    item.lastOrdered && !approving ? t(`last ordered ${day(item.lastOrdered.slice(0, 10))}`, `पिछला ऑर्डर ${day(item.lastOrdered.slice(0, 10))}`) : '',
+  ]
+  return <p className="text-sm font-semibold text-slate-200">{parts.filter(Boolean).join(' · ')}</p>
+}
+
+function NewIndent({ role, accent, stock, orderItem, resend, onDone }: { role: UserRole; accent: Accent; stock: StockData | null; orderItem?: string | null; resend?: Indent; onDone: (msg: string) => void }) {
   const { t } = useLanguage()
   const { user } = useAuth()
   const [dept, setDept] = useState(resend?.dept ?? DEFAULT_DEPT[role] ?? '')
   const [neededBy, setNeededBy] = useState(resend?.neededBy ?? '')
   const [items, setItems] = useState<ItemDraft[]>(
     resend
-      ? resend.items.map((i) => ({ item: i.item, partNo: i.partNo ?? '', unit: i.unit, qty: String(i.qty), stock: i.stockQty == null ? '' : String(i.stockQty), purpose: i.purpose ?? '', rate: i.rate == null ? '' : String(i.rate) }))
-      : [blankItem()],
+      ? resend.items.map((i) => ({ stockItemId: i.stockItemId ?? null, item: i.item, partNo: i.partNo ?? '', unit: i.unit, qty: String(i.qty), stock: i.stockQty == null ? '' : String(i.stockQty), purpose: i.purpose ?? '', rate: i.rate == null ? '' : String(i.rate) }))
+      : [stock?.items.some((i) => i.id === orderItem) ? fromStock(stock.items.find((i) => i.id === orderItem)!) : blankItem()],
   )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -198,7 +222,7 @@ function NewIndent({ role, accent, resend, onDone }: { role: UserRole; accent: A
       if (!x.item.trim() || !x.unit.trim() || qty == null || qty <= 0) {
         return setError(t(`Item ${i + 1}: write what is needed, its unit and the quantity.`, `आइटम ${i + 1}: क्या चाहिए, यूनिट और मात्रा लिखें।`))
       }
-      out.push({ item: x.item.trim(), part_no: x.partNo.trim(), unit: x.unit.trim(), qty, stock_qty: num(x.stock), purpose: x.purpose.trim(), rate: num(x.rate) })
+      out.push({ item: x.item.trim(), part_no: x.partNo.trim(), unit: x.unit.trim(), qty, stock_qty: num(x.stock), purpose: x.purpose.trim(), rate: num(x.rate), stock_item_id: x.stockItemId })
     }
     setBusy(true)
     try {
@@ -240,12 +264,13 @@ function NewIndent({ role, accent, resend, onDone }: { role: UserRole; accent: A
               </button>
             )}
           </div>
-          <Field id={`ind-item-${i}`} label={t('Item description', 'आइटम का नाम')} value={x.item} onChange={(v) => set(i, { item: v })} />
+          <ItemPicker index={i} x={x} stock={stock} onChange={(patch) => set(i, patch)} />
           <div className="grid grid-cols-2 gap-2">
             <Field id={`ind-part-${i}`} label={t('Part no. (if any)', 'पार्ट नं. (हो तो)')} value={x.partNo} onChange={(v) => set(i, { partNo: v })} />
-            <Field id={`ind-unit-${i}`} label={t('Unit (kg, pcs, ltr)', 'यूनिट (किलो, नग, लीटर)')} value={x.unit} onChange={(v) => set(i, { unit: v })} />
+            {x.stockItemId ? <p className="self-end pb-3 font-semibold text-slate-100">{t('Unit', 'यूनिट')}: {x.unit}</p>
+              : <Field id={`ind-unit-${i}`} label={t('Unit (kg, pcs, ltr)', 'यूनिट (किलो, नग, लीटर)')} value={x.unit} onChange={(v) => set(i, { unit: v })} />}
             <Field id={`ind-qty-${i}`} label={t('Qty needed', 'कितना चाहिए')} value={x.qty} onChange={(v) => set(i, { qty: v })} numeric />
-            <Field id={`ind-stock-${i}`} label={t('In stock now', 'अभी स्टॉक में')} value={x.stock} onChange={(v) => set(i, { stock: v })} numeric />
+            {!x.stockItemId && <Field id={`ind-stock-${i}`} label={t('In stock now', 'अभी स्टॉक में')} value={x.stock} onChange={(v) => set(i, { stock: v })} numeric />}
             <Field id={`ind-purpose-${i}`} label={t('Purpose', 'किस काम के लिए')} value={x.purpose} onChange={(v) => set(i, { purpose: v })} />
             <Field id={`ind-rate-${i}`} label={t('Rate ₹ if known', 'रेट ₹ (पता हो तो)')} value={x.rate} onChange={(v) => set(i, { rate: v })} numeric />
           </div>
@@ -257,6 +282,40 @@ function NewIndent({ role, accent, resend, onDone }: { role: UserRole; accent: A
         {resend ? t('Send again for approval', 'मंज़ूरी के लिए फिर भेजें') : t('Send for approval', 'मंज़ूरी के लिए भेजें')}
       </Button>
       <p className="text-sm text-slate-300">{t('Rate is optional: leave it empty if nobody knows it yet.', 'रेट ज़रूरी नहीं: पता न हो तो खाली छोड़ें।')}</p>
+    </div>
+  )
+}
+
+/** Type a name: matching stock items come up to tap. Anything else can still be written by hand. */
+function ItemPicker({ index, x, stock, onChange }: { index: number; x: ItemDraft; stock: StockData | null; onChange: (patch: Partial<ItemDraft>) => void }) {
+  const { t } = useLanguage()
+  const items = stock?.items.filter((i) => i.active) ?? []
+  const picked = stock?.items.find((i) => i.id === x.stockItemId)
+  if (x.stockItemId) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 break-words text-lg font-bold text-slate-100">{picked ? t(picked.name, picked.nameHi) : x.item}</p>
+          <button type="button" className="min-h-11 shrink-0 px-2 text-sm font-semibold text-slate-300 underline" onClick={() => onChange({ stockItemId: null, item: '', unit: '', qty: '' })}>{t('Change', 'बदलें')}</button>
+        </div>
+        {picked && <StockFacts item={picked} />}
+        {picked && hasEnough(picked) && <Alert tone="amber">{t('There is enough for the minimum. Write in Purpose why it is needed now.', 'न्यूनतम के लिए काफ़ी है। अभी क्यों चाहिए, “किस काम के लिए” में लिखें।')}</Alert>}
+      </div>
+    )
+  }
+  const word = sameName(x.item)
+  const found = word.length === 0 ? items.filter((i) => i.low).slice(0, 6) : items.filter((i) => sameName(i.name).includes(word) || i.nameHi.includes(x.item.trim())).slice(0, 6)
+  return (
+    <div className="space-y-2">
+      <Field id={`ind-item-${index}`} label={t('Item description', 'आइटम का नाम')} value={x.item} onChange={(v) => onChange({ item: v })} />
+      {found.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-sm text-slate-300">{word.length === 0 ? t('Running low in stock. Tap to pick:', 'स्टॉक में कम। चुनने के लिए दबाएँ:') : t('In the stock list. Tap to pick:', 'स्टॉक सूची में। चुनने के लिए दबाएँ:')}</p>
+          <div className="flex flex-wrap gap-2">
+            {found.map((i) => <button key={i.id} type="button" className="min-h-11 rounded-xl border border-slate-500 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-800" onClick={() => onChange({ ...fromStock(i), purpose: x.purpose, partNo: x.partNo })}>{t(i.name, i.nameHi)}</button>)}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -274,7 +333,7 @@ function Field({ id, label, value, onChange, numeric }: { id: string; label: str
 // Approve (Plant Manager, Admin)
 // ---------------------------------------------------------------------------
 
-function ApproveCard({ d, role, accent, adminLimit, onDone }: { d: Indent; role: UserRole; accent: Accent; adminLimit: number | null; onDone: (msg: string) => void }) {
+function ApproveCard({ d, role, accent, stock, adminLimit, onDone }: { d: Indent; role: UserRole; stock: StockData | null; accent: Accent; adminLimit: number | null; onDone: (msg: string) => void }) {
   const { t } = useLanguage()
   const [rows, setRows] = useState(() => d.items.map((i) => ({ id: i.id, rate: i.rate == null ? '' : String(i.rate), pending: i.ratePending, vendor: i.vendor ?? '' })))
   const [note, setNote] = useState('')
@@ -315,6 +374,7 @@ function ApproveCard({ d, role, accent, adminLimit, onDone }: { d: Indent; role:
             <b className="text-slate-100">{it.line}. {it.item}</b>{it.partNo ? ` · ${it.partNo}` : ''}<br />
             {t('Needs', 'चाहिए')} {fmtNum(it.qty)} {it.unit}{it.stockQty != null ? ` · ${t('in stock', 'स्टॉक में')} ${fmtNum(it.stockQty)}` : ''}{it.purpose ? ` · ${it.purpose}` : ''}
           </p>
+          {(() => { const s = stock?.items.find((i) => i.id === it.stockItemId); return s ? <StockFacts item={s} approving={it} /> : null })()}
           <label className="flex min-h-11 items-center gap-3 text-sm text-slate-100">
             <input type="checkbox" className="h-5 w-5" checked={rows[k].pending} onChange={(e) => set(k, { pending: e.target.checked })} />
             {t('Rate not known yet: buy from market, rate from the bill', 'रेट अभी पता नहीं: बाज़ार से लें, रेट बिल से')}
@@ -626,7 +686,14 @@ function Register({ indents, role, adminLimit, accent, onDone }: { indents: Inde
 // The page
 // ---------------------------------------------------------------------------
 
-export function IndentsPage({ role, accent = 'gate' }: { role: UserRole; accent?: Accent }) {
+export function IndentsPage({ role, accent = 'gate', stock = null, orderItem }: {
+  role: UserRole
+  accent?: Accent
+  /** The Maintenance stock list, to pick items from. */
+  stock?: StockData | null
+  /** Opened from the Stock screen with this item. */
+  orderItem?: string | null
+}) {
   const { t } = useLanguage()
   const { user } = useAuth()
   const { data, indents, queue, error, reload } = useIndents(user)
@@ -649,7 +716,7 @@ export function IndentsPage({ role, accent = 'gate' }: { role: UserRole; accent?
     ] : []),
     ...([...APPROVERS, ...BUYERS].includes(role) ? [{ id: 'all' as const, label: t('Register', 'रजिस्टर') }] : []),
   ]
-  const [tab, setTab] = useState<Tab>(tabs[0]?.id ?? 'mine')
+  const [tab, setTab] = useState<Tab>(orderItem && RAISERS.includes(role) ? 'new' : (tabs[0]?.id ?? 'mine'))
 
   function done(msg: string) {
     setNotice(msg)
@@ -688,9 +755,9 @@ export function IndentsPage({ role, accent = 'gate' }: { role: UserRole; accent?
         </Alert>
       ))}
 
-      {tab === 'new' && <NewIndent role={role} accent={accent} onDone={done} />}
+      {tab === 'new' && <NewIndent role={role} accent={accent} stock={stock} orderItem={orderItem} onDone={done} />}
       {tab === 'mine' && (resend ? (
-        <NewIndent key={resend.key} role={role} accent={accent} resend={resend} onDone={done} />
+        <NewIndent key={resend.key} role={role} accent={accent} stock={stock} resend={resend} onDone={done} />
       ) : (
         <div className="space-y-3">
           {mine.length === 0 && <p className="text-sm text-slate-300">{t('You have not raised any indent yet.', 'आपने अभी कोई इंडेंट नहीं बनाया।')}</p>}
@@ -711,7 +778,7 @@ export function IndentsPage({ role, accent = 'gate' }: { role: UserRole; accent?
           <Heading>{t(`Waiting for your approval (${toApprove.length})`, `आपकी मंज़ूरी बाकी (${toApprove.length})`)}</Heading>
           {toApprove.length === 0 && <p className="text-sm text-slate-300">{t('Nothing waiting.', 'कुछ बाकी नहीं।')}</p>}
           {toApprove.filter((d) => !d.pending).map((d) => (
-            <ApproveCard key={`${d.key}:${d.status}`} d={d} role={role} accent={accent} adminLimit={data?.adminLimit ?? null} onDone={done} />
+            <ApproveCard key={`${d.key}:${d.status}`} d={d} role={role} accent={accent} stock={stock} adminLimit={data?.adminLimit ?? null} onDone={done} />
           ))}
           {role === 'plant_head' && indents.some((d) => d.status === 'waiting_admin') && (
             <p className="text-sm text-slate-300">{t('Indents above the value limit wait for Admin after your approval: see Register.', 'सीमा से ऊपर के इंडेंट आपकी मंज़ूरी के बाद एडमिन के पास हैं: रजिस्टर देखें।')}</p>

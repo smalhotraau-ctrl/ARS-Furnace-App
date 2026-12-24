@@ -8,6 +8,8 @@ import { decideChange, setClosedDay } from '../lib/mntService'
 import type { MntData, Ticket } from '../lib/mntTypes'
 import { daysLate, passNo, passTitle } from '../lib/passLogic'
 import type { PassData } from '../lib/passTypes'
+import { unanswered } from '../../stock/stockLogic'
+import type { StockData } from '../../stock/stockTypes'
 import { Alert, Button, Card, Chip, Heading, TicketCard, formatDay, runTone, useNames } from '../components/mntUi'
 
 function Item({ title, detail, tone, children }: { title: string; detail?: string; tone: 'red' | 'amber' | 'green' | 'plain'; children?: ReactNode }) {
@@ -25,8 +27,10 @@ function Item({ title, detail, tone, children }: { title: string; detail?: strin
 
 // Plant Head / Owner home. Plant Head: what the floor finished or missed. Owner: only what is stuck
 // or needs his approval. Both see the whole plant below.
-export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpenMachine, onOpenPass }: {
+export function OfficeTodayPage({ data, stock, onOpenStock, passes, now, reload, onOpenTicket, onOpenMachine, onOpenPass }: {
   data: MntData
+  stock: StockData | null
+  onOpenStock: () => void
   passes: PassData | null
   onOpenPass: (key: string) => void
   now: Date
@@ -124,7 +128,14 @@ export function OfficeTodayPage({ data, passes, now, reload, onOpenTicket, onOpe
     )
   })
 
-  const mine = isOwner ? [...passItems, ...officeItems, ...longItems, ...changeItems] : [...passItems, ...verifyItems, ...officeItems, ...missedItems, ...longItems]
+  const missing = stock ? unanswered(stock) : []
+  const stockItems = missing.length > 0 ? [
+    <Item key="stock" tone="red" title={missing.length === 1 ? t('Stock: 1 item counted short', 'स्टॉक: 1 आइटम कम निकला') : t(`Stock: ${missing.length} items counted short`, `स्टॉक: ${missing.length} आइटम कम निकले`)} detail={missing.map((e) => e.name).join(', ')}>
+      <Button kind="plain" onClick={onOpenStock}>{t('Open', 'खोलें')}</Button>
+    </Item>,
+  ] : []
+
+  const mine = isOwner ? [...passItems, ...stockItems, ...officeItems, ...longItems, ...changeItems] : [...passItems, ...stockItems, ...verifyItems, ...officeItems, ...missedItems, ...longItems]
   const others = isOwner ? [...verifyItems, ...missedItems] : changeItems
 
   return (

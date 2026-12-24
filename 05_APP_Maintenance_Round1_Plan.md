@@ -252,3 +252,21 @@ Returnable passes only. Non-returnable passes are on hold.
 - **Critical spares:** reference list only, no live stock count.
 
 **Not planned:** MTTR/MTBF, trend charts, full audit module, WhatsApp/SMS alerts.
+
+## Stock (migration 67, owner decision 24 Dec 2026)
+
+- **Stock = last count + received at the gate + brought back − given out.** Nobody types a stock figure
+  except as a count. No line is ever changed or deleted; a mistake is corrected with a new line.
+- **One item list.** Maintenance can add items; the minimum, rate, buying unit and later changes are for
+  Plant Manager and Admin. "CoverFlux" and "Cover flux" cannot both exist.
+- **Indent link (the only link).** An indent item picked from the list adds to stock when the gate receives
+  it. An item typed by hand is shown to Plant Manager and Admin after receipt: match it, or "not a stock item".
+- **Issue register.** What, how much, for which machine or repair ticket (a label only), who took it. Giving
+  out more than the book shows is allowed, with a caution: it never blocks the floor.
+- **Weekly count.** 5 items, longest-uncounted first. Maintenance does not see the book figure of an item
+  that is due, nor the difference afterwards. Shortages show only to Plant Manager and Admin, who answer:
+  used but not written / spilled or damaged / count again / record as loss.
+- **LSHS.** One tank reading a day with photo. Used = last reading + received − reading today. Bought in kg,
+  kept in litres: receipts wait until the kg-per-litre figure is entered. Not linked to heats.
+- **Later, only when the owner asks:** consumption patterns, and linking to heats and Raw Material after a full
+  inventory check. Suggested test: daily LSHS readings, weekly counts done and most matching, 4 weeks in a row.

@@ -11,6 +11,9 @@ files `03a`–`03l`. Read the relevant module file before changing a screen.
 Raw Material (`src/rm`): `04_…`, `04a_…`. Maintenance (`src/mnt`): `05_APP_Maintenance_Round1_Plan.md`.
 The three apps share logins and this website, but no data (two agreed links: the Gate Entry login
 handles Maintenance's returnable gate passes, and every login can report a breakdown).
+Maintenance stock (`src/stock`, migration 67) is separate from furnace heats and Raw Material stock
+(owner decision, 24 Dec 2026); its only link is that an indent item picked from the stock list adds to
+stock when the gate receives it.
 
 ## Rules
 

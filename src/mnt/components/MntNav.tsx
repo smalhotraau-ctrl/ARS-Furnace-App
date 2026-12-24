@@ -9,15 +9,17 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { useSafeSignOut } from '../../components/ui/useSafeSignOut'
 import type { ActiveApp } from '../../rm/lib/rmAccess'
 
-export type MntScreen = 'today' | 'repairs' | 'passes' | 'warranties' | 'machines' | 'indents' | 'reports'
+export type MntScreen = 'today' | 'repairs' | 'passes' | 'warranties' | 'machines' | 'indents' | 'stock' | 'reports'
 
 // Top bar of the Maintenance app: same layout as the other two, with its own name and a violet strip.
-export function MntNav({ role, screen, openCount, passCount, onNavigate, onSwitchApp }: {
+export function MntNav({ role, screen, openCount, passCount, stockCount, onNavigate, onSwitchApp }: {
   role: UserRole
   screen: MntScreen
   openCount: number
   /** Gate passes waiting for this login. */
   passCount: number
+  /** Stock jobs waiting for this login. */
+  stockCount: number
   onNavigate: (s: MntScreen) => void
   onSwitchApp?: (app: ActiveApp) => void
 }) {
@@ -30,6 +32,7 @@ export function MntNav({ role, screen, openCount, passCount, onNavigate, onSwitc
     { id: 'passes', label: `${t('Gate pass', 'गेट पास')}${passCount > 0 ? ` (${passCount})` : ''}` },
     { id: 'warranties', label: t('Warranty', 'वारंटी') },
     { id: 'machines', label: t('Machines', 'मशीनें') },
+    { id: 'stock', label: `${t('Stock', 'स्टॉक')}${stockCount > 0 ? ` (${stockCount})` : ''}` },
     { id: 'indents', label: t('Indents', 'इंडेंट') },
     ...(role === 'maintenance' ? [] : [{ id: 'reports' as const, label: t('Reports', 'रिपोर्ट') }]),
   ]

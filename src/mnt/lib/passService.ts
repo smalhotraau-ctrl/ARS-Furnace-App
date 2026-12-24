@@ -17,7 +17,7 @@ export async function fetchPasses(userId: string): Promise<PassData> {
   return data
 }
 
-async function keepPhoto(blob: Blob): Promise<string> {
+export async function keepPhoto(blob: Blob): Promise<string> {
   const path = `mnt/${crypto.randomUUID()}.jpg`
   await savePendingPhoto(path, blob)
   return path

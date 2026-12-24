@@ -10,10 +10,12 @@ import { passNo, passTitle, ticketRef } from '../lib/passLogic'
 import { fetchPassReport, fetchWarrantyReport } from '../lib/passService'
 import type { PassStatus } from '../lib/passTypes'
 import { Alert, Button, Heading, inputClass } from '../components/mntUi'
+import { fetchStockReport } from '../../stock/stockService'
+import { gap } from '../../stock/stockLogic'
 
 const STATUS: Record<Ticket['status'], string> = { reported: 'Reported', started: 'Repair started', fixed: 'Fixed', verified: 'Verified', cancelled: 'Cancelled' }
 const PASS_STATUS: Record<PassStatus, string> = { waiting: 'Waiting for approval', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', stopped: 'Stopped at gate', out: 'Out', back: 'Back, to be checked', closed: 'Closed' }
-type Kind = 'checks' | 'tickets' | 'passes' | 'warranties'
+type Kind = 'checks' | 'tickets' | 'passes' | 'warranties' | 'stock'
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })
 
 // Downloads are in English, like the Furnace reports (the PDF font has no Hindi letters).
@@ -84,6 +86,27 @@ export function MntReportsPage({ data }: { data: MntData }) {
         })),
       }
     }
+    if (kind === 'stock') {
+      const events = await fetchStockReport(from, to)
+      const KIND = { issue: 'Given out', came_back: 'Came back unused', mistake: 'Mistake corrected', receipt: 'Received at gate', count: 'Counted' }
+      const ANSWER = { used: 'Used, not written', damaged: 'Spilled or damaged', recount: 'Count again', loss: 'LOSS' }
+      return {
+        ...base,
+        title: `Stock book ${from} to ${to}`,
+        columns: [
+          { key: 'at', label: 'When' }, { key: 'item', label: 'Item' }, { key: 'kind', label: 'Entry' }, { key: 'qty', label: 'Qty' }, { key: 'unit', label: 'Unit' }, { key: 'place', label: 'Where' },
+          { key: 'taken', label: 'Taken by' }, { key: 'should', label: 'Should be' }, { key: 'diff', label: 'Difference' }, { key: 'answer', label: 'Answer' }, { key: 'by', label: 'Entered by' },
+        ],
+        rows: events.map((e) => {
+          const diff = gap(e)
+          return {
+            at: when(e.at), item: e.name, kind: e.tank ? 'Tank reading' : KIND[e.kind], qty: e.qty ?? '', unit: e.unit, place: e.machine ? machineName(e.machine) : (e.docNo ?? ''), taken: e.takenBy ?? '',
+            should: e.expected == null ? '' : Math.round(e.expected * 100) / 100, diff: diff ?? '',
+            answer: e.replaced ? 'Counted again later' : e.decision ? ANSWER[e.decision] + (e.note ? `: ${e.note}` : '') : diff != null && diff < 0 ? 'NOT ANSWERED' : '', by: e.by,
+          }
+        }),
+      }
+    }
     const { runs, missed } = await fetchCheckReport(from, to)
     const rows = [
       ...runs.map((r) => ({
@@ -131,7 +154,7 @@ export function MntReportsPage({ data }: { data: MntData }) {
   return (
     <div className="max-w-2xl space-y-5">
       <h1 className="text-2xl font-bold text-slate-100 lg:text-3xl">{t('Reports', 'रिपोर्ट')}</h1>
-      <div className="grid gap-2 sm:grid-cols-2">{option('checks', t('Daily machine checks', 'रोज़ की मशीन जाँच'))}{option('tickets', t('Breakdown tickets', 'खराबी टिकट'))}{option('passes', t('Gate passes', 'गेट पास'))}{option('warranties', t('Live warranties', 'चालू वारंटी'))}</div>
+      <div className="grid gap-2 sm:grid-cols-2">{option('checks', t('Daily machine checks', 'रोज़ की मशीन जाँच'))}{option('tickets', t('Breakdown tickets', 'खराबी टिकट'))}{option('passes', t('Gate passes', 'गेट पास'))}{option('warranties', t('Live warranties', 'चालू वारंटी'))}{option('stock', t('Stock book and losses', 'स्टॉक का हिसाब और नुकसान'))}</div>
       {kind !== 'warranties' && <><Heading>{t('Dates', 'तारीखें')}</Heading>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1"><span className="text-sm text-slate-200">{t('From', 'से')}</span><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={inputClass} /></label>

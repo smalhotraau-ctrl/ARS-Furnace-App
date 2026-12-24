@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useAuth } from '../context/AuthContext'
 import type { UserRole } from '../types/auth'
 import { RmNav, rmScreensFor, type RmScreen } from './components/RmNav'
 import type { ActiveApp } from './lib/rmAccess'
@@ -16,6 +15,8 @@ import { RmLoginsPage } from './pages/RmLoginsPage'
 import { RmStockPage } from './pages/RmStockPage'
 import { RmTodayPage } from './pages/RmTodayPage'
 import { IndentsPage } from '../ind/IndentsPage'
+import { useAuth } from '../context/AuthContext'
+import { useStock } from '../stock/stockService'
 import { floorWorkerPageClass } from '../lib/pageLayout'
 
 // The Raw Material app's shell. Lives beside the Furnace app in the same code, but only renders
@@ -39,11 +40,18 @@ export function RmApp({ role, onSwitchApp }: { role: UserRole; onSwitchApp?: (ap
       {screen === 'gatepass' && <GatePassTab passes={passes} />}
       {screen === 'iqc' && <RmIqcPage />}
       {screen === 'check' && <RmOfficePage />}
-      {screen === 'indents' && <main className={floorWorkerPageClass(role)}><IndentsPage role={role} accent="gate" /></main>}
+      {screen === 'indents' && <main className={floorWorkerPageClass(role)}><IndentsTab role={role} /></main>}
       {screen === 'breakdown' && <BreakdownPage accent="gate" />}
       {screen === 'stock' && <RmStockPage />}
       {screen === 'lists' && <RmListsPage />}
       {screen === 'logins' && <RmLoginsPage />}
     </>
   )
+}
+
+/** Indents, with the Maintenance stock list to pick items from (logins that have it). */
+function IndentsTab({ role }: { role: UserRole }) {
+  const { user } = useAuth()
+  const { data } = useStock(user)
+  return <IndentsPage role={role} accent="gate" stock={data} />
 }

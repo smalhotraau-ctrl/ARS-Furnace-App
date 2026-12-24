@@ -11,6 +11,8 @@ export interface IndentItem {
   unit: string
   qty: number
   stockQty: number | null
+  /** Picked from the Maintenance stock list (migration 67): the goods add to stock when received. */
+  stockItemId?: string | null
   purpose: string | null
   /** Null for logins that may not see rates (Security & Gate), or while the rate is not known. */
   rate: number | null
@@ -73,6 +75,7 @@ export interface NewIndentItem {
   stock_qty: number | null
   purpose: string
   rate: number | null
+  stock_item_id?: string | null
 }
 
 export interface IndentSavePayload extends Record<string, unknown> {
