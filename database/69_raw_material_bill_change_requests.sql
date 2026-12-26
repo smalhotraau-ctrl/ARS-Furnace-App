@@ -1,4 +1,4 @@
--- Migration 68: Raw Material — change a verified bill, with Admin approval
+-- Migration 69: Raw Material — change a verified bill, with Admin approval
 --
 -- Plain-language summary (owner decision, 26 Dec 2026):
 --   * Once Commercial has verified a bill it stays locked, as before.
@@ -12,7 +12,7 @@
 --
 -- Separation: only material.* objects. Nothing reads, writes or links to furnace.*.
 -- Safe to run more than once.
--- Apply after: 67_maintenance_stock.sql (independent of it)
+-- Apply after: 68_daily_report.sql (independent of it)
 
 CREATE TABLE IF NOT EXISTS material.bill_change_requests (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),

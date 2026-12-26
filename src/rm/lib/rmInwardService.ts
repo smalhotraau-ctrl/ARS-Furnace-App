@@ -842,7 +842,7 @@ export function grnPrefix(entry: { grnNo?: string | null } | null | undefined): 
 }
 
 // ---------------------------------------------------------------------------
-// Change requests for VERIFIED bills (migration 68): Commercial / Plant Manager ask, Admin decides.
+// Change requests for VERIFIED bills (migration 69): Commercial / Plant Manager ask, Admin decides.
 // ---------------------------------------------------------------------------
 
 export interface BillChangeRequest {

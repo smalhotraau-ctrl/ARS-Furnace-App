@@ -108,7 +108,7 @@ export function RmOfficePage() {
   const [selId, setSelId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [reason, setReason] = useState('')
-  // Verified bill: Admin corrects directly; Commercial / Plant Manager ask the Admin (migration 68).
+  // Verified bill: Admin corrects directly; Commercial / Plant Manager ask the Admin (migration 69).
   const [ownerEdit, setOwnerEdit] = useState(false)
   const [requests, setRequests] = useState<BillChangeRequest[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
