@@ -7,6 +7,7 @@ import { RoleNav } from './components/RoleNav'
 import { BatchPlanPage } from './pages/BatchPlanPage'
 import { BundlingPage } from './pages/BundlingPage'
 import { ShiftsPage } from './pages/ShiftsPage'
+import { DailyReportPage } from './pages/DailyReportPage'
 import { CostingPage } from './pages/CostingPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DispatchPage } from './pages/DispatchPage'
@@ -111,6 +112,8 @@ function AppShell() {
         return <CostingPage />
       case 'shifts':
         return <ShiftsPage />
+      case 'daily':
+        return <DailyReportPage />
       case 'breakdown':
         return <BreakdownPage />
     }

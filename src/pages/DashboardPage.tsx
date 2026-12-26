@@ -1,4 +1,5 @@
 import { readableError } from '../lib/errorMessage'
+import { YesterdayCard } from '../components/daily/YesterdayCard'
 import { weighbridgeVariance } from '../types/dispatch'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -277,6 +278,8 @@ export function DashboardPage() {
           activeHeatIds={activeHeatIds}
         />
       )}
+
+      {!loading && role === 'admin_owner' && <YesterdayCard />}
 
       {!loading && isPlantRole && (
         <PlantDashboard
