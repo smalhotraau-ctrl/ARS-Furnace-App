@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { floorWorkerPageClass } from '../../lib/pageLayout'
-import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, dayIst, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
+import { BigButton, Card, Chip, ErrorBox, Field, Notice, SmallButton, dayIst, formatDate, formatKg, formatTime, inputClass, todayIst } from '../components/rmUi'
 import {
   BLOCK_TYPES,
   addWeighment,
@@ -104,6 +104,14 @@ export function RmIqcPage() {
     .filter((e) => !e.pending && unsortedLines(e, data.lots).length > 0)
     .sort((a, b) => a.enteredAt.localeCompare(b.enteredAt))
   const open = data.lots.filter((l) => !isLotFinished(l))
+  // Bills are listed oldest first (sort in the order trucks came in), under a heading per day.
+  const dayLabel = (iso: string) => {
+    const d = dayIst(iso)
+    const yesterday = dayIst(new Date(Date.now() - 86400000).toISOString())
+    const n = waiting.filter((e) => dayIst(e.enteredAt) === d).length
+    const name = d === todayIst() ? t('Today', 'आज') : d === yesterday ? t('Yesterday', 'कल') : formatDate(iso)
+    return d === todayIst() || d === yesterday ? `${name} · ${formatDate(iso)} (${n})` : `${name} (${n})`
+  }
   const today = todayIst()
   const finishedToday = data.lots.filter((l) => l.finishPending || (l.finishedAt && dayIst(l.finishedAt) === today))
 
@@ -188,7 +196,7 @@ export function RmIqcPage() {
             <>
               <div>
                 <h2 className="text-lg font-semibold text-slate-100">
-                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo}
+                  {grnPrefix(e)}{partyName(e.partyId)} · {t('Bill', 'बिल')} {e.billNo} · {formatDate(e.enteredAt)} {formatTime(e.enteredAt)}
                 </h2>
                 <p className="text-sm text-slate-400">{t('How will this bill be sorted?', 'यह बिल कैसे छाँटा जाएगा?')}</p>
               </div>
@@ -253,7 +261,7 @@ export function RmIqcPage() {
               {lotTitle(lot)} · {partyName(e.partyId)}
             </h2>
             <p className="text-sm text-slate-400">
-              {t('Bill', 'बिल')} {e.billNo} · {linesText(lotLines(lot))}
+              {t('Bill', 'बिल')} {e.billNo} · {formatDate(e.enteredAt)}{e.vehicleNo ? ` · ${e.vehicleNo}` : ''} · {linesText(lotLines(lot))}
             </p>
           </div>
 
@@ -512,9 +520,12 @@ export function RmIqcPage() {
           {waiting.length === 0 && (
             <p className="text-sm text-slate-400">{t('Nothing waiting. New trucks appear here after Gate Entry.', 'कुछ बाकी नहीं। गेट एंट्री के बाद नई गाड़ियाँ यहाँ दिखेंगी।')}</p>
           )}
-          {waiting.map((e) => (
+          {waiting.map((e, i) => (
+            <div key={e.id} className="space-y-2">
+            {(i === 0 || dayIst(waiting[i - 1].enteredAt) !== dayIst(e.enteredAt)) && (
+              <h3 className="pt-2 text-sm font-semibold text-sky-300">{dayLabel(e.enteredAt)}</h3>
+            )}
             <button
-              key={e.id}
               type="button"
               onClick={() => pickEntry(e)}
               className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-left hover:border-sky-500"
@@ -523,12 +534,13 @@ export function RmIqcPage() {
                 <p className="text-base font-semibold text-slate-100">{partyName(e.partyId)}</p>
                 <p className="text-slate-300">{linesText(unsortedLines(e, data.lots))}</p>
                 <p className="text-xs text-slate-400">
-                  {formatTime(e.enteredAt)}
+                  <span className="font-semibold text-slate-200">{formatDate(e.enteredAt)}</span> {formatTime(e.enteredAt)}
                   {e.vehicleNo ? ` · ${e.vehicleNo}` : ''} · {grnPrefix(e)}{t('Bill', 'बिल')} {e.billNo}
                 </p>
               </div>
               <Chip tone="wait">{t('Sort now', 'छाँटें')}</Chip>
             </button>
+            </div>
           ))}
         </section>
 

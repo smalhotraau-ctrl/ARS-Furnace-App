@@ -840,3 +840,52 @@ export function lotRef(lot: { docNo?: string | null; lotNo: number | null }): st
 export function grnPrefix(entry: { grnNo?: string | null } | null | undefined): string {
   return entry?.grnNo ? `${entry.grnNo} · ` : ''
 }
+
+// ---------------------------------------------------------------------------
+// Change requests for VERIFIED bills (migration 68): Commercial / Plant Manager ask, Admin decides.
+// ---------------------------------------------------------------------------
+
+export interface BillChangeRequest {
+  id: string
+  entryId: string
+  changes: OfficeChanges
+  reason: string
+  requestedBy: string
+  requestedAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  decidedBy: string | null
+  decidedAt: string | null
+  decisionNote: string | null
+}
+
+export async function fetchBillChangeRequests(days = 60): Promise<BillChangeRequest[]> {
+  const since = new Date(Date.now() - days * 86400000).toISOString()
+  const { data, error } = await material()
+    .from('bill_change_requests')
+    .select('*')
+    .or(`status.eq.pending,requested_at.gte.${since}`)
+    .order('requested_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((r) => ({
+    id: String(r.id),
+    entryId: String(r.inward_entry_id),
+    changes: (r.changes ?? {}) as OfficeChanges,
+    reason: String(r.reason ?? ''),
+    requestedBy: String(r.requested_by),
+    requestedAt: String(r.requested_at),
+    status: r.status as BillChangeRequest['status'],
+    decidedBy: str(r.decided_by),
+    decidedAt: str(r.decided_at),
+    decisionNote: str(r.decision_note),
+  }))
+}
+
+export async function requestBillChange(entryId: string, changes: OfficeChanges, reason: string): Promise<void> {
+  const { error } = await material().rpc('request_bill_change', { p_entry_id: entryId, p_changes: changes, p_reason: reason })
+  if (error) throw error
+}
+
+export async function decideBillChange(requestId: string, approve: boolean, note: string): Promise<void> {
+  const { error } = await material().rpc('decide_bill_change', { p_request_id: requestId, p_approve: approve, p_note: note })
+  if (error) throw error
+}

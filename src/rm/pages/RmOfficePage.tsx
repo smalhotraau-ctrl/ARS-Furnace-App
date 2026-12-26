@@ -5,8 +5,12 @@ import { useLanguage } from '../../context/LanguageContext'
 import { readableError } from '../../lib/errorMessage'
 import { Card, Chip, ErrorBox, Notice, SmallButton, formatDate, formatKg, formatTime, inputClass } from '../components/rmUi'
 import {
+  decideBillChange,
+  fetchBillChangeRequests,
   fetchCorrections,
   fetchRmData,
+  requestBillChange,
+  type BillChangeRequest,
   loadMasters,
   officeCheckBill,
   removeBill,
@@ -19,6 +23,7 @@ import { partyLabel } from '../lib/rmMastersService'
 import type { CachedMasters } from '../lib/rmOfflineStore'
 import { photoViewUrl } from '../lib/rmPhotoStore'
 import { RemoveControl } from '../components/RmDashboard'
+import { fetchAllUsers } from '../../lib/userManagementService'
 
 interface LineDraft {
   id: string
@@ -103,16 +108,21 @@ export function RmOfficePage() {
   const [selId, setSelId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [reason, setReason] = useState('')
+  // Verified bill: Admin corrects directly; Commercial / Plant Manager ask the Admin (migration 68).
   const [ownerEdit, setOwnerEdit] = useState(false)
+  const [requests, setRequests] = useState<BillChangeRequest[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [decideNote, setDecideNote] = useState<Record<string, string>>({})
   const [photo, setPhoto] = useState<string | null | 'none'>(null)
   const [log, setLog] = useState<Correction[]>([])
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const [m, d] = await Promise.all([loadMasters(), fetchRmData(60)])
+      const [m, d, r] = await Promise.all([loadMasters(), fetchRmData(60), fetchBillChangeRequests(60)])
       setMasters(m)
       setData(d)
+      setRequests(r)
       setError(null)
       return d
     } catch (err) {
@@ -124,6 +134,12 @@ export function RmOfficePage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    fetchAllUsers()
+      .then((us) => setNames(Object.fromEntries(us.map((u) => [u.id, u.username]))))
+      .catch(() => setNames({}))
+  }, [])
 
   const todo = useMemo(
     () => data.entries.filter((e) => !e.pending && !e.verifiedAt).sort((a, b) => a.enteredAt.localeCompare(b.enteredAt)),
@@ -175,7 +191,72 @@ export function RmOfficePage() {
   const original = sel ? toDraft(sel) : null
   const changes = ready && original && draft ? diff(original, draft) : {}
   const changed = Object.keys(changes).length > 0
-  const locked = !!sel?.verifiedAt && !(isOwner && ownerEdit)
+  const pendingReq = sel ? requests.find((r) => r.entryId === sel.id && r.status === 'pending') : undefined
+  const locked = !!sel?.verifiedAt && !(ownerEdit && (isOwner || !pendingReq))
+  const pendingAll = requests.filter((r) => r.status === 'pending')
+  const who = (id: string | null) => (id && names[id]) || t('Commercial', 'कमर्शियल')
+
+  // Usual rate: kg-weighted average of this party's verified bills for the same item (last 60 days).
+  const usualRate = (lineDraft: LineDraft): number | null => {
+    if (!sel) return null
+    let kg = 0
+    let value = 0
+    for (const e of data.entries) {
+      if (e.id === sel.id || !e.verifiedAt || e.partyId !== (draft?.partyId ?? sel.partyId)) continue
+      for (const l of e.lines) {
+        if (l.ratePerKg == null || l.billingTypeCode !== lineDraft.billing) continue
+        if (lineDraft.billing === 'CONSUMABLES' && l.consumableTypeId !== lineDraft.consumableId) continue
+        kg += l.kg
+        value += l.kg * l.ratePerKg
+      }
+    }
+    return kg > 0 ? value / kg : null
+  }
+  const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+  /** One plain line per change in a request, old → new, against the bill as it is now. */
+  const describe = (r: BillChangeRequest): string[] => {
+    const e = data.entries.find((x) => x.id === r.entryId)
+    const out: string[] = []
+    const c = r.changes
+    if (c.party_id) out.push(`${t('Party', 'पार्टी')}: ${e ? party(e.partyId)?.name ?? '' : ''} → ${party(c.party_id)?.name ?? ''}`)
+    if (c.bill_no) out.push(`${t('Bill number', 'बिल नंबर')}: ${e?.billNo ?? ''} → ${c.bill_no}`)
+    if (c.vehicle_no !== undefined) out.push(`${t('Vehicle', 'गाड़ी')}: ${e?.vehicleNo || '—'} → ${c.vehicle_no || '—'}`)
+    if (c.docs_received) out.push(`${t('Documents', 'कागज़')}: ${c.docs_received.map(docName).join(', ') || '—'}`)
+    for (const l of c.lines ?? []) {
+      const ol = e?.lines.find((x) => x.id === l.id)
+      const pre = `${t('Line', 'लाइन')} ${ol?.lineNo ?? ''} · `
+      if (l.kg !== undefined) out.push(`${pre}${t('Kg', 'किलो')}: ${ol ? formatKg(ol.kg) : ''} → ${formatKg(l.kg)}`)
+      if (l.rate_per_kg !== undefined)
+        out.push(`${pre}${t('Rate ₹/kg', 'रेट ₹/किलो')}: ${ol?.ratePerKg ?? '—'} → ${l.rate_per_kg ?? '—'}`)
+      if (l.billing_type_code !== undefined)
+        out.push(
+          `${pre}${t('Billed as', 'बिल में')}: ${ol ? (ol.billingTypeCode === 'CONSUMABLES' ? typeName(ol.consumableTypeId) : billedName(ol.billingTypeCode)) : ''} → ${
+            l.billing_type_code === 'CONSUMABLES' ? typeName(l.consumable_type_id ?? null) : billedName(l.billing_type_code)
+          }`,
+        )
+    }
+    return out
+  }
+
+  async function decide(r: BillChangeRequest, approve: boolean) {
+    setBusy(true)
+    setError(null)
+    try {
+      await decideBillChange(r.id, approve, decideNote[r.id] ?? '')
+      const e = data.entries.find((x) => x.id === r.entryId)
+      setNotice(
+        approve
+          ? t(`Change approved and applied to bill ${e?.billNo ?? ''}.`, `बदलाव मंज़ूर हुआ, बिल ${e?.billNo ?? ''} में लागू।`)
+          : t(`Change rejected. Bill ${e?.billNo ?? ''} stays as it was.`, `बदलाव नामंज़ूर। बिल ${e?.billNo ?? ''} पहले जैसा रहेगा।`),
+      )
+      await load()
+    } catch (err) {
+      setError(readableError(err, t))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const setLine = (id: string, patch: Partial<LineDraft>) =>
     setDraft((d) => (d ? { ...d, lines: d.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) } : d))
@@ -190,6 +271,15 @@ export function RmOfficePage() {
     setBusy(true)
     setError(null)
     try {
+      if (sel.verifiedAt && !isOwner) {
+        await requestBillChange(sel.id, changes, reason.trim())
+        setNotice(t(`Change sent to the Admin for approval. Bill ${sel.billNo} stays as it is until then.`, `बदलाव एडमिन की मंज़ूरी के लिए भेजा। तब तक बिल ${sel.billNo} जैसा है वैसा रहेगा।`))
+        setOwnerEdit(false)
+        setDraft(toDraft(sel))
+        setReason('')
+        await load()
+        return
+      }
       await officeCheckBill(sel.id, changes, reason.trim())
       setNotice(
         sel.verifiedAt
@@ -227,6 +317,61 @@ export function RmOfficePage() {
 
       {error && <ErrorBox>{error}</ErrorBox>}
       {notice && !error && <Notice>{notice}</Notice>}
+
+      {pendingAll.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-slate-100">
+            {isOwner
+              ? t(`Changes waiting for your approval (${pendingAll.length})`, `आपकी मंज़ूरी के लिए बदलाव (${pendingAll.length})`)
+              : t(`Changes waiting for Admin approval (${pendingAll.length})`, `एडमिन की मंज़ूरी के लिए बदलाव (${pendingAll.length})`)}
+          </h2>
+          {pendingAll.map((r) => {
+            const e = data.entries.find((x) => x.id === r.entryId)
+            return (
+              <Card key={r.id} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-slate-100 underline-offset-2 hover:underline"
+                    onClick={() => {
+                      setShow('done')
+                      setSelId(r.entryId)
+                    }}
+                  >
+                    {e ? `${grnPrefix(e)}${party(e.partyId)?.name ?? ''} · ${t('Bill', 'बिल')} ${e.billNo} · ${formatDate(e.enteredAt)}` : t('Bill', 'बिल')}
+                  </button>
+                  <Chip tone="wait">{t('Waiting for Admin', 'एडमिन का इंतज़ार')}</Chip>
+                </div>
+                <ul className="space-y-0.5 text-sm text-slate-200">
+                  {describe(r).map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+                <p className="text-xs text-slate-400">
+                  {t('Asked by', 'माँगा')} {who(r.requestedBy)} · {formatDate(r.requestedAt)} {formatTime(r.requestedAt)} · “{r.reason}”
+                </p>
+                {isOwner && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      className={`${inputClass} max-w-xs`}
+                      aria-label={t('Note (optional)', 'टिप्पणी (वैकल्पिक)')}
+                      placeholder={t('Note (optional)', 'टिप्पणी (वैकल्पिक)')}
+                      value={decideNote[r.id] ?? ''}
+                      onChange={(ev) => setDecideNote((n) => ({ ...n, [r.id]: ev.target.value }))}
+                    />
+                    <SmallButton primary disabled={busy} onClick={() => void decide(r, true)}>
+                      {t('Approve and apply', 'मंज़ूर करें और लागू करें')}
+                    </SmallButton>
+                    <SmallButton disabled={busy} onClick={() => void decide(r, false)}>
+                      {t('Reject', 'नामंज़ूर')}
+                    </SmallButton>
+                  </div>
+                )}
+              </Card>
+            )
+          })}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="space-y-3">
@@ -364,6 +509,7 @@ export function RmOfficePage() {
                       <th className="py-1 font-semibold">{t('Billed as', 'बिल में')}</th>
                       <th className="py-1 font-semibold">{t('Kg', 'किलो')}</th>
                       <th className="py-1 font-semibold">{t('Rate ₹/kg', 'रेट ₹/किलो')}</th>
+                      <th className="py-1 text-right font-semibold">{t('Value ₹', 'मूल्य ₹')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -400,11 +546,55 @@ export function RmOfficePage() {
                           <td className="py-1">
                             <input disabled={locked} inputMode="decimal" className={changedCls(l.rate.trim() !== o.rate.trim())} value={l.rate} onChange={(e) => setLine(l.id, { rate: e.target.value })} />
                             {was(l.rate.trim() !== o.rate.trim(), o.rate || '—')}
+                            {(() => {
+                              const u = usualRate(l)
+                              const r = Number(l.rate)
+                              if (u == null) return null
+                              const off = l.rate.trim() !== '' && r >= 0 && Math.abs(r - u) / u > 0.1
+                              return (
+                                <span className={`block text-xs ${off ? 'font-semibold text-amber-300' : 'text-slate-400'}`}>
+                                  {off
+                                    ? t(`Usual ${rupees(u)}: check this rate`, `आम तौर पर ${rupees(u)}: यह रेट जाँचें`)
+                                    : t(`Usual ${rupees(u)}`, `आम तौर पर ${rupees(u)}`)}
+                                </span>
+                              )
+                            })()}
+                          </td>
+                          <td className="py-1 pl-2 text-right tabular-nums text-slate-100">
+                            {l.rate.trim() !== '' && Number(l.kg) > 0 && Number(l.rate) >= 0 ? rupees(Number(l.kg) * Number(l.rate)) : '—'}
                           </td>
                         </tr>
                       )
                     })}
                   </tbody>
+                  <tfoot>
+                    {(() => {
+                      const kg = draft.lines.reduce((a, l) => a + (Number(l.kg) || 0), 0)
+                      const priced = draft.lines.filter((l) => l.rate.trim() !== '' && Number(l.rate) >= 0 && Number(l.kg) > 0)
+                      const value = priced.reduce((a, l) => a + Number(l.kg) * Number(l.rate), 0)
+                      const pricedKg = priced.reduce((a, l) => a + Number(l.kg), 0)
+                      const missing = draft.lines.length - priced.length
+                      return (
+                        <>
+                          <tr className="border-t border-slate-600 font-semibold text-slate-100">
+                            <td className="py-2">{t('Bill total', 'बिल का कुल')}</td>
+                            <td className="py-2 tabular-nums">{formatKg(kg)}</td>
+                            <td className="py-2 tabular-nums">
+                              {pricedKg > 0 ? t(`Average ${rupees(value / pricedKg)}/kg`, `औसत ${rupees(value / pricedKg)}/किलो`) : '—'}
+                            </td>
+                            <td className="py-2 text-right tabular-nums">{rupees(value)}</td>
+                          </tr>
+                          {missing > 0 && (
+                            <tr>
+                              <td colSpan={4} className="text-xs text-amber-300">
+                                {t(`${missing} line(s) have no rate: the total leaves them out.`, `${missing} लाइन में रेट नहीं है: कुल में शामिल नहीं।`)}
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      )
+                    })()}
+                  </tfoot>
                 </table>
               </div>
 
@@ -437,7 +627,9 @@ export function RmOfficePage() {
 
               {!locked && changed && (
                 <label className="block space-y-1 text-sm">
-                  <span className="font-semibold text-slate-200">{t('Reason for the correction', 'सुधार का कारण')}</span>
+                  <span className="font-semibold text-slate-200">
+                    {sel.verifiedAt && !isOwner ? t('Reason for the change (the Admin reads this)', 'बदलाव का कारण (एडमिन पढ़ेंगे)') : t('Reason for the correction', 'सुधार का कारण')}
+                  </span>
                   <input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('e.g. kg typed wrong at the gate', 'जैसे गेट पर किलो गलत लिखा')} />
                 </label>
               )}
@@ -466,6 +658,25 @@ export function RmOfficePage() {
                     {t('Save Admin correction', 'एडमिन का सुधार सेव करें')}
                   </SmallButton>
                 )}
+                {sel.verifiedAt && !isOwner && !pendingReq && !ownerEdit && (
+                  <SmallButton onClick={() => setOwnerEdit(true)}>{t('Ask Admin to change this bill', 'एडमिन से बिल बदलवाएँ')}</SmallButton>
+                )}
+                {sel.verifiedAt && !isOwner && ownerEdit && (
+                  <>
+                    <SmallButton primary disabled={busy || !changed} onClick={() => void submit()}>
+                      {t('Send to Admin for approval', 'एडमिन की मंज़ूरी के लिए भेजें')}
+                    </SmallButton>
+                    <SmallButton
+                      disabled={busy}
+                      onClick={() => {
+                        setOwnerEdit(false)
+                        setDraft(toDraft(sel))
+                      }}
+                    >
+                      {t('Cancel', 'रद्द करें')}
+                    </SmallButton>
+                  </>
+                )}
               </div>
               {isOwner && (
                 <div className="border-t border-slate-700 pt-3">
@@ -484,10 +695,25 @@ export function RmOfficePage() {
                   />
                 </div>
               )}
-              {sel.verifiedAt && !isOwner && (
+              {sel.verifiedAt && !isOwner && !ownerEdit && (
                 <p className="text-xs text-slate-400">
-                  {t('Verified and locked. Only the Admin can still correct it.', 'जाँचा और लॉक। अब केवल एडमिन सुधार सकते हैं।')}
+                  {pendingReq
+                    ? t('A change for this bill is waiting for Admin approval (shown at the top).', 'इस बिल का बदलाव एडमिन की मंज़ूरी के लिए रुका है (ऊपर दिखा है)।')
+                    : t('Verified and locked. To fix a mistake, ask the Admin: the change applies only after Admin approval.', 'जाँचा और लॉक। गलती सुधारने के लिए एडमिन से माँगें: बदलाव एडमिन की मंज़ूरी के बाद ही लागू होगा।')}
                 </p>
+              )}
+              {requests.filter((r) => r.entryId === sel.id && r.status !== 'pending').length > 0 && (
+                <section className="space-y-1 border-l-2 border-slate-600 pl-3 text-xs text-slate-300">
+                  <p className="font-semibold text-slate-200">{t('Change requests', 'बदलाव के अनुरोध')}</p>
+                  {requests
+                    .filter((r) => r.entryId === sel.id && r.status !== 'pending')
+                    .map((r) => (
+                      <p key={r.id}>
+                        {r.status === 'approved' ? t('Approved', 'मंज़ूर') : t('Rejected', 'नामंज़ूर')} · {t('asked by', 'माँगा')} {who(r.requestedBy)} ·{' '}
+                        {formatDate(r.requestedAt)} · “{r.reason}”{r.decisionNote ? ` · ${t('Admin', 'एडमिन')}: “${r.decisionNote}”` : ''}
+                      </p>
+                    ))}
+                </section>
               )}
 
               {log.length > 0 && (
