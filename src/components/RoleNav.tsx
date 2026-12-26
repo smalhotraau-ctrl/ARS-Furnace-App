@@ -27,6 +27,7 @@ export type AppScreen =
   | 'costing'
   | 'breakdown'
   | 'shifts'
+  | 'daily'
 
 interface NavItem {
   id: AppScreen
@@ -57,6 +58,7 @@ const NAV_ICONS: Record<AppScreen, string> = {
   costing: '💰',
   breakdown: '🔧',
   shifts: '🕗',
+  daily: '📅',
 }
 
 // Pit Furnace is inactive for now: only the Owner sees it (owner decision, Dec 2026).
@@ -97,6 +99,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
   admin_owner: [
     { id: 'dashboard', en: 'Dashboard', hi: 'डैशबोर्ड', icon: NAV_ICONS.dashboard },
+    { id: 'daily', en: 'Daily Report', hi: 'दैनिक रिपोर्ट', icon: NAV_ICONS.daily },
     { id: 'batch', en: 'Batch Plan', hi: 'बैच योजना', icon: NAV_ICONS.batch },
     { id: 'heat', en: 'Heat & Cycle', hi: 'हीट व साइकिल', icon: NAV_ICONS.heat },
     { id: 'spectro', en: 'Spectro', hi: 'स्पेक्ट्रो', icon: NAV_ICONS.spectro },
