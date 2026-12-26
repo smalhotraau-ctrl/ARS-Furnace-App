@@ -111,6 +111,7 @@ export function RmOfficePage() {
   // Verified bill: Admin corrects directly; Commercial / Plant Manager ask the Admin (migration 69).
   const [ownerEdit, setOwnerEdit] = useState(false)
   const [requests, setRequests] = useState<BillChangeRequest[]>([])
+  const [canRequest, setCanRequest] = useState(false)
   const [names, setNames] = useState<Record<string, string>>({})
   const [decideNote, setDecideNote] = useState<Record<string, string>>({})
   const [photo, setPhoto] = useState<string | null | 'none'>(null)
@@ -119,10 +120,17 @@ export function RmOfficePage() {
 
   const load = useCallback(async () => {
     try {
-      const [m, d, r] = await Promise.all([loadMasters(), fetchRmData(60), fetchBillChangeRequests(60)])
+      const [m, d] = await Promise.all([loadMasters(), fetchRmData(60)])
       setMasters(m)
       setData(d)
-      setRequests(r)
+      // Change requests need migration 69; until it runs, the screen works without them.
+      try {
+        setRequests(await fetchBillChangeRequests(60))
+        setCanRequest(true)
+      } catch {
+        setRequests([])
+        setCanRequest(false)
+      }
       setError(null)
       return d
     } catch (err) {
@@ -658,7 +666,7 @@ export function RmOfficePage() {
                     {t('Save Admin correction', 'एडमिन का सुधार सेव करें')}
                   </SmallButton>
                 )}
-                {sel.verifiedAt && !isOwner && !pendingReq && !ownerEdit && (
+                {sel.verifiedAt && !isOwner && !pendingReq && !ownerEdit && canRequest && (
                   <SmallButton onClick={() => setOwnerEdit(true)}>{t('Ask Admin to change this bill', 'एडमिन से बिल बदलवाएँ')}</SmallButton>
                 )}
                 {sel.verifiedAt && !isOwner && ownerEdit && (
@@ -699,7 +707,9 @@ export function RmOfficePage() {
                 <p className="text-xs text-slate-400">
                   {pendingReq
                     ? t('A change for this bill is waiting for Admin approval (shown at the top).', 'इस बिल का बदलाव एडमिन की मंज़ूरी के लिए रुका है (ऊपर दिखा है)।')
-                    : t('Verified and locked. To fix a mistake, ask the Admin: the change applies only after Admin approval.', 'जाँचा और लॉक। गलती सुधारने के लिए एडमिन से माँगें: बदलाव एडमिन की मंज़ूरी के बाद ही लागू होगा।')}
+                    : canRequest
+                      ? t('Verified and locked. To fix a mistake, ask the Admin: the change applies only after Admin approval.', 'जाँचा और लॉक। गलती सुधारने के लिए एडमिन से माँगें: बदलाव एडमिन की मंज़ूरी के बाद ही लागू होगा।')
+                      : t('Verified and locked. Only the Admin can still correct it.', 'जाँचा और लॉक। अब केवल एडमिन सुधार सकते हैं।')}
                 </p>
               )}
               {requests.filter((r) => r.entryId === sel.id && r.status !== 'pending').length > 0 && (
